@@ -2,6 +2,7 @@
 
 use Illuminate\Broadcasting\BroadcastController;
 use Illuminate\Support\Facades\Route;
+use Modules\Core\Http\Controllers\AccountSwitchController;
 use Modules\Core\Http\Controllers\DocumentController;
 use Modules\Core\Http\Controllers\LoginController;
 use Modules\Core\Http\Controllers\NotificationPulseController;
@@ -34,10 +35,21 @@ Route::match(['get', 'post'], 'broadcasting/auth', [BroadcastController::class, 
 // Platform entry: the site root opens the dashboard selection portal (guests go to the login page).
 Route::redirect('/', '/portal')->name('home');
 
-// The single login page of the whole system; dashboards have none of their own.
+// The single login page of the whole system; dashboards have none of their own. 従業員ログイン (account + password),
+// スーパー管理者 (e-mail address + password) and the accounts of the employee selector (cache only, no database).
 Route::get('login', [LoginController::class, 'create'])->name('login');
 Route::post('login', [LoginController::class, 'store'])->middleware('throttle:20,1')->name('login.store');
+Route::post('login/admin', [LoginController::class, 'storeAdmin'])->middleware('throttle:20,1')->name('login.admin');
+Route::get('login/accounts', [LoginController::class, 'accounts'])->middleware('throttle:120,1')->name('login.accounts');
 Route::post('logout', [LoginController::class, 'destroy'])->name('logout');
+
+// アカウントの切り替え (user menu): another account, proved with its own password
+Route::middleware('auth')->group(function (): void {
+    Route::get('account/switch', [AccountSwitchController::class, 'show'])->name('core.account.switch');
+    Route::post('account/switch', [AccountSwitchController::class, 'store'])
+        ->middleware('throttle:20,1')
+        ->name('core.account.switch.store');
+});
 
 Route::get('portal', PortalController::class)
     ->middleware(EnsurePasswordIsChanged::class)

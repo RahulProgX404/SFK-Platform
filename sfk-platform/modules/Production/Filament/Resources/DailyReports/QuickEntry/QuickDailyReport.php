@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Production\Filament\Resources\DailyReports\QuickEntry;
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Closure;
 use Filament\Notifications\Notification;
 use Illuminate\Contracts\View\View;
@@ -13,6 +14,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
+use Modules\Core\Application\Calendar\CompanyCalendar;
 use Modules\Core\Application\History\RecordHistory;
 use Modules\Core\Application\Search\SearchQuery;
 use Modules\Core\Domain\People\EmploymentStatus;
@@ -34,12 +37,14 @@ use Modules\Production\Models\DailyReport;
 /**
  * 新規 of 08. 日報入力 (2026-11, mobile first): a panel over the whole screen — on the list and on the dashboard
  * (新規作成) — that asks for the essential fields one step at a time (STEPS: 注番, 機械名 with the job's machines first,
- * 開始 / 終了 / 休憩, 日種別 + 勤務種別, 出来上, 作業人数, 回数, 品質チェック, ケガ), then shows them for a check:
+ * 開始 / 終了 / 休憩 on one screen with the worker's most used times, 日種別 + 勤務種別, 出来上 / 作業人数 / 回数 on one
+ * screen, 品質チェック, ケガ — user 2026-12-04), then shows them for a check:
  * この内容で登録 saves, 追加情報を入力 adds the optional fields (DETAIL_FIELDS) first. 作業日 is today and 作業者 the
  * signed-in user unless changed there. Choices advance by themselves; typed values with 次へ / Enter (the walk, the
  * check and 再利用 are Core StepPanel's, as in every quick entry). The rules are those of the record form (BR-PR-05; 終了
  * after 開始); the figures follow from the model (TaskCosting, 勤務種別 残業 = overtime from 開始 to 終了). Fields the user
- * may not edit (フィールドのアクセス権) are left out and keep their defaults. After the save the list opens with the new
+ * may not edit (フィールドのアクセス権) are left out and keep their defaults. A 注番 that already has a report the user may
+ * see fills every value from its latest one (user 2026-12-04; not 作業日, 作業者 or the status update). After the save the list opens with the new
  * record marked (?created=). レコードを再利用する opens it with the copy (?duplicate=).
  */
 final class QuickDailyReport extends StepPanel
@@ -48,13 +53,9 @@ final class QuickDailyReport extends StepPanel
     public const STEPS = [
         'order' => ['order_id'],
         'machine' => ['machine_id'],
-        'start' => ['started_at'],
-        'end' => ['ended_at'],
-        'break' => ['break_time'],
+        'times' => ['started_at', 'ended_at', 'break_time'],
         'types' => ['day_type', 'work_type'],
-        'produced' => ['produced'],
-        'crew' => ['crew'],
-        'count' => ['changeover_count'],
+        'output' => ['produced', 'crew', 'changeover_count'],
         'quality' => ['quality_checks'],
         'damage' => ['damaged_before', 'damaged_after'],
     ];
@@ -63,18 +64,37 @@ final class QuickDailyReport extends StepPanel
     public const DETAIL_FIELDS = ['worked_on', 'user_id', 'changeover_minutes', 'cardboard_id', 'cardboard_used', 'partition_id', 'partition_used', 'glue',
         'glue_cost', 'gloves', 'update_status', 'new_status', 'difficulty', 'notes'];
 
-    /** Times offered with one tap. */
+    /** Times offered with one tap when the worker has used fewer than USUAL_TIMES of their own. */
     public const TIME_CHOICES = [
         'started_at' => ['08:00', '08:30', '09:00', '13:00'],
         'ended_at' => ['12:00', '17:00', '17:30', '18:00'],
         'break_time' => ['00:00', '00:30', '00:45', '01:00'],
     ];
 
+    /** How many times of the worker's own are offered per field (most used first). */
+    public const USUAL_TIMES = 4;
+
+    /** The worker's latest reports their most used times are counted from. */
+    public const USUAL_FROM = 200;
+
+    /**
+     * 注番 options (user 2026-12-04): a job whose latest 日報 (anyone's) was created this many working days of the
+     * 会社カレンダー ago or earlier is not offered any more — today's work and the last working day's keep it (Friday's
+     * on Monday too).
+     */
+    public const IDLE_DAYS = 2;
+
+    /** Fields of a copy or a fill that are the entry's own (as the record form's copy). */
+    private const NOT_COPIED = ['worked_on', 'update_status', 'new_status'];
+
     /** 作業人数 offered with one tap. */
     public const CREW_CHOICES = ['1', '2', '3', '4'];
 
-    /** Fields chosen with a tap (the step then moves on). */
+    /** Fields chosen with a tap. */
     private const TAPPED = ['order_id', 'machine_id', 'started_at', 'ended_at', 'break_time', 'crew'];
+
+    /** Taps that move on to the next step (the others share their screen with more fields). */
+    private const ADVANCING = ['order_id', 'machine_id'];
 
     private const DECIMALS = ['produced', 'crew', 'changeover_count', 'damaged_before', 'damaged_after', 'changeover_minutes', 'cardboard_used', 'partition_used',
         'glue_cost'];
@@ -82,20 +102,88 @@ final class QuickDailyReport extends StepPanel
     /** 注番・品名 search of the 注番 step; emptied on every new screen. */
     public string $orderSearch = '';
 
+    /** @var array<string, list<string>> the time chips of 開始 / 終了 / 休憩 (usualTimes()), read when that step opens */
+    #[Locked]
+    public array $usualTimes = [];
+
+    /** whose times $usualTimes are */
+    #[Locked]
+    public ?int $usualTimesOf = null;
+
+    /** the report the values were filled from on choosing the 注番 (fillFromOrder()) */
+    #[Locked]
+    public ?int $filledFrom = null;
+
     public static function resource(): string
     {
         return DailyReportResource::class;
     }
 
-    /** A choice tapped (注番, 機械名, a time, 作業人数): kept, and on to the next step. */
+    public function start(): void
+    {
+        $this->filledFrom = null;
+        parent::start();
+    }
+
+    /** A choice tapped (注番, 機械名, a time, 作業人数): kept; 注番 and 機械名 move on to the next step. */
     public function choose(string $field, string $value): void
     {
         if (! in_array($field, self::TAPPED, true) || ! $this->editable($field)) {
             return;
         }
 
-        $this->data[$field] = in_array($field, ['order_id', 'machine_id'], true) ? (int) $value : $value;
-        $this->next();
+        if ($field === 'order_id') {
+            $this->fillFromOrder((int) $value);
+        }
+        $this->data[$field] = in_array($field, self::ADVANCING, true) ? (int) $value : $value;
+        $this->resetErrorBag('data.'.$field);
+        if (in_array($field, self::ADVANCING, true)) {
+            $this->next();
+        }
+    }
+
+    /**
+     * The chips of a time field: the worker's most used times, then the usual ones.
+     *
+     * @return list<string>
+     */
+    public function timeChoices(string $field): array
+    {
+        return $this->usualTimes[$field] ?? self::TIME_CHOICES[$field] ?? [];
+    }
+
+    /**
+     * 開始 / 終了 / 休憩 the worker used most in their latest reports (USUAL_FROM; ties: the more recent first), up to
+     * USUAL_TIMES per field, filled up with TIME_CHOICES; one query.
+     *
+     * @return array<string, list<string>>
+     */
+    public static function usualTimes(?int $workerId): array
+    {
+        $reports = $workerId === null ? collect() : DailyReport::query()->where('user_id', $workerId)->orderByDesc('worked_on')->orderByDesc('id')
+            ->limit(self::USUAL_FROM)->get(['started_at', 'ended_at', 'break_time']);
+
+        $choices = [];
+        foreach (self::TIME_CHOICES as $field => $fallback) {
+            $counts = [];
+            foreach ($reports as $report) {
+                $time = $report->getAttribute($field);
+                if (is_string($time) && preg_match('/^\d{2}:\d{2}/', $time) === 1) {
+                    $time = substr($time, 0, 5);
+                    $counts[$time] = ($counts[$time] ?? 0) + 1;
+                }
+            }
+            arsort($counts); // stable: equal counts keep the more recent first
+            $times = array_slice(array_map(strval(...), array_keys($counts)), 0, self::USUAL_TIMES);
+            foreach ($fallback as $time) {
+                if (count($times) < self::USUAL_TIMES && ! in_array($time, $times, true)) {
+                    $times[] = $time;
+                }
+            }
+            $choices[$field] = $times;
+        }
+
+        return $choices;
     }
 
     /** 品質チェック: all three at once. */
@@ -145,7 +233,9 @@ final class QuickDailyReport extends StepPanel
     }
 
     /**
-     * 注番・品名 search: the worker's latest jobs and then the newest ones; typed words find 注番 / 品名.
+     * 注番・品名 search: the worker's latest jobs and then the newest ones, only jobs still offered (offered(): not
+     * 売上完了, not idle); typed words find 注番 / 品名 among every job the user may choose, those hidden too (user
+     * 2026-12-04).
      *
      * @return list<array{id: int, number: string, product: string}>
      */
@@ -164,9 +254,9 @@ final class QuickDailyReport extends StepPanel
         } else {
             $recent = DailyReport::query()->where('user_id', $this->workerId())->whereNotNull('order_id')->groupBy('order_id')
                 ->orderByRaw('MAX(id) DESC')->limit(4)->pluck('order_id')->map(fn (mixed $id): int => (int) $id)->all();
-            $byId = $recent === [] ? collect() : self::orders()->select($columns)->whereKey($recent)->get()->keyBy('id');
+            $byId = $recent === [] ? collect() : self::offered(self::orders())->select($columns)->whereKey($recent)->get()->keyBy('id');
             $orders = collect($recent)->map(fn (int $id): ?Order => $byId->get($id))->filter()
-                ->merge(self::orders()->select($columns)->whereNotNull('order_number')->whereKeyNot($recent)->orderByDesc('id')->limit(8 - count($byId))->get());
+                ->merge(self::offered(self::orders())->select($columns)->whereNotNull('order_number')->whereKeyNot($recent)->orderByDesc('id')->limit(8 - count($byId))->get());
         }
 
         return $orders->map(fn (Order $order): array => ['id' => $order->id, 'number' => (string) $order->order_number, 'product' => (string) $order->product_name])
@@ -189,7 +279,7 @@ final class QuickDailyReport extends StepPanel
     }
 
     /**
-     * 機械名: the job's machines first (DailyReportLayout::machinesOfOrder), then the rest.
+     * 機械名: the job's machines (or the suggestions from its 品名) first (DailyReportLayout::machinesOfOrder), then the rest.
      *
      * @return array<int, string>
      */
@@ -197,6 +287,19 @@ final class QuickDailyReport extends StepPanel
     public function machineOptions(): array
     {
         return DailyReportLayout::machineOptions(is_numeric($this->data['order_id'] ?? null) ? (int) $this->data['order_id'] : null);
+    }
+
+    /**
+     * 機械名 suggested from the 品名 of a 注番 without 日報 yet (DailyReportLayout::suggestedMachines): first, with a dashed blue border.
+     *
+     * @return list<int>
+     */
+    #[Computed]
+    public function suggestedMachines(): array
+    {
+        return $this->screen === 'machine'
+            ? DailyReportLayout::suggestedMachines(is_numeric($this->data['order_id'] ?? null) ? (int) $this->data['order_id'] : null)
+            : [];
     }
 
     /**
@@ -223,6 +326,24 @@ final class QuickDailyReport extends StepPanel
         return OrderResource::visibleOr(Order::query(), DailyReportResource::getEloquentQuery()->select('daily_reports.order_id'));
     }
 
+    /**
+     * The jobs the 注番 step offers (user 2026-12-04): not 売上完了 (売上残数量 ≥ 1, as 04's 売上完了 view and 06's lookup)
+     * and not idle — without a 日報 yet, or with one (anyone's) created since the start of the working day IDLE_DAYS - 1
+     * working days before today (会社カレンダー: not Sundays, 祝日 or 会社休日).
+     *
+     * @param  Builder<Order>  $query
+     * @return Builder<Order>
+     */
+    public static function offered(Builder $query): Builder
+    {
+        $since = app(CompanyCalendar::class)->workingDayBefore(CarbonImmutable::today(), self::IDLE_DAYS - 1)->startOfDay();
+        $reports = fn (): Builder => DailyReport::query()->whereColumn('daily_reports.order_id', 'orders.id');
+
+        return $query->unsold()->where(fn (Builder $query): Builder => $query
+            ->whereNotExists($reports()->select(DB::raw(1))->toBase())
+            ->orWhereExists($reports()->select(DB::raw(1))->where('daily_reports.created_at', '>=', $since)->toBase()));
+    }
+
     /** @return array<int, string> ダンボール of 19. 消耗品マスタ */
     #[Computed]
     public function boxOptions(): array
@@ -244,9 +365,10 @@ final class QuickDailyReport extends StepPanel
     }
 
     /**
-     * The check: label, value and the step it is changed on.
+     * The check: label, value, the step it is changed on and its (first) field — a row per field on the screens of
+     * several fields (開始 / 終了 / 休憩, 出来上 / 作業人数 / 回数).
      *
-     * @return list<array{label: string, value: string, screen: string}>
+     * @return list<array{label: string, value: string, screen: string, field: string}>
      */
     public function summary(): array
     {
@@ -254,31 +376,35 @@ final class QuickDailyReport extends StepPanel
         $value = fn (string $field): string => self::text($data[$field] ?? null) ?? '';
         $hours = $this->hours();
         $rows = [
-            'order' => [$this->label('order_id'), ($order = $this->selectedOrder()) !== null ? trim($order['number'].'　'.$order['product']) : ''],
-            'machine' => [$this->label('machine_id'), $this->machineOptions()[(int) ($data['machine_id'] ?? 0)] ?? ''],
-            'start' => [$this->label('started_at'), $value('started_at')],
-            'end' => [$this->label('ended_at'), $value('ended_at')],
-            'break' => [$this->label('break_time'), $value('break_time')],
-            'types' => [$this->label('day_type').'・'.$this->label('work_type'), $value('day_type').'・'.$value('work_type')],
+            'order_id' => [$this->label('order_id'), ($order = $this->selectedOrder()) !== null ? trim($order['number'].'　'.$order['product']) : ''],
+            'machine_id' => [$this->label('machine_id'), $this->machineOptions()[(int) ($data['machine_id'] ?? 0)] ?? ''],
+            'started_at' => [$this->label('started_at'), $value('started_at')],
+            'ended_at' => [$this->label('ended_at'), $value('ended_at')],
+            'break_time' => [$this->label('break_time'), $value('break_time')],
+            'day_type' => [$this->label('day_type').'・'.$this->label('work_type'), $value('day_type').'・'.$value('work_type')],
             'produced' => [$this->label('produced'), self::format($data['produced'] ?? null, '枚')],
             'crew' => [$this->label('crew'), self::format($data['crew'] ?? null, '人')],
-            'count' => [$this->label('changeover_count'), self::format($data['changeover_count'] ?? null, '回')],
-            'quality' => [$this->label('quality_checks'), implode('、', array_intersect(ProductionChoices::QUALITY_CHECKS, (array) ($data['quality_checks'] ?? [])))],
-            'damage' => [$this->label('damaged_before').' / '.$this->label('damaged_after'), self::format($data['damaged_before'] ?? null, '枚').' / '.self::format($data['damaged_after'] ?? null, '枚')],
+            'changeover_count' => [$this->label('changeover_count'), self::format($data['changeover_count'] ?? null, '回')],
+            'quality_checks' => [$this->label('quality_checks'), implode('、', array_intersect(ProductionChoices::QUALITY_CHECKS, (array) ($data['quality_checks'] ?? [])))],
+            'damaged_before' => [$this->label('damaged_before').' / '.$this->label('damaged_after'), self::format($data['damaged_before'] ?? null, '枚').' / '.self::format($data['damaged_after'] ?? null, '枚')],
         ];
 
         $summary = [];
         foreach ($this->steps() as $step) {
-            $summary[] = ['label' => $rows[$step][0], 'value' => $rows[$step][1], 'screen' => $step];
+            // 日種別・勤務種別 and ケガ(前/後) are one row; the other screens a row per field the user may edit
+            $fields = in_array($step, ['types', 'damage'], true) ? [self::STEPS[$step][0]] : $this->stepFields($step);
+            foreach ($fields as $field) {
+                $summary[] = ['label' => $rows[$field][0], 'value' => $rows[$field][1], 'screen' => $step, 'field' => $field];
+            }
         }
         foreach (['work_hours' => $hours['work'], 'overtime_hours' => $hours['overtime']] as $field => $figure) {
-            $summary[] = ['label' => $this->label($field), 'value' => is_numeric($figure) ? self::format($figure, '時間') : '', 'screen' => ''];
+            $summary[] = ['label' => $this->label($field), 'value' => is_numeric($figure) ? self::format($figure, '時間') : '', 'screen' => '', 'field' => $field];
         }
         if ($this->editable('worked_on')) {
-            $summary[] = ['label' => $this->label('worked_on'), 'value' => $value('worked_on'), 'screen' => self::DETAILS];
+            $summary[] = ['label' => $this->label('worked_on'), 'value' => $value('worked_on'), 'screen' => self::DETAILS, 'field' => 'worked_on'];
         }
         if ($this->editable('user_id')) {
-            $summary[] = ['label' => $this->label('user_id'), 'value' => $this->workerOptions()[$this->workerId()] ?? '', 'screen' => self::DETAILS];
+            $summary[] = ['label' => $this->label('user_id'), 'value' => $this->workerOptions()[$this->workerId()] ?? '', 'screen' => self::DETAILS, 'field' => 'user_id'];
         }
 
         return $summary;
@@ -292,6 +418,37 @@ final class QuickDailyReport extends StepPanel
     protected function showing(string $screen, string $direction): void
     {
         $this->orderSearch = '';
+        // the time chips: read once per worker while the panel is open (not on every tap of the screen)
+        if ($screen === 'times' && ($this->usualTimes === [] || $this->usualTimesOf !== $this->workerId())) {
+            $this->usualTimes = self::usualTimes($this->workerId());
+            $this->usualTimesOf = $this->workerId();
+        }
+    }
+
+    /**
+     * 注番 chosen (user 2026-12-04): when the job already has a report the user may see, its latest fills every value of
+     * the entry — 作業日, 作業者 and the status update stay the entry's own. Choosing another 注番 without one after such a
+     * fill puts the defaults back. One query; nothing when the same 注番 is tapped again.
+     */
+    private function fillFromOrder(int $orderId): void
+    {
+        if ((int) ($this->data['order_id'] ?? 0) === $orderId) {
+            return;
+        }
+
+        $source = DailyReportResource::getEloquentQuery()->where('daily_reports.order_id', $orderId)
+            ->orderByDesc('daily_reports.worked_on')->orderByDesc('daily_reports.id')->first();
+        if (! $source instanceof DailyReport && $this->filledFrom === null) {
+            return;
+        }
+
+        $values = $source instanceof DailyReport ? $this->valuesOf($source) : $this->defaults();
+        foreach ($values as $field => $value) {
+            if (! in_array($field, [...self::NOT_COPIED, 'user_id', 'order_id'], true)) {
+                $this->data[$field] = $value;
+            }
+        }
+        $this->filledFrom = $source instanceof DailyReport ? $source->id : null;
     }
 
     /** @return list<string> */
@@ -329,9 +486,20 @@ final class QuickDailyReport extends StepPanel
      */
     protected function copyOf(Model $source): array
     {
+        return $this->valuesOf($source);
+    }
+
+    /**
+     * A report's values as the entry's (レコードを再利用する, the fill of a 注番): the defaults for 作業日, the status update
+     * and the fields the user may not edit.
+     *
+     * @return array<string, mixed>
+     */
+    private function valuesOf(Model $source): array
+    {
         $data = $this->defaults();
         foreach (array_keys($data) as $field) {
-            if (in_array($field, ['worked_on', 'update_status', 'new_status'], true) || ! $this->editable($field)) {
+            if (in_array($field, self::NOT_COPIED, true) || ! $this->editable($field)) {
                 continue;
             }
             $value = $source->getAttribute($field);

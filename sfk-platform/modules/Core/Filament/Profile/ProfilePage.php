@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 use Livewire\Attributes\Url;
 use Modules\Core\Application\Notifications\NotificationPreferences;
+use Modules\Core\Domain\Auth\LoginId;
 use Modules\Core\Domain\People\Gender;
 use Modules\Core\Filament\AppResource;
 use Modules\Core\Http\Portal\DashboardDirectory;
@@ -110,7 +111,11 @@ final class ProfilePage extends EditProfile
                 ->columns(3)
                 ->schema([
                     TextEntry::make('name')->label('表示名'),
-                    TextEntry::make('email')->label('メールアドレス（ログインID）'),
+                    TextEntry::make('email')->label('メールアドレス'),
+                    TextEntry::make('login_id')
+                        ->label('ログインID')
+                        ->state(fn (): string => LoginId::fromEmail($this->user()->email))
+                        ->visible(fn (): bool => ! $this->user()->isSuperAdmin()),
                     TextEntry::make('user_type')
                         ->label('ユーザー種別')
                         ->state(fn (): string => $this->user()->user_type->label()),

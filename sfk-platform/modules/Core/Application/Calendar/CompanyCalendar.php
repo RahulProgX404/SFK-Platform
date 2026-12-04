@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use Modules\Core\Application\Cache\ReferenceCache;
 use Modules\Core\Domain\Calendar\CalendarDayType;
 use Modules\Core\Domain\Calendar\SeedCalendars;
 use Modules\Core\Models\CompanyCalendarDay;
@@ -21,6 +22,9 @@ final class CompanyCalendar
     public const FIRST_YEAR = 2000;
 
     public const LAST_YEAR = 2100;
+
+    /** workingDayBefore(): how far back it looks. */
+    public const LOOK_BACK = 60;
 
     /** ?year= of the screen: 2000–2100, anything else is this year. */
     public static function year(mixed $value): int
@@ -70,6 +74,28 @@ final class CompanyCalendar
         return $this->typeOf($date)?->isClosed() ?? false;
     }
 
+    /**
+     * The $nth working day (平日 or 半日出勤 — not a Sunday, 祝日 or 会社休日) before the day, e.g. 1 = the last working
+     * day before it. Read through the reference cache (the calendar is setup data); at most LOOK_BACK days back.
+     */
+    public function workingDayBefore(CarbonInterface $date, int $nth = 1): CarbonImmutable
+    {
+        $day = CarbonImmutable::parse($date->toDateString());
+        $nth = max(1, $nth);
+
+        return CarbonImmutable::parse(ReferenceCache::remember('calendar:working-day-before:'.$day->toDateString().':'.$nth, function () use ($day, $nth): string {
+            $closed = $this->dayTypes($day->subDays(self::LOOK_BACK), $day->subDay());
+            $found = 0;
+            for ($at = $day->subDay(); $at->gte($day->subDays(self::LOOK_BACK)); $at = $at->subDay()) {
+                if (! ($closed[$at->toDateString()] ?? null)?->isClosed() && ++$found === $nth) {
+                    return $at->toDateString();
+                }
+            }
+
+            return $day->subDays(self::LOOK_BACK)->toDateString();
+        }));
+    }
+
     /** Marks the day (null: back to an unmarked day). */
     public function setDay(CarbonInterface $date, ?CalendarDayType $type): void
     {
@@ -78,6 +104,7 @@ final class CompanyCalendar
 
         if ($type === null) {
             CompanyCalendarDay::query()->whereDate('day', $day)->delete();
+            ReferenceCache::bump();
 
             return;
         }
@@ -104,6 +131,8 @@ final class CompanyCalendar
                 SeedCalendars::for($year),
             ));
         });
+        // written without model events: workingDayBefore() reads the calendar afresh
+        ReferenceCache::bump();
     }
 
     /**

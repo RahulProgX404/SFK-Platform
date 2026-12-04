@@ -37,9 +37,10 @@ use Modules\Core\Models\Space;
  * The home page of a dashboard (/erp; bug.md 2026-11-05, design_ref/Dashboard.png):
  * - the header: ダッシュボード, 全体 | 個人 (page filter `scope`, users whose 財務分析の範囲 is 全体; whose money the cards
  *   show), the period (date button: presets or two dates — the page filters `from` / `to` every card
- *   follows, last 30 days at first) and 新規作成 (the apps of config('<panel>.dashboard.create') the user may add records
- *   to: a menu, the page itself when there is one, disabled when there is none; an app adding records in a panel
- *   (AppResource::quickCreateComponent, e.g. 08. 日報入力) opens it over the dashboard);
+ *   follows, last 30 days at first) and 新規作成 (one button, no menu — user 2026-12-04: the first app of
+ *   config('<panel>.dashboard.create') the user may add records to, e.g. 受注入力 and else 日報入力; disabled when there
+ *   is none; an app adding records in a panel (AppResource::quickCreateComponent, e.g. 08. 日報入力) opens it over the
+ *   dashboard);
  * - the cards: the widgets the business modules give the panel, in a 12-column grid (each says its width);
  * - アプリ (the button of the top bar, ErpPanelProvider): a panel over the whole screen with a search box, the スペース,
  *   よく使うアプリ (the five apps the user opens most, AppUsageLog) and the apps — in the user's own order, which they
@@ -99,6 +100,11 @@ final class PortalPage extends Dashboard
         return [...parent::getPageClasses(), 'sfk-app-page', 'sfk-dashboard-page'];
     }
 
+    /** @var array{label: string, url: string, app: string|null}|null createTarget() of this request */
+    private ?array $createTarget = null;
+
+    private bool $createTargetRead = false;
+
     public function getHeader(): View
     {
         return view('core::filament.portal-header', [
@@ -109,7 +115,7 @@ final class PortalPage extends Dashboard
             // the preset the chosen days are (今年度 …), named on the date button next to 選択期間
             'preset' => array_search([(string) $this->filters['from'], (string) $this->filters['to']], self::presetPeriods(), true) ?: null,
             'switchesScope' => self::actor()?->seesOverallFinance() ?? false,
-            'createItems' => $this->createItems(),
+            'createTarget' => $this->createTarget(),
         ]);
     }
 
@@ -173,46 +179,54 @@ final class PortalPage extends Dashboard
     }
 
     /**
-     * 新規作成: the apps of the dashboard's setting the user may add records to, label => their new-record page and, for
-     * an app adding records in a panel (quickCreateComponents()), its code — 新規作成 opens that panel here.
+     * 新規作成 (user 2026-12-04, one button): the first app of the dashboard's setting (config('<panel>.dashboard.create'),
+     * in order) the user may add records to — its label, its new-record page and, for an app adding records in a panel
+     * (AppResource::quickCreateComponent), its code: 新規作成 opens that panel here. Null: nothing to add to.
      *
-     * @return array<string, array{url: string, app: string|null}>
+     * @return array{label: string, url: string, app: string|null}|null
      */
-    public function createItems(): array
+    public function createTarget(): ?array
+    {
+        // asked by the header and by the quick-create panel of the same request
+        if ($this->createTargetRead) {
+            return $this->createTarget;
+        }
+        $this->createTargetRead = true;
+
+        return $this->createTarget = $this->findCreateTarget();
+    }
+
+    /** @return array{label: string, url: string, app: string|null}|null */
+    private function findCreateTarget(): ?array
     {
         $panel = Filament::getCurrentOrDefaultPanel();
-        $quick = $this->quickCreateComponents();
-        $items = [];
         foreach ((array) config($panel->getId().'.dashboard.create', []) as $code => $label) {
+            // null without 追加 permission (AppResource::newRecordUrl)
             $url = AppResource::createUrlForApp((string) $code, $panel);
             if ($url !== null) {
-                $items[(string) $label] = ['url' => $url, 'app' => array_key_exists((string) $code, $quick) ? (string) $code : null];
+                $resource = AppResource::forCode((string) $code);
+                $quick = $resource !== null && ! $resource::hasPage('create') && $resource::quickCreateComponent() !== null;
+
+                return ['label' => (string) $label, 'url' => $url, 'app' => $quick ? (string) $code : null];
             }
         }
 
-        return $items;
+        return null;
     }
 
     /**
-     * The quick-create panels of the 新規作成 apps the user may add records to (AppResource::quickCreateComponent), app
-     * code => component; drawn on the dashboard, closed until 新規作成 opens one.
+     * The quick-create panel 新規作成 opens on the dashboard (createTarget() of an app adding records in a panel), app
+     * code => component — none when 新規作成 opens a page.
      *
      * @return array<string, class-string>
      */
     public function quickCreateComponents(): array
     {
-        $panel = Filament::getCurrentOrDefaultPanel();
-        $components = [];
-        foreach (array_keys((array) config($panel->getId().'.dashboard.create', [])) as $code) {
-            $resource = AppResource::forCode((string) $code);
-            $component = $resource !== null && in_array($resource, $panel->getResources(), true) && ! $resource::hasPage('create') && $resource::canCreate()
-                ? $resource::quickCreateComponent() : null;
-            if ($component !== null) {
-                $components[(string) $code] = $component;
-            }
-        }
+        $target = $this->createTarget();
+        $resource = $target !== null && $target['app'] !== null ? AppResource::forCode($target['app']) : null;
+        $component = $resource !== null ? $resource::quickCreateComponent() : null;
 
-        return $components;
+        return $target !== null && $component !== null ? [(string) $target['app'] => $component] : [];
     }
 
     /**

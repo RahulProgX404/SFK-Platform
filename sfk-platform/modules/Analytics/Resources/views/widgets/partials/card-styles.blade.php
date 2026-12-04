@@ -157,19 +157,8 @@
     .sfk-quick-more { margin: var(--sfk-space-3) 0 0; color: var(--sfk-muted); font-size: var(--sfk-fs-small); text-align: right; }
 
 
-    /* ---- 休暇・勤怠予定 (analytics::widgets.absences) ---- */
-    .sfk-absence-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--sfk-space-3); }
-    .sfk-absence-day { min-width: 0; padding: var(--sfk-space-3); border-radius: var(--sfk-radius-lg); box-shadow: inset 0 0 0 1px var(--sfk-line-soft); }
-    .sfk-absence-day h3 { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sfk-space-2); margin: 0 0 var(--sfk-space-1); color: var(--sfk-ink); font-size: var(--sfk-fs-body); font-weight: var(--sfk-fw-bold); }
-    .sfk-absence-day h3 small { color: var(--sfk-muted); font-size: var(--sfk-fs-small); font-weight: var(--sfk-fw-regular); font-variant-numeric: tabular-nums; }
-    .sfk-absence-day.is-today { background: var(--sfk-primary-soft); box-shadow: none; }
-    .sfk-absence-chip { flex: none; padding: 1px 8px; border-radius: 9999px; background: var(--sfk-tone-soft); color: var(--sfk-tone); font-size: var(--sfk-fs-badge); font-weight: var(--sfk-fw-semibold); white-space: nowrap; }
-    /* four people of room a day (the card's height); more scroll inside the day */
-    .sfk-dash-stack > .sfk-absence-days .sfk-dash-people { max-height: calc(var(--sfk-absence-rows) * 50px); overflow-y: auto; scrollbar-width: thin; }
-    .sfk-absence-none { margin: 0; padding: var(--sfk-space-1) 0; color: var(--sfk-muted); font-size: var(--sfk-fs-small); }
-
-
-    /* ---- 最近のアクティビティ (analytics::widgets.recent-activity) ---- */
+    /* ---- アクティビティ (analytics::filament.activity-page, the user's 50 latest; was a card of the dashboard) ---- */
+    .sfk-activity-page .sfk-activity-card { margin: var(--sfk-space-5) var(--sfk-gutter) var(--sfk-space-8); }
     .sfk-activity { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--sfk-space-8); }
     .sfk-activity ol { margin: 0; padding: 0; list-style: none; }
     .sfk-activity-item { position: relative; display: flex; gap: var(--sfk-space-3); padding-bottom: var(--sfk-space-3); }

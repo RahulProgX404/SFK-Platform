@@ -139,7 +139,7 @@ it('creates the users of 自社担当者 / 作成者 / 更新者, who cannot sig
         ->and($partner->creator?->email)->toBe('kikuchi@s-f-k.co.jp')
         ->and($partner->updated_by)->toBeNull();
 
-    $this->post('/login', ['email' => 'kojima@s-f-k.co.jp', 'password' => 'password'])->assertSessionHasErrors();
+    $this->post('/login', ['login' => 'kojima', 'password' => 'password'])->assertSessionHasErrors();
     $this->assertGuest();
 });
 

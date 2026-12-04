@@ -6,7 +6,7 @@
     $tones = ['is-blue', 'is-teal', 'is-green', 'is-orange', 'is-dark', 'is-purple'];
 @endphp
 
-<div class="sfk-dash-cell sfk-dash-span-{{ $span }} sfk-dash-t-half is-fit">
+<div @class(['sfk-dash-cell', 'sfk-dash-span-'.$span, 'sfk-dash-t-half' => $span < 12 && ! $tabletFull, 'sfk-dash-t-full' => $tabletFull, 'is-fit'])>
     {{-- live: redrawn when what it reads changes (DashboardCard::liveTables(), DataPulse) --}}
     @include('core::filament.live-data', ['tables' => $this::liveTables()])
     <section class="sfk-dash-card" aria-labelledby="sfk-quick-title">

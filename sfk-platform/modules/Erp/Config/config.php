@@ -12,11 +12,11 @@ return [
         'brand' => env('ERP_PANEL_BRAND', 'SFK システム'),
     ],
 
-    // The dashboard (/erp): 新規作成 of its header — app code => label, shown where the user may add records.
+    // The dashboard (/erp): 新規作成 of its header — one button, no menu (user 2026-12-04): it opens the first of these
+    // apps (app code => label) the user has 追加 permission on (AppResource::newRecordUrl) — 受注入力, else 日報入力.
     'dashboard' => [
         'create' => [
             'order-entry' => '受注入力',
-            'sales-entry' => '売上入力',
             'daily-report' => '日報入力',
         ],
     ],

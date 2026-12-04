@@ -5,6 +5,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Modules\Core\Application\Auth\LoginHint;
 use Modules\Core\Http\Middleware\EnsureAccountIsActive;
 use Modules\Core\Http\Middleware\SecurityHeaders;
 use Modules\Core\Http\Middleware\ServerTiming;
@@ -19,6 +20,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // measurement only (SFK_SERVER_TIMING, off by default): outermost, so it sees the whole request
         $middleware->prepend(ServerTiming::class);
+        // the hint of a successful employee sign-in, read by the page for its account history (Core LoginHint)
+        $middleware->encryptCookies(except: [LoginHint::COOKIE]);
         // browser protections on every response (CSP, framing, HSTS over HTTPS …)
         $middleware->append(SecurityHeaders::class);
         // pages without the indentation of their HTML: about two thirds smaller (Modules\Core\Http\HtmlIndentation)

@@ -3,7 +3,7 @@
     全体 | 個人 (whose money the cards show; users whose 財務分析の範囲 is 全体), the period (a date button: presets or
     two dates) and 新規作成 (a menu of the apps the user may add records to — the page itself when there is one,
     disabled when there is none).
-    $from, $to: Y-m-d; $preset: the preset they are (今年度 …) or null; $scope: overall | personal; $switchesScope: bool; $createItems: label => [url, app] (app: the quick-create panel it opens on the dashboard, AppResource::QUICK_CREATE_EVENT)
+    $from, $to: Y-m-d; $preset: the preset they are (今年度 …) or null; $scope: overall | personal; $switchesScope: bool; $createTarget: [label, url, app] or null — 新規作成 is one button (user 2026-12-04; app: the quick-create panel it opens on the dashboard, AppResource::QUICK_CREATE_EVENT)
 --}}
 @php
     use Illuminate\Support\Carbon;
@@ -62,38 +62,17 @@
             </div>
         </x-filament::dropdown>
 
-        @if (count($createItems) === 1)
-            @php($item = reset($createItems))
-            <a href="{{ $item['url'] }}" class="sfk-dash-create"
-                @if ($item['app']) x-on:click.prevent="$dispatch({{ Js::from(AppResource::QUICK_CREATE_EVENT) }}, { app: {{ Js::from($item['app']) }} })" @endif>
+        @if ($createTarget !== null)
+            <a href="{{ $createTarget['url'] }}" class="sfk-dash-create"
+                @if ($createTarget['app']) x-on:click.prevent="$dispatch({{ Js::from(AppResource::QUICK_CREATE_EVENT) }}, { app: {{ Js::from($createTarget['app']) }} })" @endif>
                 <x-filament::icon icon="heroicon-m-plus-circle" class="sfk-dash-create-icon" />
                 <span>新規作成</span>
             </a>
-        @elseif ($createItems === [])
+        @else
             <button type="button" class="sfk-dash-create" disabled title="追加できるアプリがありません">
                 <x-filament::icon icon="heroicon-m-plus-circle" class="sfk-dash-create-icon" />
                 <span>新規作成</span>
             </button>
-        @else
-            <x-filament::dropdown placement="bottom-end" width="xs" :teleport="true">
-                <x-slot name="trigger">
-                    <button type="button" class="sfk-dash-create">
-                        <x-filament::icon icon="heroicon-m-plus-circle" class="sfk-dash-create-icon" />
-                        <span>新規作成</span>
-                        <x-filament::icon icon="heroicon-m-chevron-down" class="sfk-dash-create-icon" />
-                    </button>
-                </x-slot>
-                <x-filament::dropdown.list>
-                    @foreach ($createItems as $itemLabel => $item)
-                        @if ($item['app'])
-                            <x-filament::dropdown.list.item tag="a" :href="$item['url']" icon="heroicon-o-document-plus"
-                                x-on:click.prevent="close(); $dispatch({{ Js::from(AppResource::QUICK_CREATE_EVENT) }}, { app: {{ Js::from($item['app']) }} })">{{ $itemLabel }}</x-filament::dropdown.list.item>
-                        @else
-                            <x-filament::dropdown.list.item tag="a" :href="$item['url']" icon="heroicon-o-document-plus">{{ $itemLabel }}</x-filament::dropdown.list.item>
-                        @endif
-                    @endforeach
-                </x-filament::dropdown.list>
-            </x-filament::dropdown>
         @endif
     </div>
 </header>

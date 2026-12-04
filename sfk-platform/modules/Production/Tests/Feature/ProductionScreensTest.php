@@ -38,6 +38,7 @@ use Modules\MasterData\Models\Partner;
 use Modules\Orders\Filament\Resources\Orders\Pages\ViewOrder;
 use Modules\Orders\Models\Order;
 use Modules\Production\Application\AccidentReports\AccidentReportRules;
+use Modules\Production\Domain\DailyReports\ProductKey;
 use Modules\Production\Filament\Resources\AccidentReports\AccidentReportResource;
 use Modules\Production\Filament\Resources\AccidentReports\Pages\EditAccidentReport;
 use Modules\Production\Filament\Resources\AccidentReports\Pages\ListAccidentReports;
@@ -159,7 +160,8 @@ it('enters a daily report per task in the quick-entry panel: costs it, 残業 as
     $other = productionJob('角2封筒');
     $this->actingAs($this->admin);
 
-    // step by step: 注番 → 機械名 → 開始 / 終了 / 休憩 → 日種別・勤務種別 → 出来上 → 作業人数 → 回数 → 品質チェック → ケガ → 確認
+    // step by step: 注番 → 機械名 → 開始 / 終了 / 休憩 (one screen) → 日種別・勤務種別 → 出来上 / 作業人数 / 回数 (one screen) →
+    // 品質チェック → ケガ → 確認 (user 2026-12-04)
     Livewire::test(QuickDailyReport::class)
         ->assertSet('open', false)
         ->call('start')
@@ -177,25 +179,35 @@ it('enters a daily report per task in the quick-entry panel: costs it, 残業 as
         ->call('submit')
         ->assertHasErrors(['data.machine_id' => 'required'])
         ->call('choose', 'machine_id', (string) $this->machine->id)
-        ->assertSet('screen', 'start')
+        ->assertSet('screen', 'times')
         ->assertSet('data.started_at', '09:00')
-        ->call('choose', 'started_at', '08:00')
-        ->assertSet('screen', 'end')
         ->assertSet('data.ended_at', '17:00')
-        ->call('submit')
         ->assertSet('data.break_time', '00:00')
+        ->assertSeeHtml(['id="sfk-qe-started_at"', 'id="sfk-qe-ended_at"', 'id="sfk-qe-break_time"'])
+        // a time chip only sets its field: the three stay on one screen
+        ->call('choose', 'started_at', '08:00')
+        ->assertSet('screen', 'times')
         ->call('choose', 'break_time', '01:00')
+        ->set('data.ended_at', '07:00')
+        ->call('submit')
+        ->assertHasErrors(['data.ended_at'])
+        ->assertSet('screen', 'times')
+        ->set('data.ended_at', '17:00')
+        ->call('submit')
         ->assertSet('screen', 'types')
         ->assertSet('data.day_type', '平日')
         ->assertSet('data.work_type', '通常')
         ->call('submit')
-        ->assertSet('screen', 'produced')
-        ->set('data.produced', '3000')
-        ->call('submit')
+        ->assertSet('screen', 'output')
+        ->assertSeeHtml(['id="sfk-qe-produced"', 'id="sfk-qe-crew"', 'id="sfk-qe-changeover_count"'])
         ->assertSet('data.crew', '1')
-        ->call('choose', 'crew', '2')
-        ->assertSet('screen', 'count')
         ->call('submit')
+        ->assertHasErrors(['data.produced' => 'required'])
+        ->set('data.produced', '3000')
+        ->call('choose', 'crew', '2')
+        ->assertSet('screen', 'output')
+        ->call('submit')
+        ->assertSet('screen', 'quality')
         ->call('submit')
         ->assertHasErrors(['data.quality_checks' => 'required'])
         ->call('checkAllQuality')
@@ -207,13 +219,14 @@ it('enters a daily report per task in the quick-entry panel: costs it, 残業 as
         ->tap(fn (Testable $panel) => expect(shownInOrder($panel->html(), ['注番', $job->order_number, '機械名', '製袋機1号', '08:00', '17:00', '01:00', '平日・通常',
             '3,000枚', '2人', '前、中、後', '0枚 / 0枚', '作業時間', '8時間', '作業日', '2026-10-21', '作業者', '管理者', '追加情報を入力', 'この内容で登録']))->toBeTrue())
         // a row of the check opens its step; the tap there comes back to the check (as in every quick entry, StepPanel)
-        ->call('goTo', 'crew')
-        ->assertSet('screen', 'crew')
+        ->call('goTo', 'output')
+        ->assertSet('screen', 'output')
         ->assertSet('fromReview', true)
         ->call('choose', 'crew', '2')
+        ->call('submit')
         ->assertSet('screen', 'review')
         // 戻る from a step opened on the check goes back to the check too
-        ->call('goTo', 'produced')
+        ->call('goTo', 'times')
         ->call('back')
         ->assertSet('screen', 'review')
         // 追加情報を入力: the optional fields, then 登録
@@ -367,15 +380,180 @@ it('puts the machines of the job at the top of 機械名 once the 注番 is chos
         ->and(array_values(DailyReportLayout::machineOptions(null)))->toBe(['テープ/HM', '3号機', 'エキセン(大)', '断裁機', '製袋機1号']);
 
     Livewire::test(QuickDailyReport::class, ['open' => true])
-        ->call('choose', 'order_id', (string) $job->id)
+        ->call('choose', 'order_id', (string) productionJob('角3封筒')->id)
         ->assertSet('screen', 'machine')
         ->assertSet('data.machine_id', null)
+        ->call('back')
+        ->call('choose', 'order_id', (string) $job->id)
+        // the job's latest report fills the entry (user 2026-12-04)
+        ->assertSet('data.machine_id', $cutter->id)
         ->tap(fn (Testable $panel) => expect(shownInOrder($panel->html(), ['断裁機', 'エキセン(大)', '3号機', 'テープ/HM', '製袋機1号']))->toBeTrue());
 
     // the record form's drop-down in the same order
     $choices = fn (array $expected): Closure => fn (Select $field): bool => array_slice(array_values($field->getOptions()), 0, count($expected)) === $expected;
     Livewire::test(EditDailyReport::class, ['record' => DailyReport::query()->value('id')])
         ->assertFormFieldExists('machine_id', 'form', $choices(['断裁機', 'エキセン(大)', '3号機', 'テープ/HM']));
+});
+
+it('suggests up to 3 machines from jobs with a similar 品名 while the 注番 has no 日報, choosing none (2026-12-04)', function () {
+    $machines = collect(['断裁機', '窓貼機', '製袋2号', 'テープ/HM'])->mapWithKeys(fn (string $name, int $i): array => [$name => Machine::query()->create(['name' => $name, 'code' => 'S'.$i])->id]);
+    $task = ['worked_on' => '2026-10-20', 'user_id' => $this->worker->id, 'started_at' => '08:00', 'ended_at' => '12:00', 'break_time' => '00:00',
+        'produced' => '800', 'crew' => '1', 'quality_checks' => ['前'], 'damaged_before' => '0', 'damaged_after' => '0'];
+    // earlier jobs of the same product, written differently (half-width kana, sizes and order numbers)
+    $earlier = [productionJob('奥野製薬工業　長3窓封筒　ﾃｰﾌﾟ付　496123'), productionJob('奥野製薬工業 長3窓封筒 テープ付 501877')];
+    foreach ([['窓貼機', 0], ['窓貼機', 1], ['窓貼機', 1], ['断裁機', 0], ['断裁機', 1], ['製袋2号', 0], ['テープ/HM', 0]] as [$machine, $job]) {
+        DailyReport::query()->create([...$task, 'order_id' => $earlier[$job]->id, 'machine_id' => $machines[$machine]]);
+    }
+    expect(ProductKey::of('奥野製薬工業　長3窓封筒　ﾃｰﾌﾟ付　496123'))->toBe('奥野製薬工業長窓封筒テープ付')
+        ->and(ProductKey::of('  123 '))->toBeNull();
+
+    $new = productionJob('奥野製薬工業 長３窓封筒 テープ付 512000');
+    // most used first; テープ/HM and 製袋2号 were used once each — the latest wins the third place
+    expect(DailyReportLayout::suggestedMachines($new->id))->toBe([$machines['窓貼機'], $machines['断裁機'], $machines['テープ/HM']])
+        ->and(array_slice(array_values(DailyReportLayout::machineOptions($new->id)), 0, 3))->toBe(['窓貼機', '断裁機', 'テープ/HM'])
+        ->and(DailyReportLayout::suggestedMachines(productionJob('全く別の品名')->id))->toBe([])
+        // no earlier job with the same key: those sharing the longest start (another office, another note)
+        ->and(DailyReportLayout::suggestedMachines(productionJob('奥野製薬工業 長3窓封筒 名古屋営業所（後納）')->id))->toBe([$machines['窓貼機'], $machines['断裁機'], $machines['テープ/HM']])
+        // fewer than 6 characters shared: nothing
+        ->and(DailyReportLayout::suggestedMachines(productionJob('奥野製薬 角2封筒')->id))->toBe([]);
+
+    $this->actingAs($this->admin);
+    Livewire::test(QuickDailyReport::class, ['open' => true])
+        ->call('choose', 'order_id', (string) $new->id)
+        ->assertSet('screen', 'machine')
+        ->assertSet('data.machine_id', null)
+        ->tap(fn (Testable $panel) => expect(shownInOrder($panel->html(), ['窓貼機', '断裁機', 'テープ/HM', '製袋2号']))->toBeTrue()
+            ->and(substr_count($panel->html(), 'is-suggested'))->toBe(3)
+            ->and($panel->html())->not->toContain('候補'));
+
+    // once the 注番 has a 日報, its own machines lead and nothing is marked
+    DailyReport::query()->create([...$task, 'order_id' => $new->id, 'machine_id' => $machines['製袋2号']]);
+    expect(DailyReportLayout::suggestedMachines($new->id))->toBe([])
+        ->and(DailyReportLayout::machinesOfOrder($new->id))->toBe([$machines['製袋2号']]);
+});
+
+it('offers the worker\'s most used 開始 / 終了 / 休憩 times, filled up with the usual ones', function () {
+    $task = ['user_id' => $this->worker->id, 'order_id' => productionJob()->id, 'machine_id' => $this->machine->id, 'produced' => '100', 'crew' => '1',
+        'quality_checks' => ['前'], 'damaged_before' => '0', 'damaged_after' => '0', 'break_time' => '00:50'];
+    foreach ([['07:45', '16:15', '2026-10-01'], ['07:45', '16:15', '2026-10-02'], ['07:45', '16:45', '2026-10-03'], ['10:10', '16:45', '2026-10-04']] as [$start, $end, $day]) {
+        DailyReport::query()->create([...$task, 'worked_on' => $day, 'started_at' => $start, 'ended_at' => $end]);
+    }
+    // someone else's times are not offered
+    DailyReport::query()->create([...$task, 'user_id' => $this->admin->id, 'worked_on' => '2026-10-05', 'started_at' => '06:00', 'ended_at' => '15:00']);
+
+    // most used first; equal counts: the more recent first; then the usual ones up to four
+    expect(QuickDailyReport::usualTimes($this->worker->id))->toBe([
+        'started_at' => ['07:45', '10:10', '08:00', '08:30'],
+        'ended_at' => ['16:45', '16:15', '12:00', '17:00'],
+        'break_time' => ['00:50', '00:00', '00:30', '00:45'],
+    ])->and(QuickDailyReport::usualTimes(null))->toBe(QuickDailyReport::TIME_CHOICES);
+
+    // the panel: the worker's times on the 開始 / 終了 / 休憩 screen, read once while it is open
+    $this->worker->forceFill(['user_type' => 'super_admin'])->save();
+    $this->actingAs($this->worker);
+    Livewire::test(QuickDailyReport::class, ['open' => true])
+        ->set('data.order_id', productionJob('角2封筒')->id)
+        ->set('data.machine_id', $this->machine->id)
+        ->call('goTo', 'times')
+        ->assertSet('usualTimesOf', $this->worker->id)
+        ->assertSeeHtml(["wire:click=\"choose('started_at', '07:45')\"", "wire:click=\"choose('ended_at', '16:45')\"", "wire:click=\"choose('break_time', '00:50')\""])
+        ->assertDontSeeHtml("choose('started_at', '06:00')")
+        ->call('choose', 'ended_at', '16:45')
+        ->assertSet('data.ended_at', '16:45')
+        ->assertSet('screen', 'times');
+});
+
+it('fills every value from the latest report of the chosen 注番', function () {
+    $job = productionJob();
+    $other = Machine::query()->create(['name' => '断裁機', 'code' => 'M02']);
+    $earlier = ['worked_on' => '2026-10-10', 'user_id' => $this->worker->id, 'order_id' => $job->id, 'machine_id' => $this->machine->id, 'started_at' => '08:00',
+        'ended_at' => '17:00', 'break_time' => '01:00', 'produced' => '100', 'crew' => '1', 'quality_checks' => ['前'], 'damaged_before' => '0', 'damaged_after' => '0'];
+    DailyReport::query()->create($earlier);
+    DailyReport::query()->create([...$earlier, 'worked_on' => '2026-10-20', 'machine_id' => $other->id, 'started_at' => '08:30', 'ended_at' => '16:30',
+        'break_time' => '00:45', 'day_type' => '休日', 'produced' => '2500', 'crew' => '3', 'changeover_count' => '2', 'quality_checks' => ['前', '後'],
+        'damaged_before' => '1', 'damaged_after' => '2', 'cardboard_id' => $this->box->id, 'cardboard_used' => '4', 'gloves' => true, 'notes' => '前回のメモ',
+        'update_status' => true, 'new_status' => '製袋作業中']);
+    $this->actingAs($this->admin);
+
+    $panel = Livewire::test(QuickDailyReport::class, ['open' => true])
+        ->call('choose', 'order_id', (string) $job->id)
+        ->assertSet('screen', 'machine')
+        ->assertSet('data.machine_id', $other->id)
+        ->assertSet('data.started_at', '08:30')
+        ->assertSet('data.ended_at', '16:30')
+        ->assertSet('data.break_time', '00:45')
+        ->assertSet('data.day_type', '休日')
+        ->assertSet('data.produced', '2500')
+        ->assertSet('data.crew', '3')
+        ->assertSet('data.changeover_count', '2')
+        ->assertSet('data.quality_checks', ['前', '後'])
+        ->assertSet('data.damaged_before', '1')
+        ->assertSet('data.cardboard_id', $this->box->id)
+        ->assertSet('data.gloves', true)
+        ->assertSet('data.notes', '前回のメモ')
+        // the entry's own: today, the signed-in worker, no status update
+        ->assertSet('data.worked_on', '2026-10-21')
+        ->assertSet('data.user_id', $this->admin->id)
+        ->assertSet('data.update_status', false)
+        ->assertSet('data.new_status', null);
+
+    // another 注番 without a report: the defaults again
+    $panel->call('back')
+        ->call('choose', 'order_id', (string) productionJob('角2封筒')->id)
+        ->assertSet('data.machine_id', null)
+        ->assertSet('data.started_at', '09:00')
+        ->assertSet('data.produced', '')
+        ->assertSet('data.notes', '');
+
+    // the reports the user may not see fill nothing (employees see only their own)
+    $app = BusinessApp::query()->where('code', 'daily-report')->sole();
+    $app->permissions()->create(['subject_type' => PermissionSubject::Everyone, AppAbility::View->column() => true, AppAbility::Create->column() => true]);
+    $colleague = grantDashboards(User::factory()->create(['name' => '製造 花子']), 'erp');
+    $app->spaces->first()?->users()->attach($colleague);
+    $this->actingAs($colleague);
+    Livewire::test(QuickDailyReport::class, ['open' => true])
+        ->call('choose', 'order_id', (string) $job->id)
+        ->assertSet('data.machine_id', null)
+        ->assertSet('data.produced', '');
+});
+
+it('offers no 注番 whose sales are complete or idle for two working days, but finds them all in the search', function () {
+    $fresh = productionJob('新規の封筒');
+    $sold = productionJob('売上完了の封筒');
+    $sold->forceFill(['sold_quantity' => '10000'])->save();
+    $friday = productionJob('金曜の封筒');
+    $thursday = productionJob('木曜の封筒');
+    $resumed = productionJob('再開した封筒');
+    expect((float) $sold->fresh()->sales_remaining)->toBe(0.0);
+
+    $task = ['user_id' => $this->worker->id, 'machine_id' => $this->machine->id, 'started_at' => '08:00', 'ended_at' => '12:00', 'produced' => '100',
+        'crew' => '1', 'quality_checks' => ['前'], 'damaged_before' => '0', 'damaged_after' => '0'];
+    // created at: anyone's 日報 counts
+    $report = function (Order $job, string $createdAt) use ($task): void {
+        $this->travelTo(CarbonImmutable::parse($createdAt));
+        DailyReport::query()->create([...$task, 'order_id' => $job->id, 'worked_on' => substr($createdAt, 0, 10)]);
+    };
+    $report($friday, '2026-10-23 08:00');
+    $report($thursday, '2026-10-22 23:59');
+    $report($resumed, '2026-10-15 10:00');
+    $report($resumed, '2026-10-23 16:00');
+    // Monday 10/26, Saturday a 会社休日: the last working day is Friday — Friday's work keeps its job, Thursday's does not
+    app(CompanyCalendar::class)->setDay(CarbonImmutable::parse('2026-10-24'), CalendarDayType::CompanyHoliday);
+    $this->travelTo(CarbonImmutable::parse('2026-10-26 10:00'));
+    $this->actingAs($this->admin);
+
+    $products = fn (Testable $panel): array => array_column($panel->instance()->orderOptions(), 'product');
+    $panel = Livewire::test(QuickDailyReport::class, ['open' => true]);
+    expect($products($panel))->toEqualCanonicalizing(['新規の封筒', '金曜の封筒', '再開した封筒']);
+
+    // the search finds every matching 注番, those hidden too
+    $panel->set('orderSearch', '封筒');
+    expect($products($panel))->toEqualCanonicalizing(['新規の封筒', '売上完了の封筒', '金曜の封筒', '木曜の封筒', '再開した封筒']);
+    $panel->set('orderSearch', '木曜')->assertSee('木曜の封筒');
+
+    // Friday a 祝日: Thursday is the last working day
+    app(CompanyCalendar::class)->setDay(CarbonImmutable::parse('2026-10-23'), CalendarDayType::NationalHoliday);
+    expect($products(Livewire::test(QuickDailyReport::class, ['open' => true])))->toEqualCanonicalizing(['新規の封筒', '金曜の封筒', '木曜の封筒', '再開した封筒']);
 });
 
 it('adds records only in the quick-entry panel: 新規 of the list, ?new=1, 再利用 and 新規作成 of the dashboard, then marks the new one', function () {
@@ -412,9 +590,15 @@ it('adds records only in the quick-entry panel: 新規 of the list, ?new=1, 再�
     // after the save the list marks the new record
     Livewire::withQueryParams(['created' => (string) $copy->id])->test(ListDailyReports::class)->assertSeeHtml('sfk-row-created');
 
-    // 新規作成 of the dashboard opens the same panel over the dashboard
+    // 新規作成 of the dashboard (one button): 受注入力 for whoever may add to it, else the same panel over the dashboard
+    expect(Livewire::test(PortalPage::class)->instance()->createTarget()['label'] ?? null)->toBe('受注入力');
+    $app = BusinessApp::query()->where('code', 'daily-report')->sole();
+    $app->permissions()->create(['subject_type' => PermissionSubject::Everyone, AppAbility::View->column() => true, AppAbility::Create->column() => true]);
+    $employee = grantDashboards($this->worker, 'erp');
+    $app->spaces->first()?->users()->attach($employee);
+    $this->actingAs($employee);
     $portal = Livewire::test(PortalPage::class)->assertSeeLivewire(QuickDailyReport::class);
-    expect($portal->instance()->createItems()['日報入力'])->toBe(['url' => DailyReportResource::getUrl('index', ['new' => 1]), 'app' => 'daily-report'])
+    expect($portal->instance()->createTarget())->toBe(['label' => '日報入力', 'url' => DailyReportResource::getUrl('index', ['new' => 1]), 'app' => 'daily-report'])
         ->and($portal->instance()->quickCreateComponents())->toBe(['daily-report' => QuickDailyReport::class]);
 });
 

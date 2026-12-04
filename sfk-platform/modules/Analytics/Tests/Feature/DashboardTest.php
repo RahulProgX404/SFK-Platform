@@ -4,8 +4,8 @@
  * The dashboard (/erp; bug.md 2026-11-05, design_ref/Dashboard.png): ダッシュボード with the period and 新規作成, then
  * - rows 1–2 for 財務分析を表示: 売上合計 (目標 of 25. 販売先別売上計画), 売上概要 (入金済 / 入金待ち / 期限超過 / 未請求),
  *   入出金, 上位の売上先, 担当者別売上, 売れ筋 TOP3;
- * - rows 3–4 for everyone: 作業者ランキング (amount and hours of 08. 日報入力), 休暇・勤怠予定 (今日 / 明日 of 16. 申請管理),
- *   クイックアクション (one click), 最近のアクティビティ (only what concerns the user);
+ * - row 3 for everyone: 作業者ランキング (amount and hours of 08. 日報入力), クイックアクション (one click) — 休暇・勤怠予定 and
+ *   最近のアクティビティ are no cards any more (2026-12-04; アクティビティ is a page of its own, the user's 50 latest);
  * and アプリ of the top bar in place of the search box.
  */
 
@@ -24,12 +24,11 @@ use Modules\Analytics\Domain\SalesCoverage;
 use Modules\Analytics\Filament\Dashboard\DashboardCard;
 use Modules\Analytics\Filament\Dashboard\DashboardTips;
 use Modules\Analytics\Filament\Dashboard\TrendChart;
+use Modules\Analytics\Filament\Pages\ActivityPage;
 use Modules\Analytics\Filament\Users\UserOverviewCard;
-use Modules\Analytics\Filament\Widgets\AbsencesCard;
 use Modules\Analytics\Filament\Widgets\CashFlowCard;
 use Modules\Analytics\Filament\Widgets\PersonalOverviewCard;
 use Modules\Analytics\Filament\Widgets\QuickActionsCard;
-use Modules\Analytics\Filament\Widgets\RecentActivityCard;
 use Modules\Analytics\Filament\Widgets\RevenueCard;
 use Modules\Analytics\Filament\Widgets\SalesOverviewCard;
 use Modules\Analytics\Filament\Widgets\SalesTrendCard;
@@ -47,6 +46,7 @@ use Modules\Core\Application\Realtime\DataPulse;
 use Modules\Core\Domain\Apps\AppAbility;
 use Modules\Core\Domain\Apps\AppStatus;
 use Modules\Core\Domain\Apps\PermissionSubject;
+use Modules\Core\Filament\AppResource;
 use Modules\Core\Filament\Portal\PortalPage;
 use Modules\Core\Filament\Support\Tip;
 use Modules\Core\Filament\Users\UserDetailWidgets;
@@ -59,6 +59,9 @@ use Modules\HumanResources\Filament\Resources\LeaveRequests\LeaveRequestResource
 use Modules\HumanResources\Models\LeaveRequest;
 use Modules\MasterData\Filament\Resources\Employees\EmployeeResource;
 use Modules\MasterData\Models\Partner;
+use Modules\Orders\Filament\Resources\Orders\OrderResource;
+use Modules\Production\Filament\Resources\DailyReports\DailyReportResource;
+use Modules\Production\Filament\Resources\DailyReports\QuickEntry\QuickDailyReport;
 use Modules\Production\Models\DailyReport;
 use Modules\Purchasing\Models\Payment;
 use Modules\Sales\Filament\Resources\Receipts\ReceiptResource;
@@ -142,21 +145,60 @@ it('shows the money cards with 財務分析を表示 only, the team cards to eve
     $this->actingAs($this->admin);
     Livewire::withQueryParams(['filters' => ['from' => '2026-10-01', 'to' => '2026-10-31']])->test(PortalPage::class)
         ->assertOk()
-        ->assertSee(['ダッシュボード', '2026/10/01 〜 2026/10/31', '新規作成', '受注入力', '売上入力', '日報入力'])
+        ->assertSee(['ダッシュボード', '2026/10/01 〜 2026/10/31', '新規作成'])
         ->assertSee(['売上合計', '¥200,000', '¥400,000', '50% 達成', '売上概要', '入金済', '入金待ち', '期限超過', '未請求', '入出金', '+¥110,000', '−¥40,000', '¥70,000', '上位の売上先',
             '株式会社アルファ', '担当者別売上', '営業 一郎', '売れ筋 TOP3', '長3封筒'])
-        ->assertSee(['作業者ランキング', '休暇・勤怠予定', 'クイックアクション', '最近のアクティビティ']);
+        ->assertSee(['作業者ランキング', 'クイックアクション'])
+        ->assertDontSee(['休暇・勤怠予定', '最近のアクティビティ']);
 
     // an employee: no money, no new records (no app may get one here), the team cards
     $this->actingAs($this->employee);
     Livewire::test(PortalPage::class)
         ->assertDontSee(['売上合計', '売上概要', '入出金', '上位の売上先', '担当者別売上', '売れ筋 TOP3', '株式会社アルファ', '作業者ランキング', '売上の推移'])
-        ->assertSee(['勤務時間・収入の推移', '休暇・勤怠予定', 'クイックアクション', '最近のアクティビティ'])
+        ->assertSee(['勤務時間・収入の推移', 'クイックアクション'])
+        ->assertDontSee(['休暇・勤怠予定', '最近のアクティビティ'])
         ->assertSee('title="追加できるアプリがありません"', escape: false);
 
     $this->employee->forceFill(['show_financial_analysis' => true])->save();
     expect($this->employee->seesFinancialAnalysis())->toBeTrue()
         ->and(User::factory()->superAdmin()->make()->seesFinancialAnalysis())->toBeTrue();
+});
+
+it('opens 受注入力 from 新規作成 for users who may add to it, else 日報入力 — one button, no menu', function () {
+    $this->actingAs($this->admin);
+    expect(Livewire::test(PortalPage::class)->instance()->createTarget())
+        ->toMatchArray(['label' => '受注入力', 'url' => OrderResource::getUrl('create'), 'app' => null]);
+
+    // an employee in a space with the apps: what their 追加 permission allows
+    $space = Space::query()->create(['panel_id' => 'erp', 'name' => '製造スペース']);
+    $space->users()->attach($this->employee);
+    $apps = [];
+    foreach (['order-entry' => '04. 受注入力', 'daily-report' => '08. 日報入力', 'sales-entry' => '06. 売上入力'] as $code => $name) {
+        $apps[$code] = BusinessApp::query()->firstOrNew(['code' => $code], ['name' => $name]);
+        $apps[$code]->forceFill(['status' => AppStatus::Published])->save();
+        $apps[$code]->spaces()->syncWithoutDetaching([$space->id]);
+    }
+    $grant = fn (string $code, bool $create) => $apps[$code]->permissions()->updateOrCreate(['subject_type' => PermissionSubject::Everyone],
+        [AppAbility::View->column() => true, AppAbility::Create->column() => $create]);
+    $grant('order-entry', false);
+    $grant('daily-report', false);
+    $grant('sales-entry', true);
+    $this->actingAs($this->employee);
+    Livewire::test(PortalPage::class)->assertSee('title="追加できるアプリがありません"', escape: false);
+
+    // without 受注入力's 追加: 日報入力's panel over the dashboard
+    $grant('daily-report', true);
+    $page = Livewire::test(PortalPage::class)
+        ->assertSeeLivewire(QuickDailyReport::class)
+        ->assertSeeHtml(AppResource::QUICK_CREATE_EVENT)
+        ->assertDontSeeHtml('heroicon-m-chevron-down sfk-dash-create-icon');
+    expect($page->instance()->createTarget())->toBe(['label' => '日報入力', 'url' => DailyReportResource::getUrl('index', ['new' => 1]), 'app' => 'daily-report']);
+
+    // with it: 受注入力's create page, and no 日報 panel is built
+    $grant('order-entry', true);
+    $page = Livewire::test(PortalPage::class)->assertDontSeeLivewire(QuickDailyReport::class);
+    expect($page->instance()->createTarget())->toBe(['label' => '受注入力', 'url' => OrderResource::getUrl('create'), 'app' => null])
+        ->and($page->instance()->quickCreateComponents())->toBe([]);
 });
 
 it('changes the period with the presets or two dates', function () {
@@ -174,7 +216,7 @@ it('changes the period with the presets or two dates', function () {
         ->assertSet('filters', ['from' => '2026-09-01', 'to' => '2026-09-30', 'scope' => 'overall']);
 });
 
-it('lists who is off today and tomorrow, and approves a request with one click', function () {
+it('approves a request with one click', function () {
     $request = fn (User $user, string $on, LeaveRequestStatus $status, string $category = '有給休暇') => tap(
         LeaveRequest::query()->create(['request_type' => '休暇申請', 'applicant_id' => $user->id, 'category' => $category, 'target_on' => $on, 'reason' => '私用']),
         fn (LeaveRequest $leave) => $leave->forceFill(['status' => $status])->save(),
@@ -184,10 +226,6 @@ it('lists who is off today and tomorrow, and approves a request with one click',
     $request($this->other, '2026-11-05', LeaveRequestStatus::Draft); // not asked for yet
     $request($this->staff, '2026-11-07', LeaveRequestStatus::Approved); // the day after tomorrow
     $this->actingAs($this->admin);
-
-    $days = app(TeamDashboard::class)->absences(CarbonImmutable::today()->toDateTimeImmutable());
-    expect(array_column($days['today'], 'name'))->toBe(['営業 一郎'])
-        ->and(array_column($days['tomorrow'], 'category'))->toBe(['半有給(午前有給)']);
 
     $actions = app(TeamDashboard::class)->pendingActions($this->admin);
     expect(array_column($actions, 'title'))->toContain('休暇申請を承認')
@@ -501,33 +539,33 @@ it('frames the user\'s own row in 作業者ランキング', function () {
         ->assertSeeInOrder(['sfk-workers-row is-1"', '営業 一郎', 'sfk-workers-row is-2 is-me"', 'aria-current="true"', '管理者'], escape: false);
 });
 
-it('puts 最近表示した項目, 休暇・勤怠予定 and 最近のアクティビティ in one row for users without 財務分析を表示 (2026-11-14)', function () {
+it('gives 最近表示した項目 the rest of row 3: no 休暇・勤怠予定 or 最近のアクティビティ cards any more (2026-12-04)', function () {
     $row3 = fn (): array => array_values(array_filter(
         (new PortalPage)->dashboardWidgets(),
-        fn (string $widget): bool => in_array($widget, [TopWorkersCard::class, AbsencesCard::class, QuickActionsCard::class, RecentActivityCard::class], true),
+        fn (string $widget): bool => in_array($widget, [TopWorkersCard::class, QuickActionsCard::class], true),
     ));
 
+    // 全体: 担当者別売上 · 作業者ランキング · 最近表示した項目, a third each
     $this->actingAs($this->admin);
-    expect($row3())->toBe([TopWorkersCard::class, QuickActionsCard::class, AbsencesCard::class, RecentActivityCard::class]);
-    // 全体: 作業者ランキング · 最近表示した項目 a third each; 休暇・勤怠予定 · 最近のアクティビティ half each — unchanged
-    Livewire::test(QuickActionsCard::class)->assertSee('sfk-dash-span-4');
-    Livewire::test(AbsencesCard::class)->assertSee('sfk-dash-span-6');
-    Livewire::test(RecentActivityCard::class)->assertSee(['sfk-dash-span-6', 'is-single'])->assertDontSee('sfk-dash-t-full');
+    expect($row3())->toBe([TopWorkersCard::class, QuickActionsCard::class]);
+    Livewire::test(QuickActionsCard::class)->assertSee(['sfk-dash-span-4', 'sfk-dash-t-half']);
 
+    // without 財務分析を表示 (user 2026-12-04): 勤務時間・収入の推移 (2/3) · 最近表示した項目 (1/3) in one row; on tablets one each
     $this->actingAs($this->employee);
-    expect($row3())->toBe([QuickActionsCard::class, AbsencesCard::class, RecentActivityCard::class])
-        ->and(array_slice((new PortalPage)->dashboardWidgets(), 0, 2))->toBe([PersonalOverviewCard::class, WorkTrendCard::class]);
-    Livewire::test(PortalPage::class)->assertSeeInOrder(['個人の概要', '勤務時間・収入の推移', 'sfk-quick-title', '休暇・勤怠予定', '最近のアクティビティ'], escape: false);
-    // one row, a third each; the activity in one column (on tablets its own row under the two others)
-    Livewire::test(QuickActionsCard::class)->assertSee('sfk-dash-span-4');
-    Livewire::test(AbsencesCard::class)->assertSee('sfk-dash-span-4');
-    Livewire::test(RecentActivityCard::class)->assertSee(['sfk-dash-span-4', 'sfk-dash-t-full', 'is-single']);
+    expect($row3())->toBe([QuickActionsCard::class])
+        ->and((new PortalPage)->dashboardWidgets())->toBe([PersonalOverviewCard::class, WorkTrendCard::class, QuickActionsCard::class]);
+    Livewire::test(PortalPage::class)->assertSeeInOrder(['個人の概要', '勤務時間・収入の推移', 'sfk-quick-title'], escape: false)
+        ->assertDontSee(['休暇・勤怠予定', '最近のアクティビティ']);
+    Livewire::test(WorkTrendCard::class)->assertSee('sfk-dash-span-8');
+    Livewire::test(QuickActionsCard::class)->assertSee(['sfk-dash-span-4', 'sfk-dash-t-full'])->assertDontSee('sfk-dash-t-half');
 
-    // 財務分析を表示 without the sales app shows no money either: the same row of three (the 個人 layout with the sales
-    // app keeps half each — 'lays out 個人 the same …')
+    // 財務分析を表示 without the sales app shows no money either: the same whole row (個人のみ) …
     $this->employee->forceFill(['show_financial_analysis' => true, 'financial_scope' => User::FINANCE_PERSONAL])->save();
-    Livewire::test(AbsencesCard::class)->assertSee('sfk-dash-span-4');
-    Livewire::test(RecentActivityCard::class)->assertSee('sfk-dash-span-4');
+    Livewire::test(QuickActionsCard::class)->assertSee('sfk-dash-span-12');
+    // … or the rest of the row next to 作業者ランキング (全体)
+    $this->employee->forceFill(['financial_scope' => User::FINANCE_OVERALL])->save();
+    expect($row3())->toContain(TopWorkersCard::class);
+    Livewire::test(QuickActionsCard::class)->assertSee('sfk-dash-span-8');
 });
 
 it('shows 作業者ランキング, 上位の売上先, 担当者別売上 and 売れ筋 TOP3 only to users who see everyone\'s money (bug.md 2026-11-07)', function () {
@@ -569,8 +607,8 @@ it('lays out 個人 the same for 個人のみ and for 全体 switched to 個人,
         $app->spaces()->attach($space);
     }
     $period = ['from' => '2026-10-01', 'to' => '2026-10-31'];
-    // 売上合計 · 売上概要 | 売上の推移 · 最近表示した項目 | 休暇・勤怠予定 · 最近のアクティビティ
-    $layout = [RevenueCard::class, SalesOverviewCard::class, SalesTrendCard::class, QuickActionsCard::class, AbsencesCard::class, RecentActivityCard::class];
+    // 売上合計 · 売上概要 | 売上の推移 · 最近表示した項目
+    $layout = [RevenueCard::class, SalesOverviewCard::class, SalesTrendCard::class, QuickActionsCard::class];
     $cards = function (?string $scope): array {
         $page = new PortalPage;
         $page->filters = ['from' => '2026-10-01', 'to' => '2026-10-31', 'scope' => $scope];
@@ -582,8 +620,6 @@ it('lays out 個人 the same for 個人のみ and for 全体 switched to 個人,
         Livewire::test(SalesOverviewCard::class, ['pageFilters' => $filters])->assertSee('sfk-dash-span-8');
         Livewire::test(SalesTrendCard::class, ['pageFilters' => $filters])->assertSee('sfk-dash-span-8');
         Livewire::test(QuickActionsCard::class, ['pageFilters' => $filters])->assertSee('sfk-dash-span-4');
-        Livewire::test(AbsencesCard::class, ['pageFilters' => $filters])->assertSee('sfk-dash-span-6');
-        Livewire::test(RecentActivityCard::class, ['pageFilters' => $filters])->assertSee(['sfk-dash-span-6', 'class="sfk-activity is-single"'], escape: false);
     };
 
     // 全体: everyone's cards; 個人: the 個人 layout with their own sales
@@ -591,9 +627,9 @@ it('lays out 個人 the same for 個人のみ and for 全体 switched to 個人,
     $this->staff->notifyNow(new SystemNotification(['title' => '06. 売上入力: 長3封筒', 'body' => '更新しました', 'format' => 'filament', 'actions' => []]), ['database']);
     $this->actingAs($this->staff);
     // 全体 (bug.md 2026-11-11): 売上合計 · 売上概要 · 入出金 | 売上の推移 50% · 上位の売上先 30% · 売れ筋 TOP3 20% |
-    // 担当者別売上 · 作業者ランキング · 最近表示した項目 (a third each) | 休暇・勤怠予定 · 最近のアクティビティ (half each)
+    // 担当者別売上 · 作業者ランキング · 最近表示した項目 (a third each)
     expect($cards('overall'))->toBe([RevenueCard::class, SalesOverviewCard::class, CashFlowCard::class, SalesTrendCard::class, TopCustomersCard::class,
-        TopProductsCard::class, StaffSalesCard::class, TopWorkersCard::class, QuickActionsCard::class, AbsencesCard::class, RecentActivityCard::class])
+        TopProductsCard::class, StaffSalesCard::class, TopWorkersCard::class, QuickActionsCard::class])
         ->and($cards('personal'))->toBe($layout);
     $overall = [...$period, 'scope' => 'overall'];
     Livewire::test(SalesOverviewCard::class, ['pageFilters' => $overall])->assertSee('sfk-dash-span-5');
@@ -603,15 +639,13 @@ it('lays out 個人 the same for 個人のみ and for 全体 switched to 個人,
     foreach ([StaffSalesCard::class, TopWorkersCard::class, QuickActionsCard::class] as $third) {
         Livewire::test($third, ['pageFilters' => $overall])->assertSee('sfk-dash-span-4');
     }
-    Livewire::test(AbsencesCard::class, ['pageFilters' => $overall])->assertSee('sfk-dash-span-6');
-    Livewire::test(RecentActivityCard::class, ['pageFilters' => $overall])->assertSee(['sfk-dash-span-6', 'class="sfk-activity is-single"'], escape: false);
     $spans([...$period, 'scope' => 'personal']);
     Livewire::withQueryParams(['filters' => $period])->test(PortalPage::class)
         ->assertSee(['¥200,000', '上位の売上先', '入出金'])
         ->call('setScope', 'personal')
         ->assertSet('filters.scope', 'personal');
     Livewire::withQueryParams(['filters' => [...$period, 'scope' => 'personal']])->test(PortalPage::class)
-        ->assertSeeInOrder(['売上合計', '¥150,000', '売上概要', '売上の推移', '2026年', 'sfk-quick-title', '休暇・勤怠予定', '最近のアクティビティ'], escape: false)
+        ->assertSeeInOrder(['売上合計', '¥150,000', '売上概要', '売上の推移', '2026年', 'sfk-quick-title'], escape: false)
         ->assertDontSee(['¥200,000', '入出金', '上位の売上先', '担当者別売上', '担当した売上', '売れ筋 TOP3', '作業者ランキング']);
 
     // 個人のみ: the same, whatever the filters say
@@ -621,7 +655,7 @@ it('lays out 個人 the same for 個人のみ and for 全体 switched to 個人,
 
     // without 財務分析を表示: their own layout (個人の概要 first) is kept
     $this->actingAs($this->employee);
-    expect($cards('personal'))->toBe([PersonalOverviewCard::class, WorkTrendCard::class, QuickActionsCard::class, AbsencesCard::class, RecentActivityCard::class]);
+    expect($cards('personal'))->toBe([PersonalOverviewCard::class, WorkTrendCard::class, QuickActionsCard::class]);
 });
 
 it('draws the 個人のみ user\'s own sales per month of a year against the year before', function () {
@@ -772,7 +806,6 @@ it('labels each comparison with its baseline and shows the period of each card (
     }
     // the cards with periods of their own say which
     Livewire::test(SalesTrendCard::class)->assertSee(['暦年・月別', '2026年1月〜12月'])->assertDontSee('選択期間');
-    Livewire::test(AbsencesCard::class)->assertSee(['今日・明日', '2026/11/05〜11/06'])->assertDontSee('選択期間');
 });
 
 it('offers 今年度 (May to today) next to 今年 on the date button', function () {
@@ -939,18 +972,27 @@ it('compares each month of 売上の推移 with the year before in its tooltip, 
         ->toBe(array_fill(0, 12, null));
 });
 
-it('lists only the 10 latest activities, newest first (2026-11-14)', function () {
+it('shows the user\'s 50 latest activities on a page of its own, opened from the user menu (2026-12-04)', function () {
     $this->actingAs($this->admin);
-    foreach (range(1, 12) as $day) {
-        $this->travelTo(CarbonImmutable::parse(sprintf('2026-11-%02d 09:00', $day)));
-        $this->admin->notifyNow(new SystemNotification(['title' => sprintf('お知らせ%02d', $day), 'body' => null, 'format' => 'filament', 'actions' => []]), ['database']);
+    foreach (range(1, 52) as $n) {
+        $this->travelTo(CarbonImmutable::parse('2026-11-01 09:00')->addMinutes($n));
+        $this->admin->notifyNow(new SystemNotification(['title' => sprintf('お知らせ%02d', $n), 'body' => null, 'format' => 'filament', 'actions' => []]), ['database']);
     }
+    $this->other->notifyNow(new SystemNotification(['title' => '他人のお知らせ', 'body' => null, 'format' => 'filament', 'actions' => []]), ['database']);
     $this->travelTo(CarbonImmutable::parse('2026-11-13 09:00'));
 
-    expect(RecentActivityCard::LIMIT)->toBe(10);
-    Livewire::test(RecentActivityCard::class)
-        ->assertSeeInOrder(['お知らせ12', 'お知らせ11', 'お知らせ03'])
-        ->assertDontSee(['お知らせ02', 'お知らせ01']);
+    expect(ActivityPage::LIMIT)->toBe(50);
+    $this->get('/erp/activity')->assertOk()
+        ->assertSee('アクティビティ')
+        ->assertSeeInOrder(['お知らせ52', 'お知らせ51', 'お知らせ03'])
+        ->assertDontSee(['お知らせ02', 'お知らせ01', '他人のお知らせ']);
+    // in the user menu, right after プロフィール
+    $this->get('/erp')->assertOk()->assertSeeInOrder(['プロフィール', 'アクティビティ', 'ダッシュボード選択'])->assertSee(ActivityPage::getUrl(), false);
+
+    // every signed-in user; nothing yet
+    $this->actingAs($this->employee)->get('/erp/activity')->assertOk()->assertSee('まだアクティビティはありません。');
+    auth()->logout();
+    $this->get('/erp/activity')->assertRedirect();
 });
 
 it('keeps every card of the dashboard live for every user: a change in its apps moves its stamp, the open card redraws (2026-11-24)', function () {
@@ -983,9 +1025,7 @@ it('keeps every card of the dashboard live for every user: a change in its apps 
         ->and(SalesOverviewCard::liveTables())->toContain('sales', 'invoices', 'receipts', 'partners')
         ->and(CashFlowCard::liveTables())->toContain('receipts', 'receipt_lines', 'payments')
         ->and(TopWorkersCard::liveTables())->toContain('daily_reports', 'users')
-        ->and(AbsencesCard::liveTables())->toContain('leave_requests')
         ->and(QuickActionsCard::liveTables())->toContain('leave_requests', 'consumable_orders', DataPulse::APP_USAGE)
-        ->and(RecentActivityCard::liveTables())->toContain('notifications', 'record_versions', 'record_comments')
         ->and(PersonalOverviewCard::liveTables())->toContain('daily_reports', 'leave_requests');
 
     // the page itself follows who may see what (cards, 新規作成, アプリ), outside the cards
@@ -1004,14 +1044,13 @@ it('keeps every card of the dashboard live for every user: a change in its apps 
         ->and($after['daily_reports'])->toBe($before['daily_reports']);
     $revenue->call('$refresh')->assertSee('¥250,000');
 
-    // 申請管理 → 休暇・勤怠予定 and クイックアクション, for an employee as for an administrator
-    $this->actingAs($this->employee);
-    $absences = Livewire::test(AbsencesCard::class)->assertDontSee('営業 二郎');
+    // 申請管理 → クイックアクション
+    $quick = Livewire::test(QuickActionsCard::class)->assertDontSee('営業 二郎・11/5 有給休暇');
     tap(LeaveRequest::query()->create(['request_type' => '休暇申請', 'applicant_id' => $this->other->id, 'category' => '有給休暇', 'target_on' => '2026-11-05', 'reason' => '私用']),
-        fn (LeaveRequest $leave) => $leave->forceFill(['status' => LeaveRequestStatus::Approved])->save());
+        fn (LeaveRequest $leave) => $leave->forceFill(['status' => LeaveRequestStatus::Pending])->save());
     DataPulse::flush();
-    expect($pulse($this->employee)['leave_requests'])->not->toBe($after['leave_requests']);
-    $absences->call('$refresh')->assertSee('営業 二郎');
+    expect($pulse($this->admin)['leave_requests'])->not->toBe($after['leave_requests']);
+    $quick->call('$refresh')->assertSee('営業 二郎・11/5 有給休暇');
 
     // 日報 → 作業者ランキング, 個人の概要, 勤務時間・収入の推移
     DailyReport::query()->create(['worked_on' => '2026-10-05', 'user_id' => $this->staff->id, 'produced' => '1000', 'processing_rate' => '2']);

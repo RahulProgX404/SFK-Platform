@@ -32,6 +32,7 @@ use Modules\Orders\Domain\Orders\OrderChoices;
 use Modules\Orders\Filament\Resources\Orders\OrderResource;
 use Modules\Orders\Models\Order;
 use Modules\Production\Application\DailyReports\BoxUsage;
+use Modules\Production\Application\DailyReports\MachineSuggestions;
 use Modules\Production\Application\DailyReports\OvertimeRate;
 use Modules\Production\Domain\DailyReports\TaskCosting;
 use Modules\Production\Domain\ProductionChoices;
@@ -299,10 +300,11 @@ final class DailyReportLayout
     }
 
     /**
-     * The machines a job (注番) is likely to run on next: those of its earlier tasks, the latest first, then the order's
-     * 機械 (製袋予定). A 注番 passes several machines (断裁, 抜き, 窓, 製袋, 糊 — one machine on only 24% of the legacy
-     * jobs), so 機械名 is never chosen from it; these only lead the choices. Every report of the job counts, also those
-     * of other workers the user may not open: only the order of the machine master's names comes from them.
+     * The machines a job (注番) is likely to run on next: those of its earlier tasks, the latest first — or, before its first
+     * 日報, the suggestions from jobs with a similar 品名 (MachineSuggestions, user 2026-12-04) — then the order's 機械
+     * (製袋予定). A 注番 passes several machines (断裁, 抜き, 窓, 製袋, 糊 — one machine on only 24% of the legacy jobs), so
+     * 機械名 is never chosen from it; these only lead the choices. Every report of the job counts, also those of other
+     * workers the user may not open: only the order of the machine master's names comes from them.
      *
      * @return list<int>
      */
@@ -320,9 +322,26 @@ final class DailyReportLayout
             ->orderByRaw('MAX('.$reports->getQualifiedKeyName().') DESC')
             ->pluck($reports->qualifyColumn('machine_id'))
             ->map(fn (mixed $id): int => (int) $id);
-        $ordered = Order::query()->whereKey($orderId)->value('machine_id');
+        $order = Order::query()->whereKey($orderId)->first(['id', 'machine_id', 'product_name']);
+        if ($used->isEmpty() && $order !== null) {
+            $used = collect(app(MachineSuggestions::class)->forProduct($order->product_name));
+        }
 
-        return $used->push(is_numeric($ordered) ? (int) $ordered : null)->filter()->unique()->values()->all();
+        return $used->push($order?->getAttribute('machine_id'))->filter()->map(fn (mixed $id): int => (int) $id)->unique()->values()->all();
+    }
+
+    /**
+     * The 機械名 suggestions of a 注番 without 日報 yet (a dashed blue border on the quick entry's machine step); none once it has one.
+     *
+     * @return list<int>
+     */
+    public static function suggestedMachines(?int $orderId): array
+    {
+        if ($orderId === null || DailyReport::query()->where('order_id', $orderId)->whereNotNull('machine_id')->exists()) {
+            return [];
+        }
+
+        return app(MachineSuggestions::class)->forProduct(Order::query()->whereKey($orderId)->value('product_name'));
     }
 
     /**

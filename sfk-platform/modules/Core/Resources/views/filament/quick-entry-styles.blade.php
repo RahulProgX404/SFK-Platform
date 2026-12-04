@@ -297,6 +297,12 @@
         overflow-wrap: anywhere;
     }
 
+    /* 機械名 suggested from the 品名 (日報, user 2026-12-04): a dashed blue border only, no text */
+    .sfk-qe-option.is-suggested:not(.is-selected) {
+        border-style: dashed;
+        border-color: var(--sfk-primary);
+    }
+
     .sfk-qe-option-sub {
         width: 100%;
         overflow: hidden;

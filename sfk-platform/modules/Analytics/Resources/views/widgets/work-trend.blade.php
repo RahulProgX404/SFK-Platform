@@ -1,11 +1,12 @@
 {{-- 勤務時間・収入の推移 (Modules\Analytics\Filament\Widgets\WorkTrendCard; personal-growth.png): the user's 勤務時間 and
-     収入 per month of the chosen year, as two charts side by side (each with its own axis) --}}
+     収入 per month of the chosen year, as two charts side by side (each with its own axis); two thirds of the row, 最近表示した項目
+     the rest (user 2026-12-04) --}}
 @php
     use Modules\Analytics\Filament\Dashboard\TrendChart;
     use Modules\Core\Filament\Support\AppFormat;
 @endphp
 
-<div class="sfk-dash-cell sfk-dash-span-12">
+<div class="sfk-dash-cell sfk-dash-span-8">
     {{-- live: redrawn when what it reads changes (DashboardCard::liveTables(), DataPulse) --}}
     @include('core::filament.live-data', ['tables' => $this::liveTables()])
 

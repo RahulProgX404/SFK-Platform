@@ -125,13 +125,19 @@ abstract class BasePanelProvider extends PanelProvider
                 Authenticate::class,
                 EnsurePasswordIsChanged::class,
             ])
-            // Profile icon: プロフィール, ダッシュボード選択, ログアウト (password changes live on the profile page).
+            // Profile icon: プロフィール, ダッシュボード選択, アカウントの切り替え, ログアウト (password changes live on the profile
+            // page). アカウントの切り替え opens the account selector over the page (core::filament.account-switch-script).
             ->userMenuItems([
                 'profile' => fn (Action $action): Action => $action->label('プロフィール')->icon(Heroicon::OutlinedUserCircle),
                 Action::make('portal')
                     ->label('ダッシュボード選択')
                     ->icon(Heroicon::OutlinedSquares2x2)
                     ->url(fn (): string => route('core.portal')),
+                Action::make('switchAccount')
+                    ->label('アカウントの切り替え')
+                    ->icon(Heroicon::OutlinedArrowsRightLeft)
+                    ->url(fn (): string => route('core.account.switch'))
+                    ->extraAttributes(['data-sfk-account-switch' => 'true']),
             ])
             // Every business dashboard gets the administrators' ダッシュボード設定 (spaces, app permissions).
             ->plugins(DashboardAccess::isAdminOnly($id) ? [] : [DashboardSettingsPlugin::make()]);

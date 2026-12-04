@@ -77,6 +77,7 @@ use Modules\Core\Models\AppPermission;
 use Modules\Core\Models\AppRecordRule;
 use Modules\Core\Models\AppRecordRuleEntry;
 use Modules\Core\Models\BusinessApp;
+use Modules\Core\Models\CompanyCalendarDay;
 use Modules\Core\Models\DocumentOutput;
 use Modules\Core\Models\DocumentTemplate;
 use Modules\Core\Models\EmployeeCategory;
@@ -135,10 +136,10 @@ final class CoreServiceProvider extends ModuleServiceProvider
         // the signed-in user through the reference cache, not one query on every request (config/auth.php)
         Auth::provider('sfk-eloquent', fn (Application $app, array $config): CachedUserProvider => new CachedUserProvider($app['hash'], $config['model']));
 
-        // a change of the registry, the access rights, 一覧 or 帳票 is read afresh on the next request (ReferenceCache)
+        // a change of the registry, the access rights, 一覧, 帳票 or the 会社カレンダー is read afresh on the next request (ReferenceCache)
         foreach ([BusinessApp::class, Space::class, AppPermission::class, SpacePermission::class, AppFieldPermission::class,
             AppRecordRule::class, AppRecordRuleEntry::class, AppListView::class, DocumentOutput::class, DocumentTemplate::class,
-            EmployeeCategory::class, Position::class, User::class] as $model) {
+            EmployeeCategory::class, Position::class, User::class, CompanyCalendarDay::class] as $model) {
             $model::saved(fn () => ReferenceCache::bump());
             $model::deleted(fn () => ReferenceCache::bump());
         }

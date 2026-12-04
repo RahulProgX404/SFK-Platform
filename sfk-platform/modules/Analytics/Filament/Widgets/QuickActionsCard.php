@@ -91,6 +91,8 @@ final class QuickActionsCard extends DashboardCard
             'recent' => $user !== null && $actions === [] ? self::recentRecords($user) : [],
             // 個人: the rest of row 2 next to 売上の推移
             'span' => $this->inPersonalLayout() ? 4 : $this->teamCardSpan(),
+            // next to 勤務時間・収入の推移, which takes a tablet's whole row: the row under it is its own too
+            'tabletFull' => ! $this->inPersonalLayout() && self::besideWorkTrend(),
         ];
     }
 

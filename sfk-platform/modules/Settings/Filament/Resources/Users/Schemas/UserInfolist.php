@@ -13,6 +13,7 @@ use Filament\Support\Icons\Heroicon;
 use Modules\Core\Access\EmployeeDataAccess;
 use Modules\Core\Access\UserType;
 use Modules\Core\Application\Apps\SpaceService;
+use Modules\Core\Domain\Auth\LoginId;
 use Modules\Core\Domain\People\Gender;
 use Modules\Core\Http\Portal\DashboardDirectory;
 use Modules\Core\Http\Portal\DashboardEntry;
@@ -32,7 +33,12 @@ final class UserInfolist
                     ->columnSpan(2)
                     ->schema([
                         TextEntry::make('name')->label('表示名')->weight('bold'),
-                        TextEntry::make('email')->label('メールアドレス（ログインID）')->copyable(),
+                        TextEntry::make('email')->label('メールアドレス')->copyable(),
+                        TextEntry::make('login_id')
+                            ->label('ログインID')
+                            ->state(fn (User $record): string => LoginId::fromEmail($record->email))
+                            ->visible(fn (User $record): bool => ! $record->isSuperAdmin())
+                            ->copyable(),
                         TextEntry::make('employment_status')
                             ->label('在籍状況')
                             ->badge()

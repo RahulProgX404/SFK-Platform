@@ -7,6 +7,7 @@
  */
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Access\AppAccess;
@@ -16,11 +17,13 @@ use Modules\Core\Application\Apps\FieldPermissionService;
 use Modules\Core\Application\Apps\SpaceService;
 use Modules\Core\Application\Cache\DataCache;
 use Modules\Core\Application\Cache\ReferenceCache;
+use Modules\Core\Application\Calendar\CompanyCalendar;
 use Modules\Core\Application\Users\UserAccountService;
 use Modules\Core\Domain\Apps\AppAbility;
 use Modules\Core\Domain\Apps\AppStatus;
 use Modules\Core\Domain\Apps\FieldAccessLevel;
 use Modules\Core\Domain\Apps\PermissionSubject;
+use Modules\Core\Domain\Calendar\CalendarDayType;
 use Modules\Core\Models\BusinessApp;
 use Modules\Core\Models\EmployeeCategory;
 use Modules\Core\Models\Space;
@@ -129,4 +132,26 @@ it('serves the dashboard figures from the cache until any record changes (DataCa
 
     // the versions live in the database (shared by local development and Render)
     expect(DB::table('cache_versions')->pluck('name')->sort()->values()->all())->toBe(['data', 'reference']);
+});
+
+it('sees a change of the 会社カレンダー in the working day before a date', function () {
+    $calendar = app(CompanyCalendar::class);
+    $monday = CarbonImmutable::parse('2026-10-26');
+
+    // Sunday is closed; Saturday works unless marked; 半日出勤 works
+    expect($calendar->workingDayBefore($monday)->toDateString())->toBe('2026-10-24')
+        ->and($calendar->workingDayBefore($monday, 2)->toDateString())->toBe('2026-10-23');
+
+    $calendar->setDay(CarbonImmutable::parse('2026-10-24'), CalendarDayType::CompanyHoliday);
+    nextRequest();
+    expect($calendar->workingDayBefore($monday)->toDateString())->toBe('2026-10-23');
+
+    $calendar->setDay(CarbonImmutable::parse('2026-10-23'), CalendarDayType::HalfDay);
+    nextRequest();
+    expect($calendar->workingDayBefore($monday)->toDateString())->toBe('2026-10-23');
+
+    // unmarked again (a delete without model events)
+    $calendar->setDay(CarbonImmutable::parse('2026-10-24'), null);
+    nextRequest();
+    expect($calendar->workingDayBefore($monday)->toDateString())->toBe('2026-10-24');
 });

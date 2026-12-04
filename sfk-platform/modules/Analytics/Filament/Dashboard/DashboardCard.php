@@ -14,11 +14,9 @@ use Modules\Analytics\Application\SalesDashboard;
 use Modules\Analytics\Domain\FiscalYear;
 use Modules\Analytics\Domain\Period;
 use Modules\Analytics\Domain\SalesCoverage;
-use Modules\Analytics\Filament\Widgets\AbsencesCard;
 use Modules\Analytics\Filament\Widgets\CashFlowCard;
 use Modules\Analytics\Filament\Widgets\PersonalOverviewCard;
 use Modules\Analytics\Filament\Widgets\QuickActionsCard;
-use Modules\Analytics\Filament\Widgets\RecentActivityCard;
 use Modules\Analytics\Filament\Widgets\RevenueCard;
 use Modules\Analytics\Filament\Widgets\SalesOverviewCard;
 use Modules\Analytics\Filament\Widgets\SalesTrendCard;
@@ -39,8 +37,10 @@ use Modules\Sales\Filament\Resources\Sales\SaleResource;
  * The money is everyone's or, 個人 (page filter `scope`, or 財務分析の範囲 個人のみ), only the user's own sales.
  *
  * 個人 has its own layout (bug.md 2026-11-09), the same for 個人のみ and for 全体 switched to 個人 — only the figures are
- * the user's: 売上合計 · 売上概要 (the rest of the row); 売上の推移 (about 70%) · 最近表示した項目 (クイックアクション);
- * 休暇・勤怠予定 · 最近のアクティビティ (half each). 全体 has its own too (inOverallLayout()). A card says whether it is in it (shownInLayout()) and where
+ * the user's: 売上合計 · 売上概要 (the rest of the row); 売上の推移 (about 70%) · 最近表示した項目 (クイックアクション).
+ * 休暇・勤怠予定 and 最近のアクティビティ are no cards any more (user 2026-12-04: 行先掲示板 shows who is off, the
+ * user's activity has its own page, Analytics\Filament\Pages\ActivityPage). 全体 has its own too (売上合計 · 売上概要 · 入出金;
+ * 売上の推移 · 上位の売上先 · 売れ筋 TOP3; 担当者別売上 · 作業者ランキング · 最近表示した項目). A card says whether it is in it (shownInLayout()) and where
  * (sortInLayout()); PortalPage asks through FollowsDashboardFilters.
  */
 abstract class DashboardCard extends Widget implements FollowsDashboardFilters
@@ -57,11 +57,9 @@ abstract class DashboardCard extends Widget implements FollowsDashboardFilters
      * @var list<class-string<self>>
      */
     public const CARDS = [
-        AbsencesCard::class,
         CashFlowCard::class,
         PersonalOverviewCard::class,
         QuickActionsCard::class,
-        RecentActivityCard::class,
         RevenueCard::class,
         SalesOverviewCard::class,
         SalesTrendCard::class,
@@ -215,32 +213,23 @@ abstract class DashboardCard extends Widget implements FollowsDashboardFilters
     }
 
     /**
-     * The 全体 layout (bug.md 2026-11-11): a user who sees everyone's money with 全体 chosen — 売上合計 · 売上概要 · 入出金;
-     * 売上の推移 (50%) · 上位の売上先 (30%) · 売れ筋 TOP3 (20%); 担当者別売上 · 作業者ランキング · 最近表示した項目 (a third
-     * each); 休暇・勤怠予定 · 最近のアクティビティ (half each, the activity in one column).
-     */
-    protected function inOverallLayout(): bool
-    {
-        return static::showsMoney() && static::seesEveryonesMoney() && ! $this->inPersonalLayout();
-    }
-
-    /**
-     * The dashboard of a user without money cards and without 作業者ランキング (no 財務分析を表示; user 2026-11-14):
-     * after 個人の概要 and 勤務時間・収入の推移, 最近表示した項目 (クイックアクション) · 休暇・勤怠予定 · 最近のアクティビティ
-     * share one row, a third each.
-     */
-    protected static function teamRowOfThree(): bool
-    {
-        return ! static::showsMoney() && ! static::seesEveryonesMoney();
-    }
-
-    /**
-     * Width of 休暇・勤怠予定 and クイックアクション in row 3: a third next to 作業者ランキング (全体) or next to each other
-     * and 最近のアクティビティ (teamRowOfThree), else half each so the row stays full.
+     * Width of クイックアクション (not 個人): a third after 担当者別売上 · 作業者ランキング (全体), the rest of the row next to
+     * 作業者ランキング alone (everyone's figures without the money cards), a third next to 勤務時間・収入の推移 (2/3; a user
+     * without 財務分析を表示, user 2026-12-04), else the whole row.
      */
     protected function teamCardSpan(): int
     {
-        return (static::seesEveryonesMoney() && ! $this->inPersonalLayout()) || static::teamRowOfThree() ? 4 : 6;
+        return match (true) {
+            static::seesEveryonesMoney() && ! $this->inPersonalLayout() => static::showsMoney() ? 4 : 8,
+            static::besideWorkTrend() => 4,
+            default => 12,
+        };
+    }
+
+    /** 最近表示した項目 shares the row of 勤務時間・収入の推移 (8 + 4; on tablets each its own row) */
+    protected static function besideWorkTrend(): bool
+    {
+        return WorkTrendCard::canView() && ! static::seesEveryonesMoney();
     }
 
     /** The list of an app in this dashboard, while the user may open it. */

@@ -321,3 +321,32 @@ it('manages 役職 options on their own screen and protects options in use', fun
 
     expect(Position::query()->orderBy('sort_order')->pluck('name')->all())->toBe(['課長', '部長']);
 });
+
+it('refuses a second account with the same ログインID (the part before the @), login.md', function () {
+    User::factory()->create(['email' => 'tomy@s-f-k.co.jp']);
+
+    Livewire::test(CreateUser::class)
+        ->fillForm(['name' => 'T', 'email' => 'TOMY@other.example', 'employment_status' => 'active', ...employeeMasterFields()])
+        ->call('create')
+        ->assertHasFormErrors(['email']);
+
+    Livewire::test(CreateUser::class)
+        ->fillForm(['name' => 'T', 'email' => 'tomy2@s-f-k.co.jp', 'employment_status' => 'active', ...employeeMasterFields()])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    // the user's own address may be saved again
+    $tomy = User::query()->where('email', 'tomy@s-f-k.co.jp')->sole();
+    Livewire::test(EditUser::class, ['record' => $tomy->getRouteKey()])
+        ->fillForm(['email' => 'tomy@s-f-k.co.jp'])
+        ->call('save')
+        ->assertHasNoFormErrors(['email']);
+});
+
+it('shows the ログインID of a user', function () {
+    $user = User::factory()->create(['email' => 'hanako@s-f-k.co.jp']);
+
+    Livewire::test(ViewUser::class, ['record' => $user->getRouteKey()])
+        ->assertSee('ログインID')
+        ->assertSee('hanako');
+});

@@ -256,12 +256,36 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
   `ThemeAssets::extend()` (small scripts; screen styles as above) and to the page pulse through `PulseChannels` (cache reads only).
 - A Filament action put straight into a Blade view (`{{ $this->fooAction }}`, `{{ ($page->fooAction)([...]) }}`) is drawn
   even when it is hidden — disabled, but visible. Wrap it: `@if (($a = ($this->fooAction)([...]))->isVisible()) {{ $a }} @endif`.
+- Login (`docs/login.md`, 2026-12-03): 管理者 / 従業員 sign in by selecting their account and typing its password —
+  the form sends the ログインID (`Core\Domain\Auth\LoginId`, the e-mail address's local part), never an e-mail address;
+  only スーパー管理者 use the e-mail login (`/login/admin`, `user_type` checked in the lookup). The selector's list
+  (`Core\Application\Auth\LoginDirectory`) shows only ログインID, 氏名, フリガナ and 社員番号 / 作業員コード — never an
+  e-mail address or anything else; the browser's account history (localStorage) only orders it and holds no password
+  or token. アカウントの切り替え checks the other account's password on the server and signs it in on a new session —
+  never impersonation; an account this device keeps signed in (ログインしたままにする) switches with one tap, proved by
+  its own remember token + password digest from the encrypted `DeviceAccounts` cookie (cleared at ログアウト), never by
+  an id the page sends. ユーザー管理 keeps ログインIDs unique among 管理者 / 従業員.
+- 行先掲示板 (HumanResources `ActivityBoardPage`, /erp/schedule, user 2026-12-03): the whiteboard of who is out of
+  the company — 外出予定 (氏名, 理由, 外出時刻, 戻り予定 + 戻り日付 — both required, 状況 `OutingStatus`, 帰社), always entered for today
+  (no 日付 / 直帰 in the form; a trip shows every day until 戻り日付) — and below it 休暇・勤怠予定 of 今日 / 明日 / 今後の予定
+  (16. 申請管理 through `onlyVisible`). Every user sees it and adds their own outings; until 帰社 the person, whoever
+  entered it and administrators change it; once 帰社済 only administrators — the 帰社 button stays on the row, greyed out until the 外出 time (the page redraws then) and after 帰社済; 帰社 is never before 外出 (`ActivityBoard::canChange()` / `marksReturn()`, checked again
+  on every write). While someone is out (外出中 / 戻り予定超過) every other user has 通知 on their row — pressed once per row and user
+  (`activity_return_watches`, unique), then greyed out 通知設定済; 帰社 sends them a 通知 (`ActivityBoard::NOTIFICATION`) once. Whiteboard design (user 2026-12-04): the user's own status with 外出を登録 / 帰社, then 在席状況 — a card
+  per person (`ActivityBoard::whiteboard()`, `Presence`; colour only for those away, 在社 cards stay white), filtered in
+  the browser (すべて / 在社 / 外出中 + name; 外出中 chosen when someone is out, else 在社), then 休暇・勤怠予定. No list of
+  outings: each card carries its outing's buttons (通知, 帰社, 帰社を取り消す, 編集, 削除). 休暇 of 16. 申請管理 shows on the cards to
+  everyone as a coarse label only (休暇 / 午前休 / 午後休 / 遅刻 / 早退 — user decision), never category or reason. Own icon
+  (`hr::activity-board.icon`, `ActivityBoardPage::icon()`); reached from the sidebar item after 会社カレンダー and the
+  labelled button first in the top bar of /erp (before アプリ), both with the number out now (`ActivityBoard::outNow()`, DataCache). Live through DataPulse; row buttons use the board's own permission list
+  (no query per row).
 - プロフィール: employees see only 一般設定 (their own 氏名 / 住所・連絡先); 通知設定, 従業員マスタ情報, パスワード設定 and
   利用可能なダッシュボード are for administrators (user's decision, 2026-11). お知らせ is shown on /portal (edited on the
   dashboard's home, `?action=editNotice`).
 - The home of a dashboard (/erp, Core `PortalPage`; bug.md 2026-11-05, `../design_ref/Dashboard.png`) is the dashboard:
   ダッシュボード with 全体 | 個人 (page filter `scope`), the period (date button → page filters `from` / `to`) and
-  新規作成 (`config('<panel>.dashboard.create')`, only apps the user may add to — one app = its page, none = disabled),
+  新規作成 (one button, no menu — user 2026-12-04: `PortalPage::createTarget()`, the first app of `config('<panel>.dashboard.create')`
+  the user has 追加 on — 受注入力's create page, else 日報入力's panel; none = disabled),
   then the cards: the panel's Filament widgets
   (business modules, e.g. Analytics `Filament/Widgets`), each saying its width in a 12-column grid. The money (rows 1–2,
   分析 → 売上分析) needs 財務分析を表示 (`users.show_financial_analysis`, ticked by administrators in ユーザー管理;
@@ -277,8 +301,10 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
   (bug.md 2026-11-09; `DashboardCard::personalLayout()`, cards say `shownInLayout()` / `sortInLayout()`, PortalPage asks
   through Core `FollowsDashboardFilters`): 売上合計 · 売上概要 (span 4 + 8, no 入出金); 売上の推移 · 最近表示した項目 (8 + 4;
   `SalesTrendCard`: their own sales per month of a chosen year against the year before, personal-growth.png; 12-month
-  charts are drawn by `Dashboard\TrendChart` + `widgets.partials.trend-chart`); 休暇・勤怠予定 · 最近のアクティビティ (6 + 6,
-  the activity in one column). 全体 (bug.md 2026-11-11, `DashboardCard::inOverallLayout()`): 売上合計 · 売上概要 · 入出金 (4 + 5 + 3; every card
+  charts are drawn by `Dashboard\TrendChart` + `widgets.partials.trend-chart`). 休暇・勤怠予定 and 最近のアクティビティ are
+  no dashboard cards any more (user 2026-12-04, every layout): who is off is on 行先掲示板; アクティビティ is a page of its
+  own (`Analytics\Filament\Pages\ActivityPage`, /erp/activity, the user's 50 latest via `ActivityFeed`, live), opened
+  from the user menu right after プロフィール (`AnalyticsPlugin`). 全体 (bug.md 2026-11-11): 売上合計 · 売上概要 · 入出金 (4 + 5 + 3; every card
   under its title shows its period, `DashboardCard::periodCaption()`; comparisons say their baseline — 前期間比 with that amount
   and days, 前年同期比 — and are left out without one; amounts in whole yen, rankings in `sfk-dash-ranking` rows with a bar
   against the first; 売上目標 counts each month's plan for the days of it the period covers, `Period::monthShares()`, in
@@ -290,12 +316,11 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
   entered — stale after 14 days without one): days outside it are no data, never ¥0 — no percentage when a compared period
   reaches past it (the card says 「売上データは…まで」), chart months without data are not drawn or bridged
   (「データなし」), the month the data ends in is dotted with a ring, and 売上の推移's 前年同期比 compares the same days of
-  both years that have data. List cards (rankings, 最近表示した項目, 休暇・勤怠予定, 最近のアクティビティ) are not stretched to
+  both years that have data. List cards (rankings, 最近表示した項目) are not stretched to
   their row (`sfk-dash-cell is-fit`; except 上位の売上先 and 売れ筋 TOP3, which take the height of their row with 売上の推移,
   user 2026-11-18) but always keep the height of their full list — with fewer rows or none too (user
   2026-11-17): the content lies in `.sfk-dash-stack` over an invisible copy of the full list
-  (`analytics::widgets.partials.ghost`, rows from the widget's `ROWS` constant; 休暇・勤怠予定 4 people a day, more scroll;
-  activity entries one line each); 「…はありません」 sits in the middle. On tablets (768–1279 px) cards pair up two per row (`sfk-dash-t-half` / `-t-full` say
+  (`analytics::widgets.partials.ghost`, rows from the widget's `ROWS` constant); 「…はありません」 sits in the middle. On tablets (768–1279 px) cards pair up two per row (`sfk-dash-t-half` / `-t-full` say
   when a card's desktop width does not decide it). Tooltips (user 2026-11-14): ONE tooltip on every screen — the light card of
   `core::filament.ui` (all tippy boxes: Filament's `->tooltip()`, `x-tooltip="{{ $tip->x() }}"` built with Core
   `Filament\Support\Tip`, and browser `title`s, which `window.sfkTipTitle` turns into the same tooltip on first hover);
@@ -303,12 +328,12 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
   periods with their values and the difference, a ranking row the full name and 構成比 — never what the card already
   shows. Dashboard texts live in `Analytics\Filament\Dashboard\DashboardTips` (from the cards' values, never a query on
   open). The 12-month chart tooltip has the same look (`sfk-tip-panel`) and, with `TrendChart::build(…, $compare)`,
-  差額 and 前年同月比 of whole months; 最近のアクティビティ lists the 10 latest;
+  差額 and 前年同月比 of whole months;
   売上の推移 (everyone's) · 上位の売上先 · 売れ筋 TOP3 (50 / 30 / 20 %, `sfk-dash-span-6` / `-30p` / `-20p` — the grid has
   60 tracks at ≥ 1280 px, the space between cards is their padding); 担当者別売上 · 作業者ランキング · 最近表示した項目 (a third
-  each); 休暇・勤怠予定 · 最近のアクティビティ (half each, one column). Rows 3–4 are for everyone (without money cards and 作業者ランキング —
-  no 財務分析を表示 — 最近表示した項目 · 休暇・勤怠予定 · 最近のアクティビティ share one row, a third each, user 2026-11-14,
-  `DashboardCard::teamRowOfThree()`; クイックアクション first without 財務分析を表示; 作業者ランキング frames the user's own
+  each). Row 3 is for everyone (without money cards and 作業者ランキング — no 財務分析を表示 — 勤務時間・収入の推移 (2/3) and
+  最近表示した項目 (1/3) share one row, user 2026-12-04, on tablets one row each; 最近表示した項目 alone when the user may
+  not see their own rates; next to 作業者ランキング alone 8 of 12, `DashboardCard::teamCardSpan()`; クイックアクション first without 財務分析を表示; 作業者ランキング frames the user's own
   row; クイックアクション is called 最近表示した項目 while it lists recent apps). The
   top bar has アプリ in place of the search box (the search is in the sidebar): one panel over the whole screen with a
   search box, スペース, よく使うアプリ (the five the user opens most, `AppUsageLog` written by every app screen; before

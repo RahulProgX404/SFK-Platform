@@ -1,5 +1,6 @@
-@props(['title', 'user' => null])
-{{-- Shell of the portal and the account pages (login, password). Keep colours in sync with core::filament.design. --}}
+@props(['title', 'user' => null, 'bare' => false])
+{{-- Shell of the portal and the account pages (login, password, アカウントの切り替え). Keep colours in sync with
+     core::filament.design. bare: without the header and the footer (the account switch inside a dashboard's dialog). --}}
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -114,6 +115,9 @@
         /* Error under a field: red bar with white text */
         .kt-error { margin: 4px 0 0; padding: 0; color: var(--kt-red); font-size: 13px; line-height: 1.5; }
 
+        body.is-bare { min-height: 0; background: var(--kt-surface); }
+        body.is-bare main { max-width: none; padding: 0; }
+
         @media (max-width: 640px) {
             .kt-header { padding: 0 16px; }
             .kt-header-user .kt-user-name { display: none; }
@@ -122,8 +126,11 @@
     </style>
     {{-- SFK UI component layer (check box of ログインしたままにする) --}}
     @include('core::filament.ui')
+    {{-- the browser's own account history of the employee login (counts a sign-in that just succeeded) --}}
+    @include('core::auth.account-history-script')
 </head>
-<body>
+<body @class(['is-bare' => $bare])>
+    @unless ($bare)
     <header class="kt-header">
         <a class="kt-brand" href="{{ $user ? route('core.portal') : route('login') }}">
             <span class="kt-brand-mark" aria-hidden="true">SFK</span>
@@ -136,6 +143,13 @@
                     {{ $user->name }}
                 </span>
                 <span class="kt-header-sep" aria-hidden="true"></span>
+                @unless (request()->routeIs('core.account.switch'))
+                    <a class="kt-link-button" href="{{ route('core.account.switch') }}">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M13.2 2.24a.75.75 0 0 0 .04 1.06l2.1 1.95H6.75a.75.75 0 0 0 0 1.5h8.59l-2.1 1.95a.75.75 0 1 0 1.02 1.1l3.5-3.25a.75.75 0 0 0 0-1.1l-3.5-3.25a.75.75 0 0 0-1.06.04Zm-6.4 8a.75.75 0 0 0-1.06-.04l-3.5 3.25a.75.75 0 0 0 0 1.1l3.5 3.25a.75.75 0 1 0 1.02-1.1l-2.1-1.95h8.59a.75.75 0 0 0 0-1.5H4.66l2.1-1.95a.75.75 0 0 0 .04-1.06Z" clip-rule="evenodd" /></svg>
+                        アカウントの切り替え
+                    </a>
+                    <span class="kt-header-sep" aria-hidden="true"></span>
+                @endunless
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
                     <button type="submit" class="kt-link-button">
@@ -146,11 +160,14 @@
             </div>
         @endif
     </header>
+    @endunless
 
     <main>
         {{ $slot }}
     </main>
 
+    @unless ($bare)
     <footer class="kt-footer">© {{ config('core.system_name') }}</footer>
+    @endunless
 </body>
 </html>

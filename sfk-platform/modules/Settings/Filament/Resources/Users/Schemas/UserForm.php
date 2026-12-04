@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Settings\Filament\Resources\Users\Schemas;
 
 use App\Models\User;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\CheckboxList;
@@ -13,6 +14,7 @@ use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
@@ -25,6 +27,8 @@ use Illuminate\Validation\Rules\Password;
 use Modules\Core\Access\DashboardAccess;
 use Modules\Core\Access\UserType;
 use Modules\Core\Application\Apps\SpaceService;
+use Modules\Core\Application\Auth\LoginDirectory;
+use Modules\Core\Domain\Auth\LoginId;
 use Modules\Core\Domain\People\EmploymentStatus;
 use Modules\Core\Domain\People\Gender;
 use Modules\Core\Models\EmployeeCategory;
@@ -121,12 +125,25 @@ final class UserForm
                     ->label('表示名')
                     ->required()
                     ->maxLength(255),
+                // the part before the @ is the ログインID of the employee login (Core LoginId): one per account
                 TextInput::make('email')
-                    ->label('メールアドレス（ログインID）')
+                    ->label('メールアドレス')
                     ->email()
                     ->required()
                     ->maxLength(255)
-                    ->unique(ignoreRecord: true),
+                    ->unique(ignoreRecord: true)
+                    ->live(onBlur: true)
+                    ->rule(fn (Get $get, ?User $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get, $record): void {
+                        $type = UserType::tryFrom((string) ($get('user_type') ?? $record?->user_type->value ?? ''));
+                        if (is_string($value) && LoginDirectory::isTaken($value, $record?->id, $type)) {
+                            $fail('このログインID（@より前）は他のユーザーが使っています。');
+                        }
+                    }),
+                TextEntry::make('login_id')
+                    ->label('ログインID')
+                    ->state(fn (Get $get): string => LoginId::fromEmail((string) $get('email')))
+                    ->placeholder('—')
+                    ->visible(fn (Get $get): bool => $get('user_type') !== UserType::SuperAdmin->value),
                 TextInput::make('password')
                     ->label(fn (string $operation): string => $operation === 'create' ? '初期パスワード' : '新しいパスワード')
                     ->password()

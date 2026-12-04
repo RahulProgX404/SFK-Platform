@@ -39,9 +39,8 @@ renews the DataCache version. The page itself has a `DataPulse::REFERENCE` marke
 | 上位の売上先 | sales, partners |
 | 担当者別売上 | sales, partners, users |
 | 作業者ランキング | daily_reports, users |
-| 休暇・勤怠予定 | leave_requests, users |
 | クイックアクション / 最近表示した項目 | leave_requests, consumable_orders, partners, users, `@me:app-usage` |
-| 最近のアクティビティ | notifications, record_versions, record_comments |
+| アクティビティ (page, `ActivityPage`) | notifications, record_versions, record_comments |
 | 個人の概要 | daily_reports, leave_requests, users |
 | 勤務時間・収入の推移 | daily_reports, users |
 
@@ -50,7 +49,7 @@ once, and the pulse and the marker carry the stamp of their own user. `AppUsageL
 events) stamps `@me:app-usage`, so 最近表示した項目 follows the apps the user opens in another tab without moving anyone
 else's dashboard. Sales whose 請求書 is issued get `invoice_id` by a query-builder update, but the same request saves
 the 請求書 (invoices is watched), so 売上概要 follows. Not followed: a record's title changed by someone else in
-最近表示した項目 / 最近のアクティビティ (until the next change of those cards' tables), and the day turning (今日・明日).
+最近表示した項目 / アクティビティ (until the next change of those tables).
 
 **Laravel Reverb stays as an option** (code and dependency kept): set `BROADCAST_CONNECTION=reverb` with the `REVERB_*`
 settings and the same pages are also pushed to, while polling drops to a safety net. Turn it on only where a Reverb

@@ -19,7 +19,7 @@ use Modules\Core\Models\RecordComment;
 use Modules\Core\Models\RecordVersion;
 
 /**
- * 最近のアクティビティ of the dashboard (row 4, every user): only what concerns the user —
+ * アクティビティ (Filament\Pages\ActivityPage, every user; was a dashboard card): only what concerns the user —
  * - what others did that concerns them: their 通知 (the Notifier sends a 通知 only to those concerned who may see the
  *   record: mentions, the steps of a workflow, records assigned to them …);
  * - what they did themselves: records they added / changed (変更履歴) and their コメント, as far as they still may see

@@ -2,7 +2,8 @@
     新規 of 08. 日報入力 (Modules\Production\Filament\Resources\DailyReports\QuickEntry\QuickDailyReport): a panel over the
     whole screen, opened by the event of AppResource::QUICK_CREATE_EVENT with this app's code (新規 of the list, 新規作成 of
     the dashboard) or open from the start (?new=1). One step per screen with the progress on top, 戻る / 次へ at the bottom
-    (Enter = 次へ); taps on a choice move on by themselves. Phones first: big touch targets, 16px+ inputs (no zoom), the
+    (Enter = 次へ; on the screens of several fields Enter goes to the next field first); taps on 注番 / 機械名 move on by
+    themselves, the chips of 開始 / 終了 / 休憩 (the worker's most used times) and 作業人数 only set their field. Phones first: big touch targets, 16px+ inputs (no zoom), the
     keyboards of the values (numbers, times), no horizontal scroll; on wider screens the steps keep a phone-like column.
 --}}
 @php
@@ -89,29 +90,37 @@
                             <p class="sfk-qe-error">{{ $message }}</p>
                         @endif
                         <ul class="sfk-qe-options is-grid" aria-labelledby="sfk-qe-machine">
+                            {{-- a 注番 without 日報 yet: the machines of jobs with a similar 品名 first, with a dashed blue border (none chosen) --}}
+                            @php($suggested = $this->suggestedMachines)
                             @foreach ($this->machineOptions as $machineId => $machineName)
                                 <li wire:key="sfk-qe-machine-{{ $machineId }}">
                                     <button type="button" wire:click="choose('machine_id', '{{ $machineId }}')" @if ($loop->first) data-autofocus="desktop" @endif
-                                        @class(['sfk-qe-option', 'is-selected' => (int) ($data['machine_id'] ?? 0) === $machineId])>
+                                        @class(['sfk-qe-option', 'is-selected' => (int) ($data['machine_id'] ?? 0) === $machineId, 'is-suggested' => in_array($machineId, $suggested, true)])>
                                         <span class="sfk-qe-option-main">{{ $machineName }}</span>
                                     </button>
                                 </li>
                             @endforeach
                         </ul>
-                    @elseif (in_array($screen, ['start', 'end', 'break'], true))
-                        @php($field = QuickDailyReport::STEPS[$screen][0])
-                        <label class="sfk-qe-label" for="sfk-qe-{{ $field }}">{{ $title }}</label>
-                        <input id="sfk-qe-{{ $field }}" type="time" step="60" @class(['sfk-qe-input', 'is-invalid' => $error($field)])
-                            wire:model="data.{{ $field }}" enterkeyhint="next" data-autofocus>
-                        @if ($message = $error($field))
-                            <p class="sfk-qe-error">{{ $message }}</p>
-                        @endif
-                        <div class="sfk-qe-chips">
-                            @foreach (QuickDailyReport::TIME_CHOICES[$field] as $choice)
-                                <button type="button" wire:click="choose('{{ $field }}', '{{ $choice }}')"
-                                    @class(['sfk-qe-chip', 'is-selected' => ($data[$field] ?? null) === $choice])>{{ $choice }}</button>
-                            @endforeach
-                        </div>
+                    @elseif ($screen === 'times')
+                        {{-- 開始 / 終了 / 休憩 on one screen (user 2026-12-04), each with the worker's most used times --}}
+                        @php($fields = array_values(array_filter(QuickDailyReport::STEPS['times'], $this->editable(...))))
+                        @foreach ($fields as $field)
+                            <div class="sfk-qe-field" wire:key="sfk-qe-times-{{ $field }}">
+                                <label class="sfk-qe-label" for="sfk-qe-{{ $field }}">{{ $this->label($field) }}</label>
+                                <input id="sfk-qe-{{ $field }}" type="time" step="60" @class(['sfk-qe-input', 'is-invalid' => $error($field)])
+                                    wire:model="data.{{ $field }}" enterkeyhint="next" @if ($loop->first) data-autofocus @endif
+                                    @unless ($loop->last) x-on:keydown.enter.prevent="document.getElementById('sfk-qe-{{ $fields[$loop->index + 1] }}')?.focus()" @endunless>
+                                @if ($message = $error($field))
+                                    <p class="sfk-qe-error">{{ $message }}</p>
+                                @endif
+                                <div class="sfk-qe-chips">
+                                    @foreach ($this->timeChoices($field) as $choice)
+                                        <button type="button" wire:click="choose('{{ $field }}', '{{ $choice }}')"
+                                            @class(['sfk-qe-chip', 'is-selected' => ($data[$field] ?? null) === $choice])>{{ $choice }}</button>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endforeach
                     @elseif ($screen === 'types')
                         @foreach (['day_type' => ProductionChoices::DAY_TYPES, 'work_type' => ProductionChoices::WORK_TYPES] as $field => $choices)
                             @if ($this->editable($field))
@@ -135,27 +144,33 @@
                         @if (is_numeric($this->hours['overtime']) && ($data['work_type'] ?? null) === ProductionChoices::WORK_OVERTIME)
                             <p class="sfk-qe-job">{{ $this->label('overtime_hours') }}　{{ rtrim(rtrim($this->hours['overtime'], '0'), '.') }}時間</p>
                         @endif
-                    @elseif (in_array($screen, ['produced', 'crew', 'count'], true))
-                        @php($field = QuickDailyReport::STEPS[$screen][0])
-                        @php($unit = ['produced' => '枚', 'crew' => '人', 'count' => '回'][$screen])
-                        <label class="sfk-qe-label" for="sfk-qe-{{ $field }}">{{ $title }}</label>
-                        <div class="sfk-qe-unit">
-                            <input id="sfk-qe-{{ $field }}" type="text" inputmode="{{ $screen === 'produced' ? 'decimal' : 'numeric' }}" autocomplete="off"
-                                @class(['sfk-qe-input', 'is-invalid' => $error($field)]) wire:model="data.{{ $field }}" enterkeyhint="next" data-autofocus
-                                x-on:focus="$el.select()">
-                            <span>{{ $unit }}</span>
-                        </div>
-                        @if ($message = $error($field))
-                            <p class="sfk-qe-error">{{ $message }}</p>
-                        @endif
-                        @if ($screen === 'crew')
-                            <div class="sfk-qe-chips">
-                                @foreach (QuickDailyReport::CREW_CHOICES as $choice)
-                                    <button type="button" wire:click="choose('crew', '{{ $choice }}')"
-                                        @class(['sfk-qe-chip', 'is-selected' => (string) ($data['crew'] ?? '') === $choice])>{{ $choice }}{{ $unit }}</button>
-                                @endforeach
+                    @elseif ($screen === 'output')
+                        {{-- 出来上 / 作業人数 / 回数 on one screen (user 2026-12-04) --}}
+                        @php($fields = array_values(array_filter(QuickDailyReport::STEPS['output'], $this->editable(...))))
+                        @php($units = ['produced' => '枚', 'crew' => '人', 'changeover_count' => '回'])
+                        @foreach ($fields as $field)
+                            <div class="sfk-qe-field" wire:key="sfk-qe-output-{{ $field }}">
+                                <label class="sfk-qe-label" for="sfk-qe-{{ $field }}">{{ $this->label($field) }}</label>
+                                <div class="sfk-qe-unit">
+                                    <input id="sfk-qe-{{ $field }}" type="text" inputmode="{{ $field === 'produced' ? 'decimal' : 'numeric' }}" autocomplete="off"
+                                        @class(['sfk-qe-input', 'is-invalid' => $error($field)]) wire:model="data.{{ $field }}" x-on:focus="$el.select()"
+                                        @if ($loop->first) data-autofocus @endif
+                                        @if ($loop->last) enterkeyhint="done" @else enterkeyhint="next" x-on:keydown.enter.prevent="document.getElementById('sfk-qe-{{ $fields[$loop->index + 1] }}')?.focus()" @endif>
+                                    <span>{{ $units[$field] }}</span>
+                                </div>
+                                @if ($message = $error($field))
+                                    <p class="sfk-qe-error">{{ $message }}</p>
+                                @endif
+                                @if ($field === 'crew')
+                                    <div class="sfk-qe-chips">
+                                        @foreach (QuickDailyReport::CREW_CHOICES as $choice)
+                                            <button type="button" wire:click="choose('crew', '{{ $choice }}')"
+                                                @class(['sfk-qe-chip', 'is-selected' => (string) ($data['crew'] ?? '') === $choice])>{{ $choice }}{{ $units[$field] }}</button>
+                                        @endforeach
+                                    </div>
+                                @endif
                             </div>
-                        @endif
+                        @endforeach
                     @elseif ($screen === 'quality')
                         <p class="sfk-qe-label" id="sfk-qe-quality">{{ $title }}</p>
                         <div class="sfk-qe-toggles" role="group" aria-labelledby="sfk-qe-quality">
@@ -195,7 +210,7 @@
                                 <li>
                                     @if ($row['screen'] !== '')
                                         <button type="button" wire:click="goTo('{{ $row['screen'] }}')" title="{{ $row['label'] }}を変更する"
-                                            @class(['sfk-qe-summary-row', 'is-invalid' => $row['value'] === '' && in_array($row['screen'], ['machine', 'produced', 'quality'], true)])>
+                                            @class(['sfk-qe-summary-row', 'is-invalid' => $row['value'] === '' && in_array($row['field'], ['machine_id', 'produced', 'quality_checks'], true)])>
                                             <span class="sfk-qe-summary-label">{{ $row['label'] }}</span>
                                             <span class="sfk-qe-summary-value">{{ $row['value'] !== '' ? $row['value'] : '-----' }}</span>
                                             <x-filament::icon icon="heroicon-m-chevron-right" />

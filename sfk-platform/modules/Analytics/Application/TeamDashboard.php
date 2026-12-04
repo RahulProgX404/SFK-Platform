@@ -6,7 +6,6 @@ namespace Modules\Analytics\Application;
 
 use App\Models\User;
 use Closure;
-use DateTimeImmutable;
 use Modules\Core\Application\Cache\DataCache;
 use Modules\HumanResources\Application\HrActionNotAllowed;
 use Modules\HumanResources\Application\LeaveRequests\LeaveRequestWorkflow;
@@ -34,39 +33,6 @@ final class TeamDashboard
         private readonly LeaveRequestWorkflow $leaveWorkflow,
         private readonly ConsumableOrderWorkflow $orderWorkflow,
     ) {}
-
-    /**
-     * @return array{today: list<array{id: int, name: string, type: string, category: string, time: string|null, status: string, url: string}>, tomorrow: list<array{id: int, name: string, type: string, category: string, time: string|null, status: string, url: string}>}
-     */
-    public function absences(DateTimeImmutable $today): array
-    {
-        return $this->cached('absences', [$today->format('Y-m-d')], function () use ($today): array {
-            $days = ['today' => $today->format('Y-m-d'), 'tomorrow' => $today->modify('+1 day')->format('Y-m-d')];
-            $requests = LeaveRequestResource::onlyVisible(LeaveRequest::query())
-                ->with(['applicant:id,name', 'worker:id,name'])
-                ->where('target_on', '>=', $days['today'])
-                ->where('target_on', '<', $today->modify('+2 days')->format('Y-m-d'))
-                ->where('status', '!=', LeaveRequestStatus::Draft->value)
-                ->orderBy('target_on')->orderBy('id')
-                ->get();
-
-            $list = ['today' => [], 'tomorrow' => []];
-            foreach ($requests as $request) {
-                $day = $request->target_on->format('Y-m-d') === $days['today'] ? 'today' : 'tomorrow';
-                $list[$day][] = [
-                    'id' => $request->id,
-                    'name' => ($request->worker ?? $request->applicant)->name,
-                    'type' => $request->request_type,
-                    'category' => $request->category,
-                    'time' => $request->clock_time ?? $request->total_time,
-                    'status' => $request->status->value,
-                    'url' => LeaveRequestResource::getUrl('view', ['record' => $request]),
-                ];
-            }
-
-            return $list;
-        });
-    }
 
     /**
      * Newest first. `buttons`: what a click does — `run` a key for run() (「kind:id」, 「leave:id:sendBack」), or open `url`;
