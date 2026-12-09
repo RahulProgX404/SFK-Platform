@@ -91,6 +91,22 @@ it('signs in with e-mail and password, never a stopped account', function () {
     $this->assertGuest('partner');
 });
 
+it('opens the portal after the sign-in, never a staff page the browser opened before (bug 2026-12-10)', function () {
+    // a staff page opened while signed out remembers itself for the staff login — not for the portal's
+    $this->get('/erp')->assertRedirect();
+    $this->post('/partner/login', ['email' => $this->account->email, 'password' => 'secret-123'])->assertRedirect('/partner');
+    $this->get('/partner')->assertOk();
+});
+
+it('returns to the portal page asked for before the sign-in, and the staff login never goes there', function () {
+    $this->get('/partner/invoices')->assertRedirect('/partner/login');
+    $this->post('/partner/login', ['email' => $this->account->email, 'password' => 'secret-123'])->assertRedirect('/partner/invoices');
+
+    $this->post('/partner/logout');
+    $this->get('/partner/orders')->assertRedirect('/partner/login');
+    expect(session('url.intended'))->toBeNull();
+});
+
 it('signs out an account stopped while signed in', function () {
     $this->actingAs($this->account, 'partner')->get('/partner')->assertOk();
 

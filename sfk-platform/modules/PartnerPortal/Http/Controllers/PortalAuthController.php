@@ -14,6 +14,7 @@ use Modules\Core\Application\Auth\LoginLock;
 use Modules\MasterData\Filament\Resources\Partners\PartnerResource;
 use Modules\PartnerPortal\Application\AccessLog;
 use Modules\PartnerPortal\Application\PartnerAccounts;
+use Modules\PartnerPortal\Http\Middleware\AuthenticatePartner;
 use Modules\PartnerPortal\Models\PartnerAccessLog;
 use Modules\PartnerPortal\Models\PartnerAccount;
 
@@ -87,12 +88,16 @@ final class PortalAuthController
         $account->forceFill(['last_login_at' => now()])->saveQuietly();
         AccessLog::record($account, PartnerAccessLog::LOGIN);
 
+        // only a portal page asked for before the sign-in — never Laravel's `url.intended`, which holds the staff
+        // pages (/erp …) and sent the 取引先 on to the staff /login (bug 2026-12-10)
+        $intended = $request->session()->pull(AuthenticatePartner::INTENDED);
+
         // the first password is an administrator's: replaced before anything else
         if ($account->must_change_password) {
             return redirect()->route('partner.password.change');
         }
 
-        return redirect()->intended(route('partner.home'));
+        return redirect()->to(is_string($intended) && $intended !== '' ? $intended : route('partner.home'));
     }
 
     public function destroy(Request $request): RedirectResponse

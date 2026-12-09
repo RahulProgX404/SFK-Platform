@@ -20,6 +20,9 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class AuthenticatePartner
 {
+    /** Session key of the portal page asked for before the sign-in (never Laravel's `url.intended`). */
+    public const INTENDED = 'partner.url.intended';
+
     public function handle(Request $request, Closure $next): Response
     {
         $guard = Auth::guard('partner');
@@ -30,7 +33,13 @@ final class AuthenticatePartner
                 abort(401);
             }
 
-            return redirect()->guest(route('partner.login'));
+            // the page to return to after the sign-in, under a key of the portal's own: Laravel's `url.intended` is
+            // the staff login's, and a staff page kept there sent a signed-in 取引先 on to /login (bug 2026-12-10)
+            if ($request->isMethod('GET')) {
+                $request->session()->put(self::INTENDED, $request->fullUrl());
+            }
+
+            return redirect()->route('partner.login');
         }
 
         $partner = $account->partner;
