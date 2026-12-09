@@ -291,6 +291,21 @@ it('resets a password from the user page', function () {
     expect($user->fresh()->must_change_password)->toBeTrue();
 });
 
+it('unlocks a locked account from the user page (LoginLock, user 2026-12-09)', function () {
+    $user = User::factory()->create();
+
+    Livewire::test(ViewUser::class, ['record' => $user->getRouteKey()])->assertActionHidden('unlockLogin');
+
+    $user->forceFill(['failed_login_attempts' => 3, 'locked_at' => now()])->saveQuietly();
+    Livewire::test(ViewUser::class, ['record' => $user->getRouteKey()])
+        ->assertSee('ロック中')
+        ->callAction('unlockLogin')
+        ->assertNotified('ロックを解除しました');
+
+    expect($user->fresh()->locked_at)->toBeNull()
+        ->and($user->fresh()->failed_login_attempts)->toBe(0);
+});
+
 it('does not allow editing or deleting the env-managed super admin', function () {
     $this->get("/settings/users/{$this->admin->id}/edit")->assertForbidden();
 

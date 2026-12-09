@@ -214,25 +214,19 @@ it('removes unsent uploads at night', function () {
     expect(MessageAttachment::query()->find($upload['id']))->toBeNull();
 });
 
-it('counts unread messages next to the unread 通知 on the portal and keeps them in step (user 2026-11-18)', function () {
+it('counts unread messages next to the unread 通知 and keeps them in step (user 2026-11-18)', function () {
     $me = User::factory()->superAdmin()->create();
     $colleague = User::factory()->create();
     $conversation = (int) $this->actingAs($me)->postJson(route('messaging.direct'), ['user' => $colleague->id])->json('id');
 
-    $this->actingAs($me)->get('/portal')->assertOk()
-        ->assertSee('未読の通知はありません')
-        ->assertSee('data-sp-unread-item="messages"', false)
-        ->assertSee(NotificationPulse::url($me->id), false);
+    // /portal shows only the greeting and the お知らせ since 2026-12-08 (user); the counts stay available
+    $this->actingAs($me)->get('/portal')->assertOk()->assertDontSee('data-sp-unread-item="messages"', false);
     $this->actingAs($me)->getJson(route('core.portal.unread'))->assertOk()
         ->assertJson(['items' => [['key' => 'notifications', 'count' => 0], ['key' => 'messages', 'count' => 0]]]);
 
     messagingTalk($colleague, $conversation, '確認お願いします');
     messagingTalk($colleague, $conversation, 'よろしくお願いします');
 
-    $this->actingAs($me)->get('/portal')->assertOk()
-        ->assertSee('未読の通知があります')
-        ->assertSeeInOrder(['未読のメッセージ', '2', '件'])
-        ->assertSee(MessengerPage::getUrl(panel: 'erp'), false);
     $this->actingAs($me)->getJson(route('core.portal.unread'))->assertOk()
         ->assertJsonPath('items.1', ['key' => 'messages', 'count' => 2]);
 
@@ -246,7 +240,8 @@ it('keeps the portal open when a module\'s unread count fails', function () {
     UnreadCounters::register('broken', '壊れた', fn (User $user): int => throw new RuntimeException('no table'));
 
     try {
-        $this->actingAs($me)->get('/portal')->assertOk()->assertSee('未読の通知はありません')->assertDontSee('壊れた');
+        $this->actingAs($me)->get('/portal')->assertOk()->assertDontSee('壊れた');
+        $this->getJson(route('core.portal.unread'))->assertOk()->assertJsonCount(2, 'items');
         expect(array_column(UnreadCounters::for($me), 'key'))->toBe(['notifications', 'messages']);
     } finally {
         UnreadCounters::forget('broken');

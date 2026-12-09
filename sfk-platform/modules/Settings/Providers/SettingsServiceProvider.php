@@ -4,10 +4,15 @@ declare(strict_types=1);
 
 namespace Modules\Settings\Providers;
 
+use App\Models\User;
 use App\Modules\ModuleServiceProvider;
+use Modules\Core\Application\Auth\LoginLock;
+use Modules\Core\Application\Portal\PortalNotices;
 use Modules\Core\Filament\AppPages\AppSidebarState;
+use Modules\Settings\Filament\Resources\PortalNotices\PortalNoticeResource;
 use Modules\Settings\Filament\Resources\Users\Pages\CreateUser;
 use Modules\Settings\Filament\Resources\Users\Pages\EditUser;
+use Modules\Settings\Filament\Resources\Users\UserResource;
 use Modules\Settings\Filament\SettingsPanelProvider;
 
 final class SettingsServiceProvider extends ModuleServiceProvider
@@ -25,5 +30,12 @@ final class SettingsServiceProvider extends ModuleServiceProvider
         // ユーザーの登録 / 編集 open with the sidebar open, like プロフィール (user 2026-11-24)
         AppSidebarState::expandOn(CreateUser::class);
         AppSidebarState::expandOn(EditUser::class);
+
+        // /portal: 管理 and お知らせを追加 of the お知らせ section (administrators) open 共通管理 → お知らせ
+        PortalNotices::manageUsing(fn (string $page): string => PortalNoticeResource::getUrl('index', panel: 'settings')
+            .($page === 'create' ? '?action=create' : ''));
+
+        // ログインのロック: the 通知 to the administrators opens the user's page, where ロック解除 is
+        LoginLock::userUrlUsing(fn (User $user): string => UserResource::getUrl('view', ['record' => $user], panel: 'settings'));
     }
 }

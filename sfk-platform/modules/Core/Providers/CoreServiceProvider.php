@@ -37,6 +37,7 @@ use Illuminate\Support\Facades\Event;
 use Livewire\ComponentHookRegistry;
 use Modules\Core\Access\DashboardAccess;
 use Modules\Core\Application\Apps\AppDiscovery;
+use Modules\Core\Application\Auth\LoginLock;
 use Modules\Core\Application\Cache\DataCache;
 use Modules\Core\Application\Cache\OutsideDataCache;
 use Modules\Core\Application\Cache\ReferenceCache;
@@ -61,6 +62,7 @@ use Modules\Core\Console\RunNotificationChecksCommand;
 use Modules\Core\Console\SyncAppsCommand;
 use Modules\Core\Console\SyncSuperAdminCommand;
 use Modules\Core\Filament\AppPages\AppListRecords;
+use Modules\Core\Filament\Records\RecordActions;
 use Modules\Core\Filament\Records\RecordTabs;
 use Modules\Core\Filament\Records\RelatedLists;
 use Modules\Core\Filament\Support\AppRecordDirectory;
@@ -81,6 +83,7 @@ use Modules\Core\Models\CompanyCalendarDay;
 use Modules\Core\Models\DocumentOutput;
 use Modules\Core\Models\DocumentTemplate;
 use Modules\Core\Models\EmployeeCategory;
+use Modules\Core\Models\PortalNotice;
 use Modules\Core\Models\Position;
 use Modules\Core\Models\Space;
 use Modules\Core\Models\SpacePermission;
@@ -106,6 +109,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
         $this->app->singleton(DocumentNumberGenerator::class);
         $this->app->singleton(RelatedLists::class);
         $this->app->singleton(RecordTabs::class);
+        $this->app->singleton(RecordActions::class);
         // cards of other modules on the page of a user (e.g. 個人の概要)
         $this->app->singleton(UserDetailWidgets::class);
 
@@ -139,7 +143,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
         // a change of the registry, the access rights, 一覧, 帳票 or the 会社カレンダー is read afresh on the next request (ReferenceCache)
         foreach ([BusinessApp::class, Space::class, AppPermission::class, SpacePermission::class, AppFieldPermission::class,
             AppRecordRule::class, AppRecordRuleEntry::class, AppListView::class, DocumentOutput::class, DocumentTemplate::class,
-            EmployeeCategory::class, Position::class, User::class, CompanyCalendarDay::class] as $model) {
+            EmployeeCategory::class, Position::class, User::class, CompanyCalendarDay::class, PortalNotice::class] as $model) {
             $model::saved(fn () => ReferenceCache::bump());
             $model::deleted(fn () => ReferenceCache::bump());
         }
@@ -233,6 +237,14 @@ final class CoreServiceProvider extends ModuleServiceProvider
             key: RecordComments::NOTIFICATION,
             label: 'コメント',
             icon: Heroicon::OutlinedChatBubbleLeftEllipsis,
+        ));
+        // ログインのロック (user 2026-12-09): an account locked after 3 wrong passwords, to unlock on its page
+        $this->app->make(NotificationKinds::class)->register(new NotificationKind(
+            key: LoginLock::NOTIFICATION,
+            label: 'ログインのロック',
+            forAdministrators: true,
+            icon: Heroicon::OutlinedLockClosed,
+            color: 'danger',
         ));
 
         // the daily 通知 every morning before work starts; old 通知 pruned at night

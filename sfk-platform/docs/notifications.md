@@ -44,6 +44,8 @@ the commit (`SystemNotificationMail`, to the 連絡用メールアドレス, els
 | `production.accident-report.created` | 14: 事故報告 | a new 事故報告 | administrators + 営業関係者 | APP_14 (legacy review switched off) |
 | `hr.alcohol-check.detected` | 18: 酒気帯び運転の有無: 有 | a check saved with 有 for 運転前 / 運転後 that was not 有 before | administrators | BR-HR-04 |
 | `orders.order.due` | 04: 納期が近い受注 | every morning: 納期 today or on the next weekday, ステータス not 発送完了 — once per job and 納期 | 担当者, else 作成者 | APP_04 (new) |
+| `core.login.locked` | ログインのロック | an account (管理者 / 従業員 or 取引先ポータル) is locked after 3 wrong passwords in a row | administrators | docs/login.md |
+| `partner-portal.message` | 取引先ポータル: メッセージ | a 取引先 writes in its chat on the 取引先ポータル — once until an administrator reads the chat | administrators | PP-05 (docs/partner-portal.md) |
 
 The last three kinds and the daily 納期 reminder are new (the legacy system had no notification for them).
 

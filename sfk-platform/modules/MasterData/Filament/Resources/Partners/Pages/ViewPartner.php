@@ -15,6 +15,7 @@ use Livewire\Attributes\Url;
 use Modules\Core\Access\FieldAccess;
 use Modules\Core\Filament\AppPages\AppViewRecord;
 use Modules\Core\Filament\AppResource;
+use Modules\Core\Filament\Records\RecordActions;
 use Modules\Core\Filament\Records\RecordTabs;
 use Modules\MasterData\Domain\Partners\PartnerFields;
 use Modules\MasterData\Domain\Partners\PartnerRole;
@@ -131,6 +132,24 @@ final class ViewPartner extends AppViewRecord
     protected function historyLabels(): array
     {
         return PartnerFields::LABELS;
+    }
+
+    /**
+     * The actions other modules open from their tabs (Core RecordActions, e.g. 取引先ポータル's accounts).
+     *
+     * @param  array<string, mixed>  $action
+     * @param  array<Action>  $parentActions
+     */
+    protected function resolveAction(array $action, array $parentActions): ?Action
+    {
+        if ($parentActions === [] && ! array_key_exists($action['name'], $this->cachedActions)) {
+            $added = app(RecordActions::class)->find(self::TABS, (string) $action['name']);
+            if ($added !== null) {
+                return $this->cacheAction($added->record($this->record));
+            }
+        }
+
+        return parent::resolveAction($action, $parentActions);
     }
 
     /** ‹ › follow the list order of 取引先一覧 (取引先コード). */

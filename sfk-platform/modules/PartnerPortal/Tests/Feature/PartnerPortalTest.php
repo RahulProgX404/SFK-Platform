@@ -1,0 +1,402 @@
+<?php
+
+/*
+ * 取引先ポータル (user 2026-12-08, docs/partner-portal.md): customers and suppliers sign in at /partner with accounts of
+ * their own and see only their 取引先's 注文状況, published 納品書 / 請求書 (PP-01, PP-02), 入金状況 when the account may
+ * see billing (PP-07), and one message chat with the company that any administrator answers (PP-05).
+ */
+
+use App\Models\User;
+use Filament\Facades\Filament;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
+use Modules\Core\Application\Auth\LoginLock;
+use Modules\Core\Application\Files\Uploads;
+use Modules\MasterData\Filament\Resources\Partners\Pages\ViewPartner;
+use Modules\MasterData\Models\Partner;
+use Modules\Orders\Models\Order;
+use Modules\PartnerPortal\Application\PartnerAccounts;
+use Modules\PartnerPortal\Application\PartnerMessaging;
+use Modules\PartnerPortal\Application\PortalPulse;
+use Modules\PartnerPortal\Domain\NoticeAudience;
+use Modules\PartnerPortal\Domain\PartnerNotificationKind;
+use Modules\PartnerPortal\Filament\Pages\PartnerPortalPage;
+use Modules\PartnerPortal\Http\Controllers\PortalAuthController;
+use Modules\PartnerPortal\Models\PartnerAccessLog;
+use Modules\PartnerPortal\Models\PartnerAccount;
+use Modules\PartnerPortal\Models\PartnerMessage;
+use Modules\PartnerPortal\Models\PartnerNotice;
+use Modules\PartnerPortal\Models\PartnerNotification;
+use Modules\PartnerPortal\Models\PartnerThread;
+use Modules\Sales\Models\DeliveryNote;
+use Modules\Sales\Models\Invoice;
+
+function portalAccount(Partner $partner, array $attributes = []): PartnerAccount
+{
+    $account = new PartnerAccount([
+        'partner_id' => $partner->id,
+        'name' => '取引 太郎',
+        'email' => 'buyer'.$partner->id.'-'.uniqid().'@example.test',
+        ...$attributes,
+    ]);
+    // a password the person chose (an administrator's would open only パスワードの変更)
+    $account->forceFill(['password' => 'secret-123', 'must_change_password' => false])->save();
+
+    return $account;
+}
+
+function portalDeliveryNote(Partner $customer, string $status = '未送済'): DeliveryNote
+{
+    $note = DeliveryNote::query()->create(['customer_id' => $customer->id, 'sold_on' => '2026-11-20', 'send_status' => $status]);
+    $note->lines()->create(['product_name' => '長3封筒', 'quantity' => '1000', 'unit' => '枚', 'unit_price' => '10', 'amount' => 10000, 'tax_rate' => '10%']);
+    $note->refreshTotals();
+
+    return $note->refresh();
+}
+
+beforeEach(function () {
+    // mails go to the array mailer (phpunit.xml); the 通知 rows are real
+    Storage::fake(Uploads::disk());
+    Filament::setCurrentPanel('erp');
+
+    $this->alpha = Partner::query()->create(['name' => '株式会社アルファ', 'short_name' => 'アルファ', 'is_customer' => true, 'code' => 'C001', 'collection_month' => '翌月', 'collection_day' => '末日']);
+    $this->beta = Partner::query()->create(['name' => '株式会社ベータ', 'short_name' => 'ベータ', 'is_customer' => true, 'code' => 'C002']);
+    $this->supplier = Partner::query()->create(['name' => '紙屋株式会社', 'short_name' => '紙屋', 'is_supplier' => true, 'code' => 'S001']);
+
+    $this->account = portalAccount($this->alpha);
+    $this->admin = User::factory()->admin()->create();
+    // the 取引先 page is an app screen: administrators need the app opened to them like everyone else
+    openAppTo('partner-master', $this->admin);
+});
+
+it('keeps guests and the company\'s users out of the portal', function () {
+    $this->get('/partner')->assertRedirect('/partner/login');
+    $this->get('/partner/login')->assertOk()->assertSee('取引先ポータル')->assertSee('ログイン');
+
+    // a signed-in employee is not a portal account (own guard)
+    $this->actingAs($this->admin)->get('/partner')->assertRedirect('/partner/login');
+});
+
+it('signs in with e-mail and password, never a stopped account', function () {
+    $this->post('/partner/login', ['email' => strtoupper($this->account->email), 'password' => 'secret-123'])->assertRedirect('/partner');
+    $this->assertAuthenticatedAs($this->account, 'partner');
+    expect(PartnerAccessLog::query()->where('action', PartnerAccessLog::LOGIN)->count())->toBe(1);
+
+    $this->post('/partner/logout');
+    $this->account->forceFill(['is_active' => false])->save();
+    $this->post('/partner/login', ['email' => $this->account->email, 'password' => 'secret-123'])->assertSessionHasErrors('email');
+    $this->assertGuest('partner');
+});
+
+it('signs out an account stopped while signed in', function () {
+    $this->actingAs($this->account, 'partner')->get('/partner')->assertOk();
+
+    $this->account->forceFill(['is_active' => false])->save();
+    $this->get('/partner')->assertRedirect('/partner/login');
+    $this->assertGuest('partner');
+});
+
+it('adds an account on the 取引先 page: the first password must be replaced at the first sign-in (user 2026-12-09)', function () {
+    $this->actingAs($this->admin);
+    Livewire::test(ViewPartner::class, ['record' => $this->beta->getRouteKey()])
+        ->set('recordTab', 'partner-portal')
+        ->assertSee('アカウントを追加')
+        ->callAction('partnerPortalCreate', data: ['name' => '請求 花子', 'email' => 'Hanako@Example.test', 'password' => 'first-pass1', 'can_view_billing' => false])
+        ->assertHasNoActionErrors()
+        ->assertSee('hanako@example.test')
+        ->assertSee('初回ログイン待ち');
+
+    $account = PartnerAccount::query()->where('email', 'hanako@example.test')->sole();
+    expect($account->partner_id)->toBe($this->beta->id)
+        ->and($account->must_change_password)->toBeTrue()
+        ->and($account->can_view_billing)->toBeFalse();
+
+    auth('web')->logout();
+    $this->post('/partner/login', ['email' => 'hanako@example.test', 'password' => 'first-pass1'])->assertRedirect('/partner/password/change');
+    $this->get('/partner')->assertRedirect('/partner/password/change');
+    $this->get('/partner/password/change')->assertOk()->assertSee('パスワードの変更');
+
+    // the administrator's password is not kept
+    $this->put('/partner/password/change', ['password' => 'first-pass1', 'password_confirmation' => 'first-pass1'])->assertSessionHasErrors('password');
+    $this->put('/partner/password/change', ['password' => 'own-pass-22', 'password_confirmation' => 'own-pass-22'])->assertRedirect('/partner');
+
+    expect($account->fresh()->must_change_password)->toBeFalse()
+        ->and($account->fresh()->statusLabel())->toBe('利用中');
+    $this->get('/partner')->assertOk();
+});
+
+it('generates the first password when the administrator leaves it blank, and resets it the same way', function () {
+    $this->actingAs($this->admin);
+    Livewire::test(ViewPartner::class, ['record' => $this->alpha->getRouteKey()])
+        ->callAction('partnerPortalResetPassword', data: ['password' => ''], arguments: ['account' => $this->account->id])
+        ->assertHasNoActionErrors()
+        ->assertNotified();
+
+    $account = $this->account->fresh();
+    expect($account->must_change_password)->toBeTrue()
+        ->and(Hash::check('secret-123', (string) $account->password))->toBeFalse();
+});
+
+it('lets only administrators manage accounts, only of the 取引先 they are on', function () {
+    $employee = User::factory()->create();
+    openAppTo('partner-master', $employee);
+
+    expect(fn () => app(PartnerAccounts::class)->create($employee, ['partner_id' => $this->beta->id, 'name' => 'x', 'email' => 'x@example.test']))
+        ->toThrow(ValidationException::class);
+
+    $this->actingAs($employee);
+    Livewire::test(ViewPartner::class, ['record' => $this->alpha->getRouteKey()])
+        ->assertDontSee('取引先ポータル')
+        ->assertActionHidden('partnerPortalCreate');
+
+    // another 取引先's account cannot be reached from this page
+    $this->actingAs($this->admin);
+    Livewire::test(ViewPartner::class, ['record' => $this->beta->getRouteKey()])
+        ->callAction('partnerPortalDelete', arguments: ['account' => $this->account->id])
+        ->assertStatus(404);
+    expect($this->account->fresh())->not->toBeNull();
+});
+
+it('locks an account after 3 wrong passwords in a row until an administrator unlocks it', function () {
+    $wrong = fn () => $this->post('/partner/login', ['email' => $this->account->email, 'password' => 'wrong-pass1']);
+
+    $wrong()->assertSessionHasErrors(['email' => PortalAuthController::FAILED]);
+    $wrong()->assertSessionHasErrors(['email' => PortalAuthController::FAILED.LoginLock::LAST_TRY]);
+    $wrong()->assertSessionHasErrors(['email' => LoginLock::LOCKED]);
+
+    expect($this->account->fresh()->locked_at)->not->toBeNull()
+        ->and($this->account->fresh()->statusLabel())->toBe('ロック中')
+        ->and($this->admin->notifications->filter(fn ($notification): bool => ($notification->data['kind'] ?? null) === LoginLock::NOTIFICATION)->count())->toBe(1);
+
+    // not even the right password signs in
+    $this->post('/partner/login', ['email' => $this->account->email, 'password' => 'secret-123'])->assertSessionHasErrors(['email' => LoginLock::LOCKED]);
+    $this->assertGuest('partner');
+
+    $this->actingAs($this->admin);
+    Livewire::test(ViewPartner::class, ['record' => $this->alpha->getRouteKey()])
+        ->set('recordTab', 'partner-portal')
+        ->assertSee('ロック中')
+        ->callAction('partnerPortalUnlock', arguments: ['account' => $this->account->id])
+        ->assertHasNoActionErrors();
+
+    expect($this->account->fresh()->locked_at)->toBeNull()
+        ->and($this->account->fresh()->failed_login_attempts)->toBe(0);
+    auth('web')->logout();
+    $this->post('/partner/login', ['email' => $this->account->email, 'password' => 'secret-123'])->assertRedirect('/partner');
+});
+
+it('starts the count again after a successful sign-in', function () {
+    $this->post('/partner/login', ['email' => $this->account->email, 'password' => 'wrong-pass1']);
+    $this->post('/partner/login', ['email' => $this->account->email, 'password' => 'wrong-pass1']);
+    $this->post('/partner/login', ['email' => $this->account->email, 'password' => 'secret-123'])->assertRedirect('/partner');
+    $this->post('/partner/logout');
+    $this->post('/partner/login', ['email' => $this->account->email, 'password' => 'wrong-pass1']);
+
+    expect($this->account->fresh()->failed_login_attempts)->toBe(1)
+        ->and($this->account->fresh()->locked_at)->toBeNull();
+});
+
+it('shows a 取引先 only its own published 納品書 (PP-01, PP-02)', function () {
+    $own = portalDeliveryNote($this->alpha);
+    $draft = portalDeliveryNote($this->alpha, '未');
+    $other = portalDeliveryNote($this->beta);
+
+    $this->actingAs($this->account, 'partner');
+    $this->get('/partner/delivery-notes')->assertOk()
+        ->assertSee($own->number)
+        ->assertDontSee($draft->number)
+        ->assertDontSee($other->number);
+
+    $this->get('/partner/delivery-notes/'.$own->id)->assertOk()->assertSee('長3封筒')->assertSee('¥11,000');
+    $this->get('/partner/delivery-notes/'.$draft->id)->assertNotFound();
+    $this->get('/partner/delivery-notes/'.$other->id)->assertNotFound();
+    $this->get('/partner/delivery-notes/'.$other->id.'/pdf')->assertNotFound();
+});
+
+it('downloads the PDF of a 納品書 and writes the access log', function () {
+    $note = portalDeliveryNote($this->alpha);
+
+    $response = $this->actingAs($this->account, 'partner')->get('/partner/delivery-notes/'.$note->id.'/pdf')->assertOk();
+    expect($response->headers->get('Content-Type'))->toBe('application/pdf')
+        ->and(substr((string) $response->getContent(), 0, 4))->toBe('%PDF')
+        ->and(PartnerAccessLog::query()->where('action', PartnerAccessLog::DOWNLOAD)->value('partner_id'))->toBe($this->alpha->id);
+});
+
+it('exports the 納品書 as CSV with a BOM, cells that would be formulas defused', function () {
+    $note = portalDeliveryNote($this->alpha);
+    $note->lines()->first()->update(['product_name' => '=HYPERLINK("x")']);
+
+    $csv = $this->actingAs($this->account, 'partner')->get('/partner/export/delivery-notes')->assertOk()->streamedContent();
+
+    expect(str_starts_with($csv, "\xEF\xBB\xBF"))->toBeTrue()
+        ->and($csv)->toContain($note->number)
+        ->and($csv)->toContain("'=HYPERLINK");
+});
+
+it('shows 請求書 and 入金状況 only to accounts that may see billing (PP-07)', function () {
+    $invoice = Invoice::query()->create(['customer_id' => $this->alpha->id, 'invoiced_on' => '2026-10-31', 'closing_day' => '末日', 'send_status' => '済']);
+    $invoice->lines()->create(['product_name' => '角2封筒', 'quantity' => '100', 'unit_price' => '50', 'amount' => 5000, 'tax_rate' => '10%']);
+    $invoice->refreshTotals();
+    Invoice::query()->create(['customer_id' => $this->alpha->id, 'invoiced_on' => '2026-11-30', 'send_status' => '未']);
+
+    $this->actingAs($this->account, 'partner');
+    $this->get('/partner/invoices')->assertOk()->assertSee($invoice->number)->assertSee('期限超過');
+    $this->get('/partner/invoices/'.$invoice->id)->assertOk()->assertSee('2026年11月30日');
+    $this->get('/partner')->assertSee('請求書・入金状況');
+
+    $limited = portalAccount($this->alpha, ['can_view_billing' => false]);
+    $this->actingAs($limited, 'partner');
+    $this->get('/partner/invoices')->assertNotFound();
+    $this->get('/partner/invoices/'.$invoice->id.'/pdf')->assertNotFound();
+    $this->get('/partner')->assertOk()->assertDontSee('請求書・入金状況');
+});
+
+it('shows a customer its orders as 注文状況 steps, never another customer\'s', function () {
+    $mine = Order::query()->create(['customer_id' => $this->alpha->id, 'quantity' => '1000', 'product_name' => '長3クラフト', 'status' => '製袋作業中']);
+    $theirs = Order::query()->create(['customer_id' => $this->beta->id, 'quantity' => '500', 'product_name' => '角2白']);
+
+    $this->actingAs($this->account, 'partner');
+    $this->get('/partner/orders')->assertOk()->assertSee('長3クラフト')->assertSee('製造中')->assertDontSee('角2白')
+        // the internal work step is never shown
+        ->assertDontSee('製袋作業中');
+    $this->get('/partner/orders/'.$mine->id)->assertOk()->assertSee($mine->order_number);
+    $this->get('/partner/orders/'.$theirs->id)->assertNotFound();
+});
+
+it('keeps a supplier on its supplier pages', function () {
+    $account = portalAccount($this->supplier);
+
+    $this->actingAs($account, 'partner');
+    $this->get('/partner')->assertOk()->assertSee('納品実績')->assertDontSee('注文状況');
+    $this->get('/partner/purchases')->assertOk();
+    $this->get('/partner/payments')->assertOk();
+    $this->get('/partner/orders')->assertNotFound();
+    $this->get('/partner/delivery-notes')->assertNotFound();
+});
+
+it('draws every page of a customer', function (string $path) {
+    $this->actingAs($this->account, 'partner')->get($path)->assertOk();
+})->with(['/partner', '/partner/orders', '/partner/delivery-notes', '/partner/invoices', '/partner/statement', '/partner/messages', '/partner/notices', '/partner/notifications', '/partner/account']);
+
+it('sends a 取引先\'s message to the administrators, and their reply back (PP-05)', function () {
+    $this->actingAs($this->account, 'partner')
+        ->postJson('/partner/messages', ['body' => '納期を確認させてください。'])
+        ->assertOk()
+        ->assertJsonPath('messages.0.mine', true);
+
+    $thread = PartnerThread::query()->sole();
+    expect($thread->awaitsReply())->toBeTrue()
+        ->and(PartnerMessaging::awaitingCount())->toBe(1)
+        ->and($this->admin->notifications()->count())->toBe(1)
+        ->and((string) $this->admin->notifications()->first()->data['title'])->toContain('株式会社アルファ');
+
+    // any administrator answers from 取引先ポータル
+    $this->actingAs($this->admin);
+    Livewire::test(PartnerPortalPage::class, ['thread' => $thread->id])
+        ->assertSee('納期を確認させてください。')
+        ->set('reply', '明日出荷予定です。')
+        ->call('sendReply')
+        ->assertHasNoErrors();
+
+    expect($thread->fresh()->awaitsReply())->toBeFalse()
+        ->and(PartnerMessaging::awaitingCount())->toBe(0)
+        ->and(PartnerNotification::query()->where('partner_account_id', $this->account->id)->where('kind', PartnerNotificationKind::Message->value)->count())->toBe(1);
+
+    $this->actingAs($this->account, 'partner')->get('/partner/messages')->assertOk()->assertSee('明日出荷予定です。');
+    expect($thread->fresh()->isUnreadByPartner())->toBeFalse();
+});
+
+it('keeps the files of a chat to its own 取引先', function () {
+    $this->actingAs($this->account, 'partner')
+        ->post('/partner/messages', ['file' => UploadedFile::fake()->create('仕様書.pdf', 20, 'application/pdf')], ['Accept' => 'application/json'])
+        ->assertOk();
+    $message = PartnerMessage::query()->sole();
+
+    $this->get('/partner/messages/files/'.$message->id)->assertOk();
+    $this->actingAs(portalAccount($this->beta), 'partner')->get('/partner/messages/files/'.$message->id)->assertNotFound();
+    $this->actingAs(User::factory()->create())->get('/partner-portal/files/'.$message->id)->assertNotFound();
+    $this->actingAs($this->admin)->get('/partner-portal/files/'.$message->id)->assertOk();
+});
+
+it('refuses files of other kinds', function () {
+    $this->actingAs($this->account, 'partner')
+        ->postJson('/partner/messages', ['file' => UploadedFile::fake()->create('tool.exe', 10)])
+        ->assertUnprocessable();
+
+    expect(PartnerMessage::query()->count())->toBe(0);
+});
+
+it('lets only administrators open 取引先ポータル in /erp', function () {
+    $this->actingAs(User::factory()->create());
+    Livewire::test(PartnerPortalPage::class)->assertForbidden();
+
+    $this->actingAs($this->admin);
+    Livewire::test(PartnerPortalPage::class)->assertOk()->set('tab', 'accounts')->assertSee($this->account->email);
+});
+
+it('publishes a notice to its audience with a 通知 (PP-06)', function () {
+    $supplierAccount = portalAccount($this->supplier);
+
+    $this->actingAs($this->admin);
+    Livewire::test(PartnerPortalPage::class)
+        ->callAction('createNotice', data: ['title' => '年末年始の営業', 'body' => '<p>12/29〜1/4は休業です。</p>', 'audience' => NoticeAudience::Customers->value, 'published_at' => now()->subMinute()->format('Y-m-d H:i:s'), 'is_important' => true])
+        ->assertHasNoActionErrors();
+
+    $notice = PartnerNotice::query()->sole();
+    expect($notice->notified_at)->not->toBeNull()
+        ->and(PartnerNotification::query()->where('partner_account_id', $this->account->id)->count())->toBe(1)
+        ->and(PartnerNotification::query()->where('partner_account_id', $supplierAccount->id)->count())->toBe(0);
+
+    $this->actingAs($this->account, 'partner')->get('/partner')->assertSee('【重要】年末年始の営業');
+    $this->get('/partner/notices/'.$notice->id)->assertOk()->assertSee('12/29〜1/4は休業です。');
+    $this->actingAs($supplierAccount, 'partner')->get('/partner/notices/'.$notice->id)->assertNotFound();
+});
+
+it('tells the customer when a 納品書 is published, once', function () {
+    $note = portalDeliveryNote($this->alpha, '未');
+    expect(PartnerNotification::query()->count())->toBe(0);
+
+    $note->update(['send_status' => '未送済']);
+    $note->update(['send_status' => '済']);
+
+    expect(PartnerNotification::query()->where('kind', PartnerNotificationKind::DeliveryNote->value)->count())->toBe(1);
+});
+
+it('answers the pulse only with its signature, without a session', function () {
+    $url = PortalPulse::url($this->account);
+
+    $this->get($url)->assertOk()->assertJsonStructure(['v']);
+    $this->get(str_replace(PortalPulse::signature($this->alpha->id, $this->account->id), str_repeat('0', 40), $url))->assertNotFound();
+});
+
+it('searches the lists while typing, without Enter (user 2026-12-09)', function () {
+    Order::query()->create(['customer_id' => $this->alpha->id, 'quantity' => '1000', 'product_name' => '長3クラフト']);
+    Order::query()->create(['customer_id' => $this->alpha->id, 'quantity' => '500', 'product_name' => '角2白']);
+    $this->actingAs($this->account, 'partner');
+
+    // the form, and the parts the script swaps with those of the fetched page
+    $this->get('/partner/orders')->assertOk()
+        ->assertSee('data-live-search', false)
+        ->assertSee('data-live-part="results"', false)
+        ->assertSee('data-live-part="tabs"', false);
+    $this->get('/partner/delivery-notes')->assertOk()
+        ->assertSee('data-live-search', false)
+        ->assertSee('data-live-part="results"', false)
+        ->assertSee('data-live-part="clear"', false);
+
+    // what the script fetches: the same page narrowed to the words
+    $this->get('/partner/orders?filter=all&q='.urlencode('クラフト'))->assertOk()->assertSee('長3クラフト')->assertDontSee('角2白');
+
+    $script = (string) file_get_contents(base_path('modules/PartnerPortal/Resources/assets/portal.js'));
+    expect($script)->toContain("querySelectorAll('form[data-live-search]')")
+        ->and($script)->toContain('event.isComposing')
+        ->and($script)->toContain('replaceState');
+
+    $account = portalAccount($this->supplier);
+    $this->actingAs($account, 'partner')->get('/partner/purchases')->assertOk()
+        ->assertSee('data-live-search', false)
+        ->assertSee('data-live-part="results"', false);
+});

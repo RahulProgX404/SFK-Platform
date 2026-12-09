@@ -8,7 +8,6 @@ use App\Models\User;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
-use Filament\Forms\Components\RichEditor;
 use Filament\Notifications\Notification;
 use Filament\Pages\Dashboard;
 use Filament\Pages\Dashboard\Concerns\HasFilters;
@@ -28,9 +27,7 @@ use Modules\Core\Application\Apps\AppUsageLog;
 use Modules\Core\Application\Cache\ReferenceCache;
 use Modules\Core\Filament\AppResource;
 use Modules\Core\Filament\DashboardSettings\Resources\Spaces\SpaceResource;
-use Modules\Core\Filament\Support\RichEditorTools;
 use Modules\Core\Models\BusinessApp;
-use Modules\Core\Models\DashboardPortal;
 use Modules\Core\Models\Space;
 
 /**
@@ -46,8 +43,7 @@ use Modules\Core\Models\Space;
  *   よく使うアプリ (the five apps the user opens most, AppUsageLog) and the apps — in the user's own order, which they
  *   change by dragging an app (`users.app_order`, theirs only; 既定の並びに戻す drops it). Administrators' drag (and the
  *   ⚙) changes the order of the registry instead: the default of everyone without an order of their own.
- * The dashboard's お知らせ is shown on the dashboard selection (/portal, PortalController); its editor opens here
- * (?action=editNotice, back to /portal with return=portal). Everything is scoped to the current dashboard and to what the
+ * お知らせ are written in 共通管理 → お知らせ and shown on /portal (PortalNotices, 2026-12-08). Everything is scoped to the current dashboard and to what the
  * user may open (spaces they belong to, apps they may view).
  */
 final class PortalPage extends Dashboard
@@ -73,10 +69,6 @@ final class PortalPage extends Dashboard
 
     /** アプリ list filter: a space id, or null for すべてのアプリ. */
     public ?int $appSpace = null;
-
-    /** 'portal': お知らせを編集 was opened from /portal and goes back there when saved. */
-    #[Url(as: 'return')]
-    public ?string $returnTo = null;
 
     public function mount(): void
     {
@@ -303,46 +295,6 @@ final class PortalPage extends Dashboard
             'isSuperAdmin' => $user?->isSuperAdmin() ?? false,
             'spacesUrl' => self::isAdministrator() ? SpaceResource::getUrl('index') : null,
         ];
-    }
-
-    public function editNoticeAction(): Action
-    {
-        return Action::make('editNotice')
-            ->label('お知らせを編集')
-            ->icon(Heroicon::OutlinedPencilSquare)
-            ->iconButton()
-            ->color('gray')
-            ->visible(fn (): bool => self::isAdministrator())
-            ->modalHeading('お知らせを編集')
-            ->modalWidth('5xl')
-            ->fillForm(fn (): array => ['notice' => DashboardPortal::for(self::panelId())->notice])
-            ->schema([
-                RichEditor::make('notice')
-                    ->hiddenLabel()
-                    // 文字色 as a palette under the button; the table tools (with 表を削除) in the toolbar
-                    ->tools(RichEditorTools::tools())
-                    ->toolbarButtons([
-                        ['bold', 'italic', 'underline', 'strike', RichEditorTools::TEXT_COLOR, 'highlight', 'link'],
-                        ['h2', 'h3'],
-                        ['alignStart', 'alignCenter', 'alignEnd'],
-                        ['bulletList', 'orderedList', 'blockquote', 'horizontalRule'],
-                        RichEditorTools::TABLE_GROUP,
-                        ['undo', 'redo'],
-                    ])
-                    ->floatingToolbars([])
-                    ->fileAttachments(false),
-                RichEditorTools::palette(),
-            ])
-            ->action(function (array $data): void {
-                $portal = DashboardPortal::for(self::panelId());
-                $portal->fill(['notice' => $data['notice'] ?? null])->save();
-
-                Notification::make()->success()->title('お知らせを保存しました')->send();
-
-                if ($this->returnTo === 'portal') {
-                    $this->redirect(route('core.portal'));
-                }
-            });
     }
 
     public function reorderAppsAction(): Action

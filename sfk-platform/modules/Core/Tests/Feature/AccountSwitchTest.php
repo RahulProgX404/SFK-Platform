@@ -9,6 +9,7 @@
 use App\Models\User;
 use Modules\Core\Application\Auth\DeviceAccounts;
 use Modules\Core\Application\Auth\LoginHint;
+use Modules\Core\Application\Auth\LoginLock;
 use Modules\Core\Domain\People\EmploymentStatus;
 use Modules\Core\Filament\Support\ThemeAssets;
 
@@ -231,4 +232,14 @@ it('ends one-tap switching for every account at ログアウト', function () {
         ->assertRedirect('/login')
         ->assertCookieExpired(DeviceAccounts::COOKIE);
     $this->assertGuest();
+});
+
+it('refuses to switch to a locked account, even one kept on this device', function () {
+    $this->second->forceFill(['locked_at' => now()])->saveQuietly();
+    $this->actingAs($this->first);
+
+    $this->post('/account/switch', ['login' => 'second', 'password' => 'Second-1234'])
+        ->assertSessionHasErrors(['login' => LoginLock::LOCKED]);
+
+    $this->assertAuthenticatedAs($this->first);
 });

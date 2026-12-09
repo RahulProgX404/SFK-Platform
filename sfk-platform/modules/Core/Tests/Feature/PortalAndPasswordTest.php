@@ -19,12 +19,14 @@ it('sends guests from the portal to the login page', function () {
     $this->get('/portal')->assertRedirect('/login');
 });
 
-it('shows dashboard cards with name and icon only', function () {
+it('shows the greeting with a button per dashboard and the お知らせ only (user 2026-12-08)', function () {
     $this->actingAs(superAdmin())
         ->get('/portal')
         ->assertOk()
         ->assertSee('白石封筒')
-        ->assertSee('sp-card', escape: false)
+        ->assertSee('sp-open', escape: false)
+        ->assertSee('sp-notice', escape: false)
+        ->assertDontSee('利用可能なシステム')
         ->assertDontSee('日々の業務を行います')
         ->assertDontSee('システム全体の設定を管理します');
 });

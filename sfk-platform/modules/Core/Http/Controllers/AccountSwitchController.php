@@ -13,6 +13,7 @@ use Illuminate\View\View;
 use Modules\Core\Application\Auth\DeviceAccounts;
 use Modules\Core\Application\Auth\LoginDirectory;
 use Modules\Core\Application\Auth\LoginHint;
+use Modules\Core\Application\Auth\LoginLock;
 use Modules\Core\Domain\Auth\LoginId;
 
 /**
@@ -67,6 +68,13 @@ final class AccountSwitchController
         $target = LoginId::isValid($loginId) ? LoginDirectory::resolve($loginId) : null;
         $password = (string) ($credentials['password'] ?? '');
 
+        // a locked account (LoginLock) is not signed in by the switch either, not even one kept on this device
+        if ($target !== null && LoginLock::isLocked($target)) {
+            RateLimiter::hit($throttleKey);
+
+            return $this->failed($embedded, LoginLock::LOCKED);
+        }
+
         // kept on this device: proved by its own remember token (no password); otherwise by its password
         $kept = $password === '' && $target !== null && DeviceAccounts::allows($request, $target);
 
@@ -76,8 +84,16 @@ final class AccountSwitchController
 
         if (! $kept && (! LoginDirectory::checkPassword($target, $password) || $target === null)) {
             RateLimiter::hit($throttleKey);
+            if ($target === null) {
+                return $this->failed($embedded, LoginController::EMPLOYEE_FAILED);
+            }
+            if (LoginLock::recordFailure($target)) {
+                LoginLock::tellAboutUser($target);
 
-            return $this->failed($embedded, LoginController::EMPLOYEE_FAILED);
+                return $this->failed($embedded, LoginLock::LOCKED);
+            }
+
+            return $this->failed($embedded, LoginLock::failedMessage(LoginController::EMPLOYEE_FAILED, $target));
         }
 
         if (! $target->employment_status->canSignIn()) {
@@ -85,6 +101,7 @@ final class AccountSwitchController
         }
 
         RateLimiter::clear($throttleKey);
+        LoginLock::recordSuccess($target);
         $destination = route('core.portal');
 
         if (! $target->is($current)) {

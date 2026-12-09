@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Modules\Core\Access\EmployeeDataAccess;
 use Modules\Core\Application\Users\UserAccountService;
 use Modules\Settings\Filament\Resources\Users\Actions\ResetPasswordAction;
+use Modules\Settings\Filament\Resources\Users\Actions\UnlockLoginAction;
 use Modules\Settings\Filament\Resources\Users\Pages\Concerns\HasUserFormPanes;
 use Modules\Settings\Filament\Resources\Users\UserResource;
 
@@ -45,6 +46,7 @@ final class EditUser extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            UnlockLoginAction::make(),
             ViewAction::make(),
             ActionGroup::make([
                 ResetPasswordAction::make(),

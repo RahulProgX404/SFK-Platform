@@ -55,6 +55,8 @@ use Modules\Core\Models\Space;
  * @property bool $managed_by_env
  * @property Carbon|null $last_login_at
  * @property Carbon|null $password_changed_at
+ * @property int $failed_login_attempts wrong passwords in a row since the last sign-in (Core LoginLock)
+ * @property Carbon|null $locked_at ログインのロック: 3 wrong passwords in a row, until an administrator unlocks it
  * @property int|null $list_page_size 表示件数 of the app lists (blank = 60, AppListRecords::DEFAULT_PAGE_SIZE)
  * @property bool $show_financial_analysis 財務分析を表示 (set by administrators)
  * @property string $financial_scope 財務分析の範囲: overall (全体) | personal (個人のみ) — with 財務分析を表示
@@ -90,6 +92,7 @@ class User extends Authenticatable implements FilamentUser, HasRecordComments
         'employment_status' => 'active',
         'must_change_password' => false,
         'managed_by_env' => false,
+        'failed_login_attempts' => 0,
         'financial_scope' => self::FINANCE_OVERALL,
         'is_manager' => false,
     ];
@@ -229,6 +232,8 @@ class User extends Authenticatable implements FilamentUser, HasRecordComments
             'app_order' => 'array',
             'password_changed_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'failed_login_attempts' => 'integer',
+            'locked_at' => 'datetime',
         ];
     }
 }

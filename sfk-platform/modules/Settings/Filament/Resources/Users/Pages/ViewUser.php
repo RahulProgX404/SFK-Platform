@@ -9,6 +9,7 @@ use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
 use Modules\Core\Filament\Users\UserDetailWidgets;
 use Modules\Settings\Filament\Resources\Users\Actions\ResetPasswordAction;
+use Modules\Settings\Filament\Resources\Users\Actions\UnlockLoginAction;
 use Modules\Settings\Filament\Resources\Users\UserResource;
 
 /** @property User $record */
@@ -35,6 +36,7 @@ final class ViewUser extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            UnlockLoginAction::make(),
             ResetPasswordAction::make(),
             EditAction::make()
                 ->visible(fn (User $record): bool => UserResource::canEdit($record)),

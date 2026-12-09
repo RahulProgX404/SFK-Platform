@@ -105,6 +105,18 @@ account; the remember token of the account signed out changes), a password chang
 switch into the kept accounts — tick 「ログインしたままにする」 only on your own device. The login page still asks
 for the password.
 
+## ログインのロック (user, 2026-12-09)
+
+3 wrong passwords in a row lock the account (Core `LoginLock`, columns `users.failed_login_attempts` / `locked_at`):
+the employee login and the password check of アカウントの切り替え count (the e-mail login is for スーパー管理者 only). A locked account cannot
+sign in, not even with the right password, and gets 「パスワードを3回続けて間違えたため…」; the second failure warns
+that one more locks it; a successful sign-in starts the count again. Administrators get the 通知 ログインのロック
+(`core.login.locked`, link to the user's page). Only an administrator unlocks: ユーザー管理 → the user's page or edit
+page → ロックを解除 (`UnlockLoginAction`); the list shows ロック中. スーパー管理者 are never locked (the rate limit of
+the e-mail login still slows guessing), so someone can always unlock. Trade-off: anyone who knows a ログインID can lock
+that account by typing wrong passwords on purpose — the 通知 tells administrators at once. The same lock applies to
+the accounts of the 取引先ポータル (docs/partner-portal.md, PP-10).
+
 ## Not available / limits
 
 - No MFA exists in the system (none was configured before), so none is enforced on either login.

@@ -18,6 +18,7 @@ use Modules\Core\Access\UserType;
 use Modules\Core\Application\Auth\DeviceAccounts;
 use Modules\Core\Application\Auth\LoginDirectory;
 use Modules\Core\Application\Auth\LoginHint;
+use Modules\Core\Application\Auth\LoginLock;
 use Modules\Core\Domain\Auth\LoginId;
 
 /**
@@ -31,7 +32,8 @@ use Modules\Core\Domain\Auth\LoginId;
  *   here on the server for every request, whatever the page sent).
  *
  * Both answer the same message for an unknown account and a wrong password, count failures per account and address
- * (5, then a wait) on top of the route's limit, and renew the session on success. Only accounts an administrator
+ * (5, then a wait) on top of the route's limit, and renew the session on success. 3 wrong passwords in a row lock a
+ * 管理者 / 従業員 account until an administrator unlocks it (LoginLock, user 2026-12-09). Only accounts an administrator
  * created in ユーザー管理 exist: nothing here creates one.
  */
 final class LoginController
@@ -75,10 +77,25 @@ final class LoginController
         // an e-mail address is never a ログインID: the employee login cannot be used as the スーパー管理者's
         $user = LoginId::isValid($loginId) ? LoginDirectory::resolve($loginId) : null;
 
-        if (! LoginDirectory::checkPassword($user, (string) $credentials['password']) || $user === null) {
+        // ログインのロック (3 wrong passwords in a row): not even the right password signs in until an administrator unlocks it
+        if ($user !== null && LoginLock::isLocked($user)) {
             RateLimiter::hit($throttleKey);
 
-            return $this->failed('login', self::EMPLOYEE_FAILED);
+            return $this->failed('login', LoginLock::LOCKED);
+        }
+
+        if (! LoginDirectory::checkPassword($user, (string) $credentials['password']) || $user === null) {
+            RateLimiter::hit($throttleKey);
+            if ($user === null) {
+                return $this->failed('login', self::EMPLOYEE_FAILED);
+            }
+            if (LoginLock::recordFailure($user)) {
+                LoginLock::tellAboutUser($user);
+
+                return $this->failed('login', LoginLock::LOCKED);
+            }
+
+            return $this->failed('login', LoginLock::failedMessage(self::EMPLOYEE_FAILED, $user));
         }
 
         if (! $user->employment_status->canSignIn()) {
@@ -86,6 +103,7 @@ final class LoginController
         }
 
         RateLimiter::clear($throttleKey);
+        LoginLock::recordSuccess($user);
         $this->signIn($request, $user, (string) $credentials['password']);
 
         return redirect()->intended(route('core.portal'))

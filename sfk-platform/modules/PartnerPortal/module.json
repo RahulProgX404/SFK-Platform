@@ -1,0 +1,13 @@
+{
+    "name": "PartnerPortal",
+    "slug": "partner-portal",
+    "type": "business",
+    "description": "取引先ポータル: the own portal of customers and suppliers (/partner, own sign-in) — 注文状況, 納品書, 請求書・入金状況, 取引明細, 納品(仕入)・支払状況, お知らせ, 通知 and one message chat with the company; staff side 取引先ポータル in /erp (administrators).",
+    "version": "0.1.0",
+    "provider": "Modules\\PartnerPortal\\Providers\\PartnerPortalServiceProvider",
+    "filament_plugin": "Modules\\PartnerPortal\\Filament\\PartnerPortalPlugin",
+    "panel": "erp",
+    "depends_on": ["core", "erp", "master-data", "orders", "sales", "purchasing"],
+    "enabled": true,
+    "order": 650
+}

@@ -7,8 +7,11 @@
  */
 
 use App\Models\User;
+use Illuminate\Support\Facades\RateLimiter;
 use Modules\Core\Application\Auth\LoginHint;
+use Modules\Core\Application\Auth\LoginLock;
 use Modules\Core\Domain\People\EmploymentStatus;
+use Modules\Core\Http\Controllers\LoginController;
 
 function employeeLogin(User $user, string $password): array
 {
@@ -248,4 +251,45 @@ it('keeps an employee signed in with ログインしたままにする', functio
 
 it('sends signed-in users from /login to the dashboard selection', function () {
     $this->actingAs(User::factory()->create())->get('/login')->assertRedirect('/portal');
+});
+
+it('locks an account after 3 wrong passwords in a row and tells the administrators (LoginLock, user 2026-12-09)', function () {
+    $user = User::factory()->create(['password' => 'Login-1234']);
+    $admin = User::factory()->admin()->create();
+
+    $this->post('/login', employeeLogin($user, 'wrong'))->assertSessionHasErrors(['login' => LoginController::EMPLOYEE_FAILED]);
+    $this->post('/login', employeeLogin($user, 'wrong'))->assertSessionHasErrors(['login' => LoginController::EMPLOYEE_FAILED.LoginLock::LAST_TRY]);
+    $this->post('/login', employeeLogin($user, 'wrong'))->assertSessionHasErrors(['login' => LoginLock::LOCKED]);
+
+    // not even the right password, until an administrator unlocks it
+    $this->post('/login', employeeLogin($user, 'Login-1234'))->assertSessionHasErrors(['login' => LoginLock::LOCKED]);
+    $this->assertGuest();
+    expect($user->fresh()->locked_at)->not->toBeNull()
+        ->and($admin->notifications->filter(fn ($notification): bool => ($notification->data['kind'] ?? null) === LoginLock::NOTIFICATION)->count())->toBe(1);
+
+    LoginLock::unlock($user->fresh());
+    RateLimiter::clear('login|'.strstr($user->email, '@', true).'|127.0.0.1');
+    $this->post('/login', employeeLogin($user, 'Login-1234'))->assertRedirect('/portal');
+    $this->assertAuthenticatedAs($user);
+});
+
+it('starts the count of wrong passwords again after a sign-in', function () {
+    $user = User::factory()->create(['password' => 'Login-1234']);
+
+    $this->post('/login', employeeLogin($user, 'wrong'));
+    $this->post('/login', employeeLogin($user, 'wrong'));
+    $this->post('/login', employeeLogin($user, 'Login-1234'))->assertRedirect('/portal');
+
+    expect($user->fresh()->failed_login_attempts)->toBe(0)
+        ->and($user->fresh()->locked_at)->toBeNull();
+});
+
+it('never locks スーパー管理者, who unlock everyone else', function () {
+    $superAdmin = User::factory()->superAdmin()->create(['password' => 'Root-1234']);
+
+    foreach (range(1, 3) as $attempt) {
+        $this->post('/login/admin', ['email' => $superAdmin->email, 'password' => 'wrong']);
+    }
+
+    expect($superAdmin->fresh()->locked_at)->toBeNull();
 });

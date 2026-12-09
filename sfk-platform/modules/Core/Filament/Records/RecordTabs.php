@@ -29,7 +29,9 @@ final class RecordTabs
 
     /**
      * A tab: data() returns columns (key => label), numeric (keys aligned right), rows (key => text), urls (record link
-     * per row, or null), optionally cards (summary cards of the tab) and tones (key => [value => tone] for badges).
+     * per row, or null), optionally cards (summary cards of the tab) and tones (key => [value => tone] for badges) — or
+     * a view of the module's own (`view` + `viewData`, drawn inside the page's Livewire component, which may open the
+     * module's RecordActions).
      *
      * @param  Closure(Model): bool  $when  whether the record has the tab (e.g. only for 得意先, only with app rights)
      * @param  Closure(Model): array<string, mixed>  $data
@@ -59,13 +61,13 @@ final class RecordTabs
     }
 
     /**
-     * @return array{columns: array<string, string>, numeric: list<string>, rows: list<array<string, string>>, urls: list<string|null>, cards: list<array<string, string>>, tones: array<string, array<string, string>>}|null
+     * @return array{columns: array<string, string>, numeric: list<string>, rows: list<array<string, string>>, urls: list<string|null>, cards: list<array<string, string>>, tones: array<string, array<string, string>>, view: string|null, viewData: array<string, mixed>}|null
      */
     public function data(string $page, string $key, Model $record): ?array
     {
         foreach ($this->tabs[$page] ?? [] as $tab) {
             if ($tab['key'] === $key && ($tab['when'])($record)) {
-                $data = ['columns' => [], 'numeric' => [], 'rows' => [], 'urls' => [], 'cards' => [], 'tones' => [], ...($tab['data'])($record)];
+                $data = ['columns' => [], 'numeric' => [], 'rows' => [], 'urls' => [], 'cards' => [], 'tones' => [], 'view' => null, 'viewData' => [], ...($tab['data'])($record)];
 
                 return self::showsCards() ? $data : [...$data, 'cards' => []];
             }

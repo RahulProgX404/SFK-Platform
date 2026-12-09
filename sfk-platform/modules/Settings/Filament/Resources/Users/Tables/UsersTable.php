@@ -25,6 +25,7 @@ use Modules\Core\Application\Users\ProtectedAccountException;
 use Modules\Core\Application\Users\UserAccountService;
 use Modules\Core\Domain\People\EmploymentStatus;
 use Modules\Settings\Filament\Resources\Users\Actions\ResetPasswordAction;
+use Modules\Settings\Filament\Resources\Users\Actions\UnlockLoginAction;
 use Modules\Settings\Filament\Resources\Users\UserPresenter;
 use Modules\Settings\Filament\Resources\Users\UserResource;
 
@@ -116,6 +117,13 @@ final class UsersTable
                     ->formatStateUsing(fn ($state): string => UserPresenter::statusLabel($state))
                     ->color(fn ($state): string => UserPresenter::statusColor($state))
                     ->sortable(),
+                TextColumn::make('locked_at')
+                    ->label('ログイン')
+                    ->badge()
+                    ->formatStateUsing(fn ($state): string => $state !== null ? 'ロック中' : '')
+                    ->color('danger')
+                    ->placeholder('')
+                    ->sortable(),
                 TextColumn::make('last_login_at')
                     ->label('最終ログイン')
                     ->since()
@@ -158,6 +166,7 @@ final class UsersTable
                 EditAction::make()
                     ->visible(fn (User $record): bool => UserResource::canEdit($record)),
                 ActionGroup::make([
+                    UnlockLoginAction::make(),
                     ResetPasswordAction::make(),
                     DeleteAction::make()
                         ->visible(fn (User $record): bool => UserResource::canDelete($record))

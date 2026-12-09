@@ -1,0 +1,116 @@
+@php
+    /** @var \Modules\PartnerPortal\Models\PartnerAccount|null $portalAccount */
+    /** @var \Modules\MasterData\Models\Partner|null $portalPartner */
+    $company = (string) config('partner-portal.company.name');
+    // パスワードの変更 at the first sign-in shows no menu: nothing else opens yet
+    $signedIn = isset($portalAccount, $portalPartner) && ! $portalAccount->must_change_password;
+    $nav = [];
+    if ($signedIn) {
+        $billing = $portalAccount->can_view_billing;
+        $nav[] = ['partner.home', 'ホーム', ['partner.home']];
+        if ($portalPartner->is_customer) {
+            $nav[] = ['partner.orders', '注文状況', ['partner.orders', 'partner.orders.*']];
+            $nav[] = ['partner.delivery-notes', '納品書', ['partner.delivery-notes', 'partner.delivery-notes.*']];
+            if ($billing) {
+                $nav[] = ['partner.invoices', '請求書・入金状況', ['partner.invoices', 'partner.invoices.*']];
+                $nav[] = ['partner.statement', '取引明細', ['partner.statement']];
+            }
+        }
+        if ($portalPartner->is_supplier) {
+            $nav[] = ['partner.purchases', '納品実績', ['partner.purchases']];
+            if ($billing) {
+                $nav[] = ['partner.payments', 'お支払い状況', ['partner.payments']];
+            }
+        }
+        $nav[] = ['partner.messages', 'メッセージ', ['partner.messages']];
+        $nav[] = ['partner.notices', 'お知らせ', ['partner.notices', 'partner.notices.*']];
+
+        $unreadNotifications = \Modules\PartnerPortal\Application\PartnerNotifier::unreadCount($portalAccount);
+        $chat = \Modules\PartnerPortal\Models\PartnerThread::query()->firstWhere('partner_id', $portalPartner->id);
+        $unreadMessages = $chat !== null && $chat->isUnreadByPartner() ? 1 : 0;
+    }
+@endphp
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="color-scheme" content="light">
+    <meta name="robots" content="noindex, nofollow">
+    <title>@yield('title', '取引先ポータル') | {{ $company }} 取引先ポータル</title>
+    <link rel="stylesheet" href="{{ \App\Modules\Filament\BasePanelProvider::FONT_STYLESHEET }}">
+    <link rel="stylesheet" href="{{ \Modules\PartnerPortal\Http\Controllers\PortalAssetController::url('portal.css') }}">
+    <script src="{{ \Modules\PartnerPortal\Http\Controllers\PortalAssetController::url('portal.js') }}" defer></script>
+</head>
+<body @if ($signedIn) data-pulse="{{ \Modules\PartnerPortal\Application\PortalPulse::url($portalAccount) }}" data-badges="{{ route('partner.badges') }}" data-pulse-seconds="{{ (int) config('partner-portal.pulse_seconds', 8) }}" @endif>
+    @if ($signedIn)
+        <header class="pp-header">
+            <div class="pp-header-bar">
+                <a href="{{ route('partner.home') }}" class="pp-brand">
+                    <span class="pp-brand-mark" aria-hidden="true">{{ mb_substr($company, 0, 2) }}</span>
+                    <span>
+                        <strong>{{ $company }}</strong>
+                        <small>取引先ポータル</small>
+                    </span>
+                </a>
+                <div class="pp-header-tools">
+                    <a href="{{ route('partner.messages') }}" class="pp-icon-button" title="メッセージ">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8.625 12a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0H8.25m4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0H12m4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 0 1-2.555-.337A5.972 5.972 0 0 1 5.41 20.97a5.969 5.969 0 0 1-.474-.065 4.48 4.48 0 0 0 .978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25Z" /></svg>
+                        <span class="pp-sr">メッセージ</span>
+                        <span class="pp-dot" data-badge="messages" @if ($unreadMessages === 0) hidden @endif>{{ $unreadMessages }}</span>
+                    </a>
+                    <a href="{{ route('partner.notifications') }}" class="pp-icon-button" title="通知">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" /></svg>
+                        <span class="pp-sr">通知</span>
+                        <span class="pp-dot" data-badge="notifications" @if ($unreadNotifications === 0) hidden @endif>{{ $unreadNotifications > 99 ? '99+' : $unreadNotifications }}</span>
+                    </a>
+                    <details class="pp-user">
+                        <summary>
+                            <span class="pp-avatar" aria-hidden="true">{{ mb_substr($portalAccount->name, 0, 1) }}</span>
+                            <span class="pp-user-name">{{ $portalAccount->name }} 様</span>
+                        </summary>
+                        <div class="pp-menu">
+                            <div class="pp-menu-head">
+                                <strong>{{ $portalPartner->name }}</strong>
+                                <span>{{ $portalAccount->name }}（{{ $portalAccount->email }}）</span>
+                            </div>
+                            <a href="{{ route('partner.account') }}">アカウント設定</a>
+                            <a href="{{ route('partner.notifications') }}">通知</a>
+                            <form method="POST" action="{{ route('partner.logout') }}">
+                                @csrf
+                                <button type="submit">ログアウト</button>
+                            </form>
+                        </div>
+                    </details>
+                </div>
+            </div>
+            <nav class="pp-nav" aria-label="メニュー">
+                <ul>
+                    @foreach ($nav as [$route, $label, $patterns])
+                        <li>
+                            <a href="{{ route($route) }}" @class(['is-active' => request()->routeIs(...$patterns)])>
+                                {{ $label }}
+                                @if ($route === 'partner.messages')
+                                    <span class="pp-count" data-badge="messages" @if ($unreadMessages === 0) hidden @endif>{{ $unreadMessages }}</span>
+                                @endif
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            </nav>
+        </header>
+
+        <main class="pp-main">
+            @if (session('status'))
+                <div class="pp-alert is-success" role="status">{{ session('status') }}</div>
+            @endif
+            @yield('content')
+        </main>
+
+        <footer class="pp-footer">© {{ now()->year }} {{ $company }}</footer>
+    @else
+        @yield('content')
+    @endif
+</body>
+</html>

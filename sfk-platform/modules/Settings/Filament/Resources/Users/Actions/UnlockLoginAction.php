@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Settings\Filament\Resources\Users\Actions;
+
+use App\Models\User;
+use Filament\Actions\Action;
+use Filament\Notifications\Notification;
+use Filament\Support\Icons\Heroicon;
+use Modules\Core\Application\Auth\LoginLock;
+use Modules\Settings\Filament\Resources\Users\UserResource;
+
+/**
+ * ロック解除 (user, 2026-12-09): an account locked after 3 wrong passwords in a row (Core LoginLock) signs in again only
+ * once an administrator who may change the user unlocks it here.
+ */
+final class UnlockLoginAction
+{
+    public static function make(): Action
+    {
+        return Action::make('unlockLogin')
+            ->label('ロック解除')
+            ->icon(Heroicon::OutlinedLockOpen)
+            ->color('danger')
+            ->visible(fn (User $record): bool => LoginLock::isLocked($record) && UserResource::canEdit($record))
+            ->requiresConfirmation()
+            ->modalIcon(Heroicon::OutlinedLockOpen)
+            ->modalHeading(fn (User $record): string => "{$record->name} さんのロックを解除しますか？")
+            ->modalSubmitActionLabel('解除する')
+            ->modalCancelActionLabel('キャンセル')
+            ->action(function (User $record): void {
+                abort_unless(UserResource::canEdit($record), 403);
+                LoginLock::unlock($record);
+                Notification::make()->success()->title('ロックを解除しました')->send();
+            });
+    }
+}

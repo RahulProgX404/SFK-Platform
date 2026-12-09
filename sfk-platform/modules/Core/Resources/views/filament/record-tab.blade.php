@@ -3,7 +3,13 @@
     its summary cards, a search box over its rows and the table — every column sorts on a click of its header. The
     rows link to their records. Nothing is listed while there are no rows (no message).
     $columns (key => label), $numeric (keys aligned right), $rows, $urls, $cards, $tones (key => [value => tone]).
+    A tab with a view of its own ($view, $viewData) draws that instead.
 --}}
+@if (! empty($view))
+    <div class="sfk-record-tab" wire:key="record-tab-view-{{ md5($view) }}">
+        @include($view, $viewData ?? [])
+    </div>
+@else
 @php
     $records = array_map(fn (array $row, int $index): array => ['cells' => $row, 'url' => $urls[$index] ?? null, 'text' => mb_strtolower(implode(' ', $row))], $rows, array_keys($rows));
 @endphp
@@ -94,3 +100,4 @@
         </div>
     @endif
 </div>
+@endif

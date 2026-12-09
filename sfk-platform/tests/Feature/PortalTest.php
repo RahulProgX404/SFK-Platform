@@ -16,9 +16,11 @@ use Modules\Core\Domain\Apps\PermissionSubject;
 use Modules\Core\Filament\Portal\PortalPage;
 use Modules\Core\Filament\Support\ThemeAssets;
 use Modules\Core\Models\BusinessApp;
-use Modules\Core\Models\DashboardPortal;
+use Modules\Core\Models\PortalNotice;
 use Modules\Core\Models\Space;
 use Modules\Settings\Filament\Pages\SettingsDashboard;
+use Modules\Settings\Filament\Resources\PortalNotices\Pages\ManagePortalNotices;
+use Modules\Settings\Filament\Resources\PortalNotices\PortalNoticeResource;
 
 function portal_app(string $code, string $name, Space $space, AppStatus $status = AppStatus::Published, ?string $iconText = null): BusinessApp
 {
@@ -93,24 +95,44 @@ it('keeps employees on their joined spaces', function () {
         ->assertDontSee('製造スペース');
 });
 
-it('lets administrators edit the お知らせ, shown to everyone on the dashboard selection (/portal)', function () {
+it('lets administrators add お知らせ in 共通管理, shown to everyone on /portal (user 2026-12-08)', function () {
     $this->actingAs($this->admin);
+    Filament::setCurrentPanel('settings');
 
-    Livewire::test(PortalPage::class)
-        ->callAction('editNotice', data: ['notice' => '<h2>※ お知らせ ※</h2><p>安全衛生チェックを毎月全員 1日 にお願いします。</p>'])
-        ->assertHasNoActionErrors()
-        ->assertNotified('お知らせを保存しました');
+    Livewire::test(ManagePortalNotices::class)
+        ->callAction('create', data: [
+            'title' => '安全衛生チェック',
+            'body' => '<h2>※ お知らせ ※</h2><p>安全衛生チェックを毎月全員 1日 にお願いします。</p>',
+            'published_at' => now()->subMinute()->format('Y-m-d H:i:s'),
+            'is_important' => true,
+        ])
+        ->assertHasNoActionErrors();
 
-    expect(DashboardPortal::for('erp')->notice)->toContain('安全衛生チェック');
+    $notice = PortalNotice::query()->sole();
+    expect($notice->created_by)->toBe($this->admin->id)->and($notice->is_important)->toBeTrue();
 
-    $this->actingAs($this->employee)->get('/portal')->assertOk()->assertSee('安全衛生チェックを毎月全員 1日 にお願いします。');
+    $this->actingAs($this->employee)->get('/portal')->assertOk()
+        ->assertSee('安全衛生チェックを毎月全員 1日 にお願いします。')
+        ->assertSee('重要');
     $this->get('/erp')->assertDontSee('安全衛生チェックを毎月全員 1日 にお願いします。');
 
-    Livewire::test(PortalPage::class)->assertActionHidden('editNotice');
+    // employees never reach the screen
+    $this->get(PortalNoticeResource::getUrl('index', panel: 'settings'))->assertForbidden();
+});
+
+it('shows only the お知らせ of their 掲載期間 on /portal', function () {
+    PortalNotice::query()->create(['title' => '掲載中のお知らせ', 'body' => '<p>a</p>', 'published_at' => now()->subDay()]);
+    PortalNotice::query()->create(['title' => '来週のお知らせ', 'body' => '<p>b</p>', 'published_at' => now()->addWeek()]);
+    PortalNotice::query()->create(['title' => '終わったお知らせ', 'body' => '<p>c</p>', 'published_at' => now()->subMonth(), 'expires_at' => now()->subDay()]);
+
+    $this->actingAs($this->employee)->get('/portal')->assertOk()
+        ->assertSee('掲載中のお知らせ')
+        ->assertDontSee('来週のお知らせ')
+        ->assertDontSee('終わったお知らせ');
 });
 
 it('does not render script from the お知らせ', function () {
-    DashboardPortal::for('erp')->fill(['notice' => '<p>注意</p><script>alert(1)</script>'])->save();
+    PortalNotice::query()->create(['title' => '注意', 'body' => '<p>注意</p><script>alert(1)</script>']);
 
     $this->actingAs($this->employee)->get('/portal')
         ->assertSee('注意')
@@ -118,7 +140,7 @@ it('does not render script from the お知らせ', function () {
 });
 
 it('shows the お知らせ in the text colours chosen in the editor', function () {
-    DashboardPortal::for('erp')->fill(['notice' => '<p><span class="color" data-color="#e74c3c">赤い文字</span></p>'])->save();
+    PortalNotice::query()->create(['title' => '色', 'body' => '<p><span class="color" data-color="#e74c3c">赤い文字</span></p>']);
 
     $this->actingAs($this->employee)->get('/portal')
         ->assertSee('赤い文字')
@@ -274,11 +296,13 @@ it('keeps the place of the apps an administrator does not see when reordering', 
         ->and(BusinessApp::query()->orderBy('sort_order')->pluck('sort_order')->all())->toBe([1, 2, 3]);
 });
 
-it('shows the edit button of お知らせ to administrators only (not even disabled)', function () {
-    DashboardPortal::for('erp')->fill(['notice' => '<p>お知らせ本文</p>'])->save();
+it('shows 管理 / お知らせを追加 of the お知らせ to administrators only', function () {
+    PortalNotice::query()->create(['title' => 'お知らせ件名', 'body' => '<p>お知らせ本文</p>']);
 
-    $this->actingAs($this->employee)->get('/portal')->assertOk()->assertSee('お知らせ本文')->assertDontSee('お知らせを編集');
-    $this->actingAs($this->admin)->get('/portal')->assertOk()->assertSee('お知らせを編集')->assertSee('action=editNotice', false);
+    $this->actingAs($this->employee)->get('/portal')->assertOk()->assertSee('お知らせ本文')->assertDontSee('お知らせを追加');
+    $this->actingAs($this->admin)->get('/portal')->assertOk()
+        ->assertSee('お知らせを追加')
+        ->assertSee(PortalNoticeResource::getUrl('index', panel: 'settings').'?action=create', false);
 });
 
 it('lets users order the apps for themselves only, and administrators change the default order', function () {
@@ -367,9 +391,10 @@ it('lists 共通管理 first in ダッシュボード切替, each dashboard with
 
 it('colours text from a palette under the 文字色 button and offers 表を削除 in the お知らせ editor', function () {
     $this->actingAs($this->admin);
+    Filament::setCurrentPanel('settings');
 
-    Livewire::test(PortalPage::class)
-        ->mountAction('editNotice')
+    Livewire::test(ManagePortalNotices::class)
+        ->mountAction('create')
         ->assertMountedActionModalSeeHtml('class="sfk-text-palette"')
         ->assertMountedActionModalSeeHtml('aria-label="文字色"')
         ->assertMountedActionModalSeeHtml('aria-label="表を削除"')

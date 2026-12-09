@@ -265,6 +265,9 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
   never impersonation; an account this device keeps signed in (ログインしたままにする) switches with one tap, proved by
   its own remember token + password digest from the encrypted `DeviceAccounts` cookie (cleared at ログアウト), never by
   an id the page sends. ユーザー管理 keeps ログインIDs unique among 管理者 / 従業員.
+  3 wrong passwords in a row lock an account (Core `LoginLock`, user 2026-12-09) — the employee login, the
+  /partner login and the password check of アカウントの切り替え count; only an administrator unlocks it on its page (ユーザー管理 / the 取引先's
+  取引先ポータル tab); スーパー管理者 are never locked.
 - 行先掲示板 (HumanResources `ActivityBoardPage`, /erp/schedule, user 2026-12-03): the whiteboard of who is out of
   the company — 外出予定 (氏名, 理由, 外出時刻, 戻り予定 + 戻り日付 — both required, 状況 `OutingStatus`, 帰社), always entered for today
   (no 日付 / 直帰 in the form; a trip shows every day until 戻り日付) — and below it 休暇・勤怠予定 of 今日 / 明日 / 今後の予定
@@ -280,8 +283,19 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
   labelled button first in the top bar of /erp (before アプリ), both with the number out now (`ActivityBoard::outNow()`, DataCache). Live through DataPulse; row buttons use the board's own permission list
   (no query per row).
 - プロフィール: employees see only 一般設定 (their own 氏名 / 住所・連絡先); 通知設定, 従業員マスタ情報, パスワード設定 and
-  利用可能なダッシュボード are for administrators (user's decision, 2026-11). お知らせ is shown on /portal (edited on the
-  dashboard's home, `?action=editNotice`).
+  利用可能なダッシュボード are for administrators (user's decision, 2026-11).
+- /portal (user 2026-12-08): only the greeting (with a button per dashboard) and ONE お知らせ section — a list of
+  `Core\Models\PortalNotice` (重要 / 固定 / 掲載開始・終了, read through `PortalNotices::visible()`, ReferenceCache),
+  edited by administrators in 共通管理 → 会社設定 → お知らせ (`PortalNoticeResource`). No other cards there.
+- 取引先ポータル (PartnerPortal module, `docs/partner-portal.md`, user 2026-12-08): customers / suppliers sign in at
+  `/partner` with `partner_accounts` (guard `partner`) — never `users`, never a Filament panel. Every portal read is
+  narrowed to the signed-in 取引先 (`PortalData`; another 取引先's id = 404), shows only published 納品書 / 請求書
+  (送付 未送済 / 済, PP-02) and money only to accounts with 請求・支払情報を表示 (PP-07). One chat per 取引先, answered by
+  any administrator from /erp → 取引先ポータル (PP-05). Portal 通知 go through `PartnerNotifier` with once-keys; staff
+  通知 through Core `Notifier`. Real time = `PortalPulse` (session-less, signed, cache only). Accounts are added by administrators on the 取引先's page
+  (tab 取引先ポータル, Core `RecordActions` + `RecordTabs`) with a first password the person must replace at the first
+  sign-in — no invitations or e-mailed resets. Its pages use their own
+  static stylesheet / script (`Resources/assets`), not the Filament theme.
 - The home of a dashboard (/erp, Core `PortalPage`; bug.md 2026-11-05, `../design_ref/Dashboard.png`) is the dashboard:
   ダッシュボード with 全体 | 個人 (page filter `scope`), the period (date button → page filters `from` / `to`) and
   新規作成 (one button, no menu — user 2026-12-04: `PortalPage::createTarget()`, the first app of `config('<panel>.dashboard.create')`
