@@ -26,6 +26,18 @@
         display: grid;
     }
 
+    /* …and 「…件中…」 starts right of the floating sidebar button while it is shown (sidebar closed; the button carries
+       lg:fi-hidden while the sidebar is open on computers, always shown on smaller screens) */
+    .fi-layout-sidebar-toggle-btn-ctn:not(.lg\:fi-hidden)~.fi-layout .sfk-common-page.sfk-app-page-list .fi-pagination {
+        padding-left: 72px;
+    }
+
+    @media (max-width: 1023px) {
+        .sfk-common-page.sfk-app-page-list .fi-pagination {
+            padding-left: 72px;
+        }
+    }
+
     .sfk-common-stats {
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));

@@ -22,7 +22,8 @@ use Illuminate\Support\Facades\Cache;
 final class ThemeAssets
 {
     /** Styles of single screens, after the general look (as they were after it in the page); scoped to their own classes. */
-    private const SCREEN_STYLES = ['core::filament.portal-styles', 'core::filament.quick-entry-styles', 'core::filament.space-wizard-styles'];
+    private const SCREEN_STYLES = ['core::filament.portal-styles', 'core::filament.quick-entry-styles', 'core::filament.space-wizard-styles',
+        'core::filament.form-styles', 'core::filament.detail-styles'];
 
     /** Views rendered into the assets, in order (core::filament.design, the current look, before the screens' styles). */
     private const VIEWS = ['core::filament.theme', 'core::filament.design', ...self::SCREEN_STYLES, 'core::filament.app-filter-script',

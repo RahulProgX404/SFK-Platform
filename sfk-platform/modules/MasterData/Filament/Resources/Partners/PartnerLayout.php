@@ -86,11 +86,12 @@ final class PartnerLayout
             Section::make()->schema(self::rows(self::HEAD, $make))->extraAttributes(['class' => 'kt-record'])->columnSpanFull(),
             RecordLayout::tabPanel('basic', self::group(self::rows(self::BASIC, $make)), selected: true),
             RecordLayout::tabPanel('supplier', self::group(self::rows(self::SUPPLIER, $make))),
-            // related records: an empty tab while there are none (no message)
-            ...array_map(
+            // related records (record page only — a form has none to show, user 2026-12-10): an empty tab while there are
+            // none (no message)
+            ...($withFooter ? array_map(
                 fn (string $tab): Component => RecordLayout::tabPanel($tab, self::group([])),
                 ['quotes', 'deliveries', 'invoices'],
-            ),
+            ) : []),
         ];
 
         if ($withFooter) {
@@ -105,7 +106,7 @@ final class PartnerLayout
                 ->columnSpanFull();
         }
 
-        return [RecordLayout::tabbed(self::TABS, $components)];
+        return [RecordLayout::tabbed($withFooter ? self::TABS : array_intersect_key(self::TABS, ['basic' => true, 'supplier' => true]), $components)];
     }
 
     public static function label(string $attribute): string

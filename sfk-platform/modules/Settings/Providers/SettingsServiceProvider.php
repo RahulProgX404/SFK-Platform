@@ -10,6 +10,7 @@ use Modules\Core\Application\Auth\LoginLock;
 use Modules\Core\Application\Portal\PortalNotices;
 use Modules\Core\Filament\AppPages\AppSidebarState;
 use Modules\Core\Filament\Support\ThemeAssets;
+use Modules\Settings\Filament\Pages\SettingsDashboard;
 use Modules\Settings\Filament\Resources\PortalNotices\PortalNoticeResource;
 use Modules\Settings\Filament\Resources\Users\Pages\CreateUser;
 use Modules\Settings\Filament\Resources\Users\Pages\EditUser;
@@ -30,6 +31,10 @@ final class SettingsServiceProvider extends ModuleServiceProvider
     {
         // the look of the 共通管理 home (SettingsDashboard's cards), in the cached theme stylesheet
         ThemeAssets::extend('settings::styles');
+
+        // the 共通管理 home opens with the sidebar collapsed, like the 白石封筒 home (PortalPage; user 2026-12-10: the same
+        // sidebar); its other screens get back the state the user had, as on 白石封筒
+        AppSidebarState::collapseOn(SettingsDashboard::class);
 
         // ユーザーの登録 / 編集 open with the sidebar open, like プロフィール (user 2026-11-24)
         AppSidebarState::expandOn(CreateUser::class);

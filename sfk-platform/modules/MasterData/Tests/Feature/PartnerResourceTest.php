@@ -443,7 +443,9 @@ it('puts キャンセル and 保存 in the footer of the form, with the tabs abo
     $this->actingAs($this->admin);
 
     Livewire::test(CreatePartner::class)
-        ->assertSeeInOrder(['基本情報', '仕入先情報', '見積履歴', '納品履歴', '請求履歴', '取引先コード', 'キャンセル', '保存'])
+        ->assertSeeInOrder(['基本情報', '仕入先情報', '取引先コード', 'キャンセル', '保存'])
+        // the documents' tabs are the record page's: a form has none to show (user 2026-12-10)
+        ->assertDontSee('見積履歴')
         ->assertFormFieldDisabled('code')
         ->call('create')
         ->assertHasFormErrors(['name' => 'required', 'name_kana' => 'required'])

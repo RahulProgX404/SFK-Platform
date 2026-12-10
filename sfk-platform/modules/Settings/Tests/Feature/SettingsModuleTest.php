@@ -2,6 +2,8 @@
 
 use App\Models\User;
 use Filament\Facades\Filament;
+use Modules\Core\Filament\AppPages\AppSidebarState;
+use Modules\Core\Filament\Portal\PortalPage;
 
 it('registers the settings panel', function () {
     expect(Filament::getPanel('settings', isStrict: false)?->getId())->toBe('settings');
@@ -50,6 +52,8 @@ it('draws 共通管理 like the 白石封筒 dashboard: the dashboard frame on i
         ->assertSee('sfk-common-page', false)
         ->assertSee('class="sfk-app-home"', false)
         ->assertSeeInOrder(['sfk-app-home', 'ユーザー管理', '</h1>'], false);
+    // the group ユーザー管理 is named like the screen: shown once
+    expect(substr_count((string) $this->get('/settings/users')->getContent(), '<span class="sfk-app-subtitle">ユーザー管理</span>'))->toBe(0);
     $this->get('/settings/portal-notices')->assertOk()
         ->assertSeeInOrder(['sfk-app-home', '会社設定', 'お知らせ'], false);
 
@@ -68,4 +72,12 @@ it('puts a button to the 白石封筒 dashboard at the right of ダッシュボ�
     $this->actingAs(User::factory()->superAdmin()->create())
         ->get('/settings')->assertOk()
         ->assertSeeInOrder(['class="sfk-dash-heading"', 'ダッシュボード', 'sfk-dash-header-tools', 'href="'.url('/erp').'"', '白石封筒', '</header>'], false);
+});
+
+it('opens the 共通管理 home with the sidebar collapsed like the 白石封筒 home, its screens with the user\'s own state', function () {
+    $this->actingAs(User::factory()->superAdmin()->create());
+    $collapse = AppSidebarState::script([PortalPage::class]);
+
+    $this->get('/settings')->assertOk()->assertSee($collapse, false);
+    $this->get('/settings/employee-categories')->assertOk()->assertDontSee($collapse, false);
 });

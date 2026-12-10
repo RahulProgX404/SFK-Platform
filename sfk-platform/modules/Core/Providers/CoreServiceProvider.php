@@ -35,6 +35,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Livewire\ComponentHookRegistry;
+use Livewire\Livewire;
 use Modules\Core\Access\DashboardAccess;
 use Modules\Core\Application\Apps\AppDiscovery;
 use Modules\Core\Application\Auth\LoginLock;
@@ -216,6 +217,16 @@ final class CoreServiceProvider extends ModuleServiceProvider
         FilamentView::registerRenderHook(PanelsRenderHook::SIDEBAR_LOGO_AFTER, fn (): string => self::dashboardSwitcher('sidebar'));
         FilamentView::registerRenderHook(PanelsRenderHook::TOPBAR_LOGO_AFTER, fn (): string => self::dashboardSwitcher('topbar'));
         FilamentView::registerRenderHook(PanelsRenderHook::SIDEBAR_NAV_START, fn (): string => self::dashboardMenu());
+
+        // the entry forms of the apps (HasAppChrome::isEntryForm()): the index of the form's sections, which stays at the
+        // top while the form scrolls (built in the browser from the headings), and the title band of the form's sheet
+        // (core::filament.form-index)
+        FilamentView::registerRenderHook(PanelsRenderHook::PAGE_HEADER_WIDGETS_BEFORE, function (): string {
+            $page = Livewire::current();
+
+            return is_object($page) && method_exists($page, 'isEntryForm') && $page->isEntryForm()
+                ? view('core::filament.form-index', ['head' => $page->entryFormHead()])->render() : '';
+        });
 
         // toolbar of the app lists (AppListRecords::toolbarPart(), empty elsewhere): the search column, 絞り込む and the
         // legacy-button switch right of the search box, then 並び替え and ⚙ (the lists have no 列 chooser, so not on its

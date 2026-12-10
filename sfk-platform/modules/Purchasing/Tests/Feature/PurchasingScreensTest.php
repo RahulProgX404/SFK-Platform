@@ -222,7 +222,8 @@ it('imports purchases from a CSV file only when every line is valid', function (
         ->and($purchases[0]->total)->toBe(1535)
         ->and($purchases[1]->effectiveCategory()?->value)->toBe('23.運送代')
         ->and($job->fresh()->purchase_cost_total)->toBe(1535)
-        ->and(PayableMonth::query()->where('supplier_id', $this->supplier->id)->sole()->purchase_amount)->toBe(6535);
+        // the month of the purchases (the ledger also carries into the months after it, up to today)
+        ->and(PayableMonth::query()->where('supplier_id', $this->supplier->id)->where('year_month', '2026-11')->sole()->purchase_amount)->toBe(6535);
 });
 
 it('enters a payment run: 出金日 = 支払日, the total and the payables follow, an untouched row is not saved', function () {
@@ -286,7 +287,7 @@ it('imports carrier billing data and posts the chosen rows as purchases', functi
         ->and($first->purchase?->amount)->toBe(3300)
         ->and($second->fresh()->purchase?->amount)->toBe(170) // 切捨 of 15.5 × 11
         ->and($job->fresh()->purchase_cost_total)->toBe(3300)
-        ->and(PayableMonth::query()->where('supplier_id', $carrier->id)->sole()->getAttribute('cat_cost_delivery'))->toBe(3470);
+        ->and(PayableMonth::query()->where('supplier_id', $carrier->id)->where('year_month', '2026-11')->sole()->getAttribute('cat_cost_delivery'))->toBe(3470);
 
     Livewire::test(ViewFreightCharge::class, ['record' => $first->getRouteKey()])
         ->assertSeeInOrder(['日付', '2026-11-04', '運送会社番号', 'A-1', '注番', $job->order_number, '納品(仕入)入力No', $first->purchase?->purchase_number, '金額', '¥3,300']);

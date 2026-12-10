@@ -104,7 +104,17 @@ abstract class AppViewRecord extends ViewRecord
     /** @return array<string> */
     public function getPageClasses(): array
     {
-        return [...parent::getPageClasses(), 'sfk-app-page', 'sfk-app-page-view', ...($this->printMode ? ['sfk-app-page-print'] : [])];
+        return [...parent::getPageClasses(), 'sfk-app-page', 'sfk-app-page-view', ...($this->printMode ? ['sfk-app-page-print'] : []),
+            ...(! $this->printMode && $this->isDetailPage() ? ['sfk-detail'] : [])];
+    }
+
+    /**
+     * The title band of the record's sheet (core::filament.record-head: the record's title, e.g. 注番) on the record
+     * pages of the apps (isDetailPage()); a page that shows the record's own head (01's profile) leaves it out.
+     */
+    protected function showsRecordHead(): bool
+    {
+        return ! $this->printMode && $this->isDetailPage();
     }
 
     /** The shown version of the record while 更新内容を表示 is on, else the record. */
@@ -132,7 +142,12 @@ abstract class AppViewRecord extends ViewRecord
     {
         return [
             Flex::make([
-                Group::make([EmbeddedSchema::make('infolist')])->grow(),
+                Group::make([
+                    ViewComponent::make('core::filament.record-head')
+                        ->viewData(fn (): array => ['title' => $this->getRecordTitle()])
+                        ->visible(fn (): bool => $this->showsRecordHead()),
+                    EmbeddedSchema::make('infolist'),
+                ])->grow(),
                 ViewComponent::make('core::filament.record-sidebar')
                     ->visible(fn (): bool => $this->showsComments() || $this->showsHistory())
                     ->grow(false),

@@ -59,6 +59,12 @@ final class ViewPartner extends AppViewRecord
         ]);
     }
 
+    /** The profile above is the record's head. */
+    protected function showsRecordHead(): bool
+    {
+        return false;
+    }
+
     public function updatedRecordTab(): void
     {
         $keys = array_column($this->tabs(), 'key');

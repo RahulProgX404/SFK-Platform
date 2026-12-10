@@ -63,7 +63,43 @@ trait HasAppChrome
     /** @return array<string> */
     public function getPageClasses(): array
     {
-        return [...parent::getPageClasses(), 'sfk-app-page', 'sfk-app-page-'.$this->appPageKind()];
+        return [...parent::getPageClasses(), 'sfk-app-page', 'sfk-app-page-'.$this->appPageKind(), ...($this->isEntryForm() ? ['sfk-form'] : [])];
+    }
+
+    /**
+     * The entry form design (core::filament.form-styles, user 2026-12-10): the create / edit page of an app that adds
+     * its records on a page — not of the apps with a quick entry (08 日報, 14 事故報告, 16 申請, 17 安全衛生, 18
+     * アルコール), whose forms stay as they are.
+     */
+    public function isEntryForm(): bool
+    {
+        return in_array($this->appPageKind(), ['create', 'edit'], true) && $this->appResource()::quickCreateComponent() === null;
+    }
+
+    /**
+     * The record page of the same apps, drawn as the entry form's sheet for reading (core::filament.detail-styles,
+     * user 2026-12-10: 「詳細」 more readable): the values as plain text on lines, not in grey boxes.
+     */
+    public function isDetailPage(): bool
+    {
+        return $this->appPageKind() === 'view' && $this->appResource()::quickCreateComponent() === null;
+    }
+
+    /**
+     * The title band of an entry form (core::filament.form-index): the app's name without its number (受注入力) and
+     * whether a record is added or edited.
+     *
+     * @return array{title: string, mode: string}
+     */
+    public function entryFormHead(): array
+    {
+        $resource = $this->appResource();
+        $name = $resource::app()->name ?? $resource::displayName();
+
+        return [
+            'title' => (string) preg_replace('/^\d+\.\s*/u', '', $name),
+            'mode' => $this->appPageKind() === 'create' ? '新規' : '編集',
+        ];
     }
 
     /** @return array{name: string, icon: string, space: string|null, description: string|null, index_url: string, create_url: string|null, create_app: string|null, home_url: string, settings_url: string|null, settings_menu: list<array{label: string, url: string}>, settings_tabs: array<string, array{0: string, 1: string}>, single_screen: bool} */

@@ -33,16 +33,19 @@ trait HasCommonChrome
             default => $group,
         };
         $sectionLabel = $resource !== null ? $resource::getNavigationLabel() : (string) $this->getTitle();
+        $recordTitle = $this->commonRecordTitle();
+        // the screen's name as the breadcrumb shows it (a record's screen: the section, then the record)
+        $shown = filled($recordTitle) ? $sectionLabel : (string) $this->getTitle();
 
         return view('core::filament.settings-header', [
             'page' => $this,
             'title' => $this->getTitle(),
             'homeUrl' => Filament::getCurrentPanel()?->getUrl() ?? url('/'),
             // a group named like its screen (ユーザー管理 › ユーザー管理) once
-            'group' => $group === $sectionLabel ? null : $group,
+            'group' => $group === $shown ? null : $group,
             'sectionLabel' => $sectionLabel,
             'sectionUrl' => $resource !== null ? $resource::getUrl('index') : static::getUrl(),
-            'recordTitle' => $this->commonRecordTitle(),
+            'recordTitle' => $recordTitle,
         ]);
     }
 

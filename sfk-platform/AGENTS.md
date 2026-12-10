@@ -134,6 +134,22 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
   view — no 一覧 tabs, 絞り込む or toolbar — with ⚙ (administrators: アプリの権限 only) in place of 新規.
   Every table on a record / form / dialog has the dark header row
   (`kt-subtable`, `sfk-related-table`, `sfk-data-table`).
+- Entry forms (user 2026-12-10: simple, clear, easy to fill — the legacy placement of the fields kept, never a
+  step-by-step entry like 18): the create / edit page of every app that adds its records on a page
+  (`HasAppChrome::isEntryForm()`, page class `sfk-form`; not the quick-entry apps 08 / 14 / 16 / 17 / 18) is a sheet
+  form (user 2026-12-10, after a KYC form they showed): a soft lavender ground, one white sheet in the middle as wide
+  as the 1,500 px canvas (a form's cards and tabs join into it) under a title band (app name · 新規 / 編集,
+  `HasAppChrome::entryFormHead()`), each section heading a lavender band inside it, 40px fields with a grey frame
+  (`--sfk-control` is 40px there), 必須 as a red tag after the label, キャンセル / 保存 lined up with the sheet (form
+  tokens `--sfk-form-*` at the top of the styles), and — on forms taller than the window
+  with 3+ sections — the sticky index of the sections (`core::filament.form-styles`, `core::filament.form-index`; built
+  in the browser from the headings, nothing per app). Group headings are the layout's string rows / `sfk-order-label`;
+  a legacy ▼ / ▲ in one is left out on forms (the groups do not fold). Forms show no tabs of related records.
+  Their record pages (user 2026-12-10, 「詳細」 more readable; `HasAppChrome::isDetailPage()`, page class `sfk-detail`,
+  `core::filament.detail-styles`) share the sheet, its section bands and tokens, under a band with the record's title
+  (`core::filament.record-head`; left out where the page has its own head, `AppViewRecord::showsRecordHead()`, e.g. 01's
+  profile): values are plain text on a hairline, larger and stronger than their labels, never grey boxes; empty is a
+  quiet —; tables keep their own frame.
 - 共通管理 (/settings) looks like 白石封筒 (user 2026-12-10): its home (`SettingsDashboard`) is drawn like the /erp
   dashboard (`sfk-dash-header`, widgets as `sfk-dash-cell` cards in the `sfk-dash` grid, styles in `settings::styles`);
   every other screen uses Settings `Concerns\HasCommonChrome` (breadcrumb home › group › screen › record with the

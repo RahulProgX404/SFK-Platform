@@ -9,6 +9,7 @@ use Filament\Forms\Components\Field;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
+use Livewire\Livewire;
 use Modules\Core\Access\FieldAccess;
 use Modules\Core\Domain\Apps\FieldAccessLevel;
 
@@ -82,6 +83,7 @@ final class RecordSections
     {
         $built = [];
         $levels = FieldAccess::onCurrentPage();
+        $entryForm = self::onEntryForm();
         // group labels wait for the first shown row under them: a group with nothing shown has no label (labels
         // straight after one another, e.g. two notes, belong together)
         $labels = [];
@@ -92,7 +94,9 @@ final class RecordSections
                     $labels = [];
                     $skipped = false;
                 }
-                $labels[] = Text::make($row)->extraAttributes(['class' => 'kt-record-label'])->columnSpanFull();
+                // on an entry form a legacy group's ▼ / ▲ is left out: the groups there do not fold (user 2026-12-10)
+                $text = $entryForm ? (preg_replace('/^[▼▲]\s*/u', '', $row) ?? $row) : $row;
+                $labels[] = Text::make($text)->extraAttributes(['class' => 'kt-record-label'])->columnSpanFull();
 
                 continue;
             }
@@ -121,6 +125,14 @@ final class RecordSections
         }
 
         return $built;
+    }
+
+    /** The rows are built for an app's entry form (HasAppChrome::isEntryForm(): its create / edit page). */
+    private static function onEntryForm(): bool
+    {
+        $page = Livewire::current();
+
+        return is_object($page) && method_exists($page, 'isEntryForm') && $page->isEntryForm();
     }
 
     /**
