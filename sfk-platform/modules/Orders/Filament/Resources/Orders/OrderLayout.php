@@ -29,11 +29,10 @@ final class OrderLayout
 {
     private const HEAD = [
         'label:基本情報',
-        [['customer_id', 750], ['order_number', 250], ['status', 250], ['closing_day', 250]],
-        [['product_name', 625], ['is_fsc', 125], ['category1', 375], ['category2', 375]],
-        [['quantity', 375], ['unit', 375], ['sample', 375], ['spare', 375]],
-        [['order_date', 250], ['due_date', 250], ['due_time', 250], ['expected_hours', 250], ['assignees', 500]],
-        [['manufactured_quantity', 375], ['manufacturing_remaining', 375], ['sold_quantity', 375], ['sales_remaining', 375]],
+        [['status', 250]],
+        [['order_number', 250], ['assignees', 500], ['customer_id', 750], ['closing_day', 250], ['product_name', 625], ['is_fsc', 125], ['category1', 375], ['category2', 375]],
+        [['quantity', 375], ['unit', 375], ['sample', 375], ['spare', 375], ['due_date', 250], ['due_time', 250], ['order_date', 250], ['expected_hours', 250],
+            ['manufactured_quantity', 375], ['manufacturing_remaining', 375], ['sold_quantity', 375], ['sales_remaining', 375]],
     ];
 
     private const PAPER = [
@@ -43,8 +42,9 @@ final class OrderLayout
 
     private const PLATE = [
         'sub:刷版',
-        [['plate_supplier_id', 500], ['plate_version', 250], ['plate_last_used_on', 250], ['plate_storage', 250], ['plate_size', 250]],
-        [['plate_count', 250], ['plate_unit_price', 250], ['plate_amount', 250], ['design_fee', 250], ['plate_notes', 500]],
+        [['plate_supplier_id', 500], ['plate_version', 250], ['plate_last_used_on', 250], ['plate_count', 250], ['plate_unit_price', 250], ['plate_amount', 250]],
+        [['plate_storage', 250], ['plate_size', 250], ['design_fee', 250]],
+        [['plate_notes', 500]],
     ];
 
     private const PRINTING = [
@@ -56,7 +56,7 @@ final class OrderLayout
     private const BAG = [
         [['manufacturer_id', 625], ['bag_schedule', 875]],
         [['width', 250], ['height', 250], ['flap', 250], ['bottom', 250], ['unfolded_width', 250], ['unfolded_height', 250]],
-        [['envelope_shape', 250], ['size_no', 125], ['envelope_other', 375], ['flap_type', 250], ['pasting', 250], ['as_per_artwork', 250]],
+        [['envelope_shape', 250], ['envelope_other', 375], ['size_no', 125], ['pasting', 250], ['as_per_artwork', 250], ['flap_type', 250]],
         [['die_cut', 375], ['flap_glue', 375], ['side_glue', 375], ['die', 375]],
         [['window', 250], ['window_width', 250], ['window_height', 250], ['window_from_left', 250], ['window_from_bottom', 250]],
         [['carton_number', 250], ['per_case', 250], ['per_case_specified', 250], ['partition_case', 250], ['band', 125], ['band_sheets', 250], ['has_label', 125]],
@@ -67,18 +67,20 @@ final class OrderLayout
     private const SALES = [
         'label:売上・納品',
         [['sales_amount', 375], ['estimated_cost_total', 375], ['estimated_profit', 250], ['profit', 250], ['profit_rate', 250]],
-        [['printed_on', 250], ['print_location', 375], ['delivered_on', 250], ['delivery_location', 375], ['delivery_service', 250]],
+        [['printed_on', 250], ['print_location', 375]],
+        [['delivered_on', 250], ['delivery_location', 375], ['delivery_service', 250]],
         [['completed_on', 250], ['remarks', 1250]],
         [['past_orders', 1500]],
     ];
 
     private const OTHER = [
         [['memo', 500], ['worker_message', 500], ['notes', 500]],
-        [['work_sheet_order_files', 500], ['work_sheet_sales_files', 500], ['work_sheet_draft_files', 500]],
-        'sub:原価',
-        [['internal_cost', 375], ['purchase_total', 375], ['actual_cost_total', 375]],
+        [['internal_cost', 375]],
         [['daily_reports', 1500]],
+        [['purchase_total', 375]],
         [['purchase_history', 1500]],
+        [['actual_cost_total', 375]],
+        [['work_sheet_order_files', 500], ['work_sheet_sales_files', 500], ['work_sheet_draft_files', 500]],
     ];
 
     private const FOOTER = [[['id', 120], ['creator', 136], ['created_at', 196], ['updater', 136], ['updated_at', 196]]];
@@ -107,7 +109,6 @@ final class OrderLayout
     {
         $components = [
             self::section(self::rows(self::HEAD, $make)),
-            self::section(self::rows(self::SALES, $make)),
             self::section(['label:用　紙', ...self::rows(self::PAPER, $make)]),
             self::section(['label:版 下・製 版・刷 版', ...self::rows(self::PLATE, $make)]),
             self::section(['label:印　刷', ...self::rows(self::PRINTING, $make)]),
@@ -118,6 +119,8 @@ final class OrderLayout
                 ])->extraAttributes(['class' => 'sfk-order-bag-head'])->columnSpanFull(),
                 Group::make(self::rows(self::BAG, $make))->extraAttributes(['x-show' => 'bagOpen', 'class' => 'sfk-order-bag'])->columnSpanFull(),
             ])->extraAttributes(['x-data' => '{ bagOpen: true }'], merge: true),
+            // the legacy group of 製 袋 ends with these (after its fold): the order's sales and delivery
+            self::section(self::rows(self::SALES, $make)),
             self::section(['label:その他', ...self::rows(self::OTHER, $make)]),
         ];
 

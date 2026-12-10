@@ -134,12 +134,16 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
   view — no 一覧 tabs, 絞り込む or toolbar — with ⚙ (administrators: アプリの権限 only) in place of 新規.
   Every table on a record / form / dialog has the dark header row
   (`kt-subtable`, `sfk-related-table`, `sfk-data-table`).
-- Entry forms (user 2026-12-10: simple, clear, easy to fill — the legacy placement of the fields kept, never a
+- Entry forms (user 2026-12-10: simple, clear, easy to fill — the legacy order of the fields kept, never a
   step-by-step entry like 18): the create / edit page of every app that adds its records on a page
   (`HasAppChrome::isEntryForm()`, page class `sfk-form`; not the quick-entry apps 08 / 14 / 16 / 17 / 18) is a sheet
   form (user 2026-12-10, after a KYC form they showed): a soft lavender ground, one white sheet in the middle as wide
   as the 1,500 px canvas (a form's cards and tabs join into it) under a title band (app name · 新規 / 編集,
-  `HasAppChrome::entryFormHead()`), each section heading a lavender band inside it, 40px fields with a grey frame
+  `HasAppChrome::entryFormHead()`), each section heading a lavender band inside it, the fields as on the record page (user 2026-12-10): 「label ：
+  input」 rows in two columns read row by row — labels left-aligned in their own column (`--sfk-form-label`), the colons
+  on one straight line, inputs left-aligned after them; tables and panels across; one column under 1,200 px, the label
+  over its input on phones — a CSS grid over the legacy rows (their wrappers `display: contents`), never CSS columns
+  (a drop-down's panel would be cut into two columns); 40px fields with a grey frame
   (`--sfk-control` is 40px there), 必須 as a red tag after the label, キャンセル / 保存 lined up with the sheet (form
   tokens `--sfk-form-*` at the top of the styles), and — on forms taller than the window
   with 3+ sections — the sticky index of the sections (`core::filament.form-styles`, `core::filament.form-index`; built
@@ -151,9 +155,11 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
   `AppViewRecord::showsRecordHead()`, e.g. 01's profile); each group heading with its rows is one block
   (`Records\DetailGroups`, applied in `AppViewRecord::infolist()` — only the grouping changes, never the entries, their
   order or rights; forms and the print view keep the legacy rows): its title (18px bold) across, its fields as 「label ： value」 rows
-  in two columns read top to bottom (user 2026-12-10: no lines, a colon, two columns) — labels (14px) left-aligned in
+  in two columns read row by row, each field at its place on the entry form (user 2026-12-10: no lines, a colon, two columns) — labels (14px) left-aligned in
   their own column, the colons of all rows on one straight line at its end, values (16px semibold) left-aligned after them; tables and
-  wide panels across the block with a light header row (in place of the dark one there); empty is a quiet —; legacy
+  wide panels across the block with a light header row (in place of the dark one there) — a table always on a row of
+  its own (empty ones too), its name over it at the left edge with room above it (user 2026-12-10; a related list's
+  title and table are one `sfk-related` element), a card's own title (各種原価) drawn like a block's; empty is a quiet —; legacy
   SPACERs (`kt-spacer`) are left out. The 取引先ポータル's record pages (注文 / 納品書 / 請求書, `.pp-facts` in its
   `portal.css`) show their facts the same way.
 - 共通管理 (/settings) looks like 白石封筒 (user 2026-12-10): its home (`SettingsDashboard`) is drawn like the /erp
@@ -166,9 +172,11 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
   fields shown in such a head respect フィールドのアクセス権. Its summary cards (of the record and of its tabs) are only for
   users who see everyone's money (`User::seesOverallFinance()`, as the app lists' summary cards).
 - Field order (create, edit and record page — one layout per app, `<App>Layout` rows, built as
-  `RecordSections::cards($main, $make, $footer, $developer)` — 開発者用フィールド for super admins): related fields in labelled
-  groups (string rows = group headings, left out when nothing under them is shown), the most important first (who /
-  when / what, then details, amounts, notes and attachments; derived and internal fields last), each row filling the
+  `RecordSections::cards($main, $make, $footer, $developer)` — 開発者用フィールド for super admins): the fields in the order
+  of the legacy app's form (user 2026-12-10: the legacy app templates (`../*-templates/<app>.zip`) → template.json `form.layout`, groups via
+  their `canvasData`), row by row, left to right — the legacy LABELs as group headings where it has them (string rows,
+  left out when nothing under them is shown); fields the legacy form did not have go where they belong among them;
+  each legacy row starts in the left column of the two-column form / record page; each row filling the
   12-column grid of the 1,500 px canvas (125 px a column: 250 dates / amounts / codes, 375 users / selects, 500–750
   names, 1,500 notes and tables) and every field wide enough for its content at 16px. Legacy labels, drop-downs
   showing 「-----」 when blank, lookups listing their choices when opened. Table fields (サブテーブル) are built with

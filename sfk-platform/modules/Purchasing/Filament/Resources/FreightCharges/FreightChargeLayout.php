@@ -29,10 +29,8 @@ final class FreightChargeLayout
 {
     private const MAIN = [
         '基本情報',
-        [['charged_on', 250], ['carrier_number', 375], ['order_id', 375], ['purchase_id', 500]],
-        '金額',
-        [['quantity', 375], ['unit_price', 375], ['amount', 375]],
-        [['cutting_amount', 375], ['plate_amount', 375], ['stored_plate_amount', 375], ['spot_color_amount', 375]],
+        [['charged_on', 250], ['order_id', 375], ['amount', 375], ['carrier_number', 375]],
+        [['purchase_id', 500], ['unit_price', 375], ['quantity', 375], ['cutting_amount', 375], ['plate_amount', 375], ['stored_plate_amount', 375], ['spot_color_amount', 375]],
         'その他',
         [['notes', 1500]],
     ];

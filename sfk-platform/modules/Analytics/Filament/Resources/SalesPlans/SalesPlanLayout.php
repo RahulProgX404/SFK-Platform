@@ -125,8 +125,8 @@ final class SalesPlanLayout
         $months = fn (string $prefix): array => array_map(fn (string $column): array => [$column, 250], FiscalYear::columns($prefix));
         $main = [
             '得意先',
-            [['customer_id', 375], ['customer_name', 1125]],
-            [['customer_code', 250], ['legacy_customer_code', 250], ['partner_group', 375], ['segment', 250], ['sub_category', 375]],
+            [['customer_id', 375], ['customer_code', 250], ['legacy_customer_code', 250]],
+            [['customer_name', 1125], ['partner_group', 375], ['segment', 250], ['sub_category', 375]],
             '計画',
             [['planned_on', 250], ['year', 250], ['plan_total', 375], ['actual_total', 375], ['progress', 250]],
             self::label('plans'),

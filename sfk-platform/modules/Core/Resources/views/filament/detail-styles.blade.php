@@ -4,7 +4,7 @@
     「詳細」 readable in a second):
     - the record is one white card on the page's grey ground, its title on top (core::filament.record-head);
     - each group heading with its fields is one block (Records\DetailGroups): a bold title (18px) across, its fields
-      under it in two columns as 「label ： value」 rows (user 2026-12-10: no lines, a colon, two columns) — the labels
+      under it in two columns (read row by row, as on the entry form) as 「label ： value」 rows (user 2026-12-10: no lines, a colon, two columns) — the labels
       (14px) left-aligned in a column of their own, the colons of all rows on one straight line at its end, every value
       (16px, semibold) left-aligned right after them; tables and wide panels (サブテーブル, 過去の受注履歴検索 …) across the block;
     - an empty value is a quiet —; legacy SPACERs are left out; tables have a light header row.
@@ -15,7 +15,6 @@
         --sfk-detail-pad: 28px;
         --sfk-detail-radius: var(--sfk-radius);
         --sfk-detail-shadow: 0 1px 4px rgba(16, 24, 40, .08);
-        --sfk-detail-column: 460px;
         --sfk-detail-column-gap: 80px;
         --sfk-detail-label: 12.5em;
         --sfk-detail-table-head: #eff6f8;
@@ -96,46 +95,90 @@
         display: contents;
     }
 
-    /* ---- the blocks: the title across, the rows in two columns under it (one on a narrow screen; a column is read
-       top to bottom, in the layout's order) --------------------------------------------------------------------------- */
+    /* ---- the blocks: the title across, the fields under it in two columns read row by row in the layout's order —
+       each field at the same place as on the entry form (form-styles); one column on a narrow screen ---------------- */
     .sfk-detail .sfk-detail-group {
-        display: block;
-        column-width: var(--sfk-detail-column);
-        column-count: 2;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         column-gap: var(--sfk-detail-column-gap);
-        padding: 32px 0 36px;
+        align-items: start;
+        padding: 40px 0 36px;
         border-top: 1px solid var(--sfk-line);
     }
 
-
-    /* inside a block everything is one list: the legacy rows' grids give way to plain rows */
-    .sfk-detail .sfk-detail-group :is(.fi-grid, .fi-grid-col, .fi-sc-component):not(.kt-subtable *) {
-        display: block;
+    /* inside a block the legacy rows give way: every field is a cell of the block's grid (the wrappers of the schema
+       draw nothing; a field, a table and a panel keep their own insides) */
+    .sfk-detail .sfk-detail-group :is(.fi-sc, .fi-grid-col, .fi-sc-component, div:has(> .fi-sc)):not(:is(.fi-in-entry, .kt-subtable, .sfk-order-bag-head, .sfk-order-past, .sfk-related, .sfk-related-table, .sfk-data-table-wrap) *, .sfk-order-bag-head) {
+        display: contents;
     }
 
-    .sfk-detail .sfk-detail-group .fi-grid-col:has(> .fi-sc-component > .kt-spacer, > .kt-spacer) {
+    .sfk-detail .sfk-detail-group .kt-spacer {
         display: none;
     }
 
-    .sfk-detail .sfk-detail-group .fi-in-entry:not(.kt-subtable *) {
-        break-inside: avoid;
+    /* each legacy row starts in the left column, as on the entry form */
+    .sfk-detail .sfk-detail-group .fi-sc>.fi-grid-col:first-child>.fi-sc-component>.fi-in-entry:not(.kt-subtable *),
+    .sfk-detail .sfk-detail-group .fi-sc>.fi-grid-col:first-child:has(> .fi-sc-component > .kt-spacer)+.fi-grid-col>.fi-sc-component>.fi-in-entry:not(.kt-subtable *) {
+        grid-column-start: 1;
     }
 
-    /* the title, a table (サブテーブル) and a wide panel (過去の受注履歴検索 …) across the block */
-    .sfk-detail .sfk-detail-group .fi-grid-col:has(> .fi-sc-component > :is(.kt-record-label, .sfk-order-label, .sfk-order-bag-head),
-        > :is(.kt-record-label, .sfk-order-label, .sfk-order-bag-head),
-        .kt-subtable, .sfk-order-past, .sfk-related-table, .sfk-data-table-wrap):not(.kt-subtable *) {
-        column-span: all;
+    /* no cell is wider than its column (a wide table scrolls inside its frame) */
+    .sfk-detail .sfk-detail-group :is(.fi-in-entry, .sfk-order-past, .sfk-related, .sfk-related-table, .sfk-data-table-wrap):not(.kt-subtable *) {
+        min-width: 0;
+        max-width: 100%;
     }
 
-    .sfk-detail .sfk-detail-group .fi-grid-col:has(.kt-subtable, .sfk-order-past, .sfk-related-table, .sfk-data-table-wrap):not(.kt-subtable *) {
-        margin-block: 8px;
+    /* the title, a sub-title, a table (サブテーブル, a related list — empty ones too) and a wide panel (過去の受注履歴検索 …)
+       across the block: a table always on a row of its own, its name over it at the left edge (user 2026-12-10) */
+    .sfk-detail .sfk-detail-group :is(.kt-record-label, .sfk-order-label, .sfk-order-sublabel, .sfk-order-bag-head, .sfk-order-past, .sfk-related, .sfk-related-table, .sfk-data-table-wrap),
+    .sfk-detail .sfk-detail-group .fi-in-entry:has(> .fi-in-entry-content-col .kt-subtable) {
+        grid-column: 1 / -1;
     }
 
-    /* a sub-title (刷版, 原価 of 04) stays with the row under it */
-    .sfk-detail .sfk-detail-group .fi-grid-col:has(> .fi-sc-component > .sfk-order-sublabel, > .sfk-order-sublabel) {
-        break-after: avoid;
-        break-inside: avoid;
+    /* room above every table and panel, so it reads apart from the rows before it */
+    .sfk-detail .sfk-detail-group :is(.sfk-order-past, .sfk-related, .sfk-data-table-wrap),
+    .sfk-detail .sfk-detail-group .fi-in-entry:has(> .fi-in-entry-content-col .kt-subtable) {
+        margin: 18px 0 8px;
+    }
+
+    .sfk-detail .sfk-detail-group .sfk-related .sfk-related-table {
+        margin: 0;
+    }
+
+    .sfk-detail .sfk-detail-group .sfk-related-title {
+        margin: 0 0 6px;
+        padding: 0;
+        color: var(--kt-label);
+        font-size: var(--sfk-fs-label);
+        font-weight: var(--sfk-fw-semibold);
+        text-align: start;
+    }
+
+    /* a card with a title of its own (各種原価, 開発者用フィールド of 04): its title drawn like a block's, at the left
+       edge (Filament's header is padded) */
+    .sfk-detail .kt-record:not(.kt-record-titled)>.fi-section>.fi-section-header {
+        justify-content: flex-start;
+        margin: 0;
+        padding: 40px 0 0;
+        border-top: 1px solid var(--sfk-line);
+        background: none;
+    }
+
+    .sfk-detail .kt-record:not(.kt-record-titled)>.fi-section>.fi-section-header .fi-section-header-heading {
+        color: var(--sfk-ink);
+        font-size: var(--sfk-fs-title);
+        font-weight: var(--sfk-fw-bold);
+        line-height: 1.4;
+        text-align: start;
+    }
+
+    .sfk-detail .kt-record:not(.kt-record-titled)>.fi-section>.fi-section-header~.fi-section-content-ctn {
+        border-top: 0;
+    }
+
+    .sfk-detail .kt-record:not(.kt-record-titled)>.fi-section>.fi-section-header~.fi-section-content-ctn .sfk-detail-group:first-child {
+        padding-top: 12px;
+        border-top: 0;
     }
 
     /* ---- block titles --------------------------------------------------------------------------------------------- */
@@ -181,7 +224,7 @@
     /* titles inside a block (刷版, 原価 of 04) */
     .sfk-detail .sfk-detail-group .sfk-order-sublabel {
         display: block;
-        margin: 14px 0 4px;
+        margin: 22px 0 6px;
         color: var(--sfk-ink);
         font-size: var(--sfk-fs-heading);
         font-weight: var(--sfk-fw-bold);
@@ -224,7 +267,7 @@
         min-width: 0;
     }
 
-    .sfk-detail .sfk-detail-group :is(.fi-in-entry-label-ctn, .fi-in-entry-label) {
+    .sfk-detail .sfk-detail-group :is(.fi-in-entry-label-ctn, .fi-in-entry-label):not(.kt-subtable *) {
         overflow: visible;
         white-space: normal;
         text-overflow: clip;
@@ -268,7 +311,7 @@
     /* a table's entry: its name over the table, which keeps its own frame */
     .sfk-detail .sfk-detail-group .fi-in-entry:has(> .fi-in-entry-content-col .kt-subtable) {
         display: block;
-        padding: 6px 0 4px;
+        padding: 0;
     }
 
     .sfk-detail .sfk-detail-group .fi-in-entry:has(> .fi-in-entry-content-col .kt-subtable)>.fi-in-entry-label-col {
@@ -331,6 +374,12 @@
         font-size: var(--sfk-fs-small);
         font-weight: var(--sfk-fw-regular);
         line-height: var(--sfk-lh-tight);
+    }
+
+    @media (max-width: 1023px) {
+        .sfk-detail .sfk-detail-group {
+            grid-template-columns: minmax(0, 1fr);
+        }
     }
 
     @media (max-width: 767px) {

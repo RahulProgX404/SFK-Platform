@@ -1,6 +1,6 @@
 {{--
     The entry forms of the apps (create / edit pages, HasAppChrome::isEntryForm(): page class `sfk-form`; user 2026-12-10:
-    simple, clear, easy to fill — the legacy placement of the fields kept, not a step-by-step entry like 18). The look
+    simple, clear, easy to fill — the legacy order of the fields kept, not a step-by-step entry like 18). The look
     of a sheet form (user 2026-12-10, after the KYC form they showed): in the cached theme (ThemeAssets), scoped to
     `.sfk-form`:
     - the form is one white sheet in the middle of a soft lavender ground, as wide as the legacy rows need
@@ -8,7 +8,11 @@
       with several (04's) join into the one sheet;
     - each section heading is a lavender band inside the sheet (基本情報, 金額, …); a heading straight after another is its
       plain sub-heading;
-    - labels above the fields, 40px fields with a clear grey frame and a soft ring on focus;
+    - the fields as on the record page (detail-styles, user 2026-12-10): 「label ： input」 rows in two columns, read row
+      by row in the legacy app's order, each legacy row starting in the left column — the labels left-aligned in a column of their own, the colons of all rows on one
+      straight line at its end, every input left-aligned right after them (one column on a narrow screen, the label
+      over its input on a phone); tables and wide panels across the sheet;
+    - 40px fields with a clear grey frame and a soft ring on focus;
     - 必須 in a red tag after the label of a required field, in place of *;
     - amounts and quantities with tabular figures;
     - キャンセル / 保存 in the footer bar, lined up with the sheet;
@@ -26,6 +30,8 @@
         --sfk-form-radius: 4px;
         --sfk-form-shadow: 0 4px 4px rgba(87, 100, 126, .21);
         --sfk-form-pad: 32px;
+        --sfk-form-label: 14em;
+        --sfk-form-column-gap: 64px;
     }
 
     .sfk-form {
@@ -107,8 +113,12 @@
         border-radius: 0 0 var(--sfk-form-radius) var(--sfk-form-radius);
     }
 
+    /* a card's sections: one grid of two columns (see "the rows" below) */
     .sfk-form .fi-page-content .kt-record>.fi-section:not(.fi-section-not-contained)>.fi-section-content-ctn>.fi-section-content {
-        row-gap: 22px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: var(--sfk-form-column-gap);
+        row-gap: 16px;
+        align-items: start;
         padding: 14px var(--sfk-form-pad) 22px;
     }
 
@@ -143,7 +153,7 @@
         align-items: center;
         gap: 10px;
         width: 100%;
-        margin: 14px 0 0;
+        margin: 20px 0 4px;
         padding: 12px 16px;
         border: 0;
         border-bottom: 1px solid var(--sfk-form-band-line);
@@ -170,7 +180,7 @@
     }
 
     /* 製 袋・製 本・他 加 工 with its fold button: the band is the pair's */
-    .sfk-form .kt-record .sfk-order-bag-head .sfk-order-label {
+    .sfk-form .kt-record .sfk-order-bag-head .fi-sc>.fi-grid-col .sfk-order-label {
         width: auto;
         margin: 0;
         padding: 0;
@@ -207,11 +217,137 @@
         background: var(--sfk-form-band-line);
     }
 
-    /* ---- labels and 必須 ------------------------------------------------------------------------------------------ */
-    .sfk-form .kt-record .fi-fo-field {
-        row-gap: 8px;
+    /* ---- the rows: 「label ： input」 ---------------------------------------------------------------------------------
+       The wrappers of the legacy rows draw nothing, so every field is a cell of the card's two-column grid, read row by
+       row in the layout's order (a CSS grid, not columns: a drop-down's panel must never be cut into two columns). A
+       field, a table and a panel keep their own insides. */
+    .sfk-form .kt-record .fi-section-content :is(.fi-sc, .fi-grid-col, .fi-sc-component, div:has(> .fi-sc)):not(:is(.fi-fo-field, .fi-in-entry, .kt-subtable, .sfk-order-bag-head, .sfk-order-past, .sfk-related, .sfk-related-table, .sfk-data-table-wrap) *, .sfk-order-bag-head) {
+        display: contents;
     }
 
+    .sfk-form .kt-record .fi-section-content .kt-spacer {
+        display: none;
+    }
+
+    /* each legacy row starts in the left column: its first field there, the others after it in the legacy order (user
+       2026-12-10: the order of the legacy app); a row's leading SPACER is left out */
+    .sfk-form .kt-record .fi-section-content .fi-sc>.fi-grid-col:first-child>.fi-sc-component>:is(.fi-fo-field, .fi-in-entry):not(.kt-subtable *),
+    .sfk-form .kt-record .fi-section-content .fi-sc>.fi-grid-col:first-child:has(> .fi-sc-component > .kt-spacer)+.fi-grid-col>.fi-sc-component>:is(.fi-fo-field, .fi-in-entry):not(.kt-subtable *) {
+        grid-column-start: 1;
+    }
+
+    /* no cell is wider than its column (a wide table scrolls inside its frame) */
+    .sfk-form .kt-record .fi-section-content :is(.fi-fo-field, .fi-in-entry, .sfk-order-past, .sfk-related, .sfk-related-table, .sfk-data-table-wrap):not(.kt-subtable *) {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    /* the bands, sub-headings, tables (サブテーブル) and panels across the sheet */
+    .sfk-form .kt-record .fi-section-content :is(.kt-record-label, .sfk-order-label, .sfk-order-sublabel, .sfk-order-bag-head, .sfk-order-past, .sfk-related, .sfk-related-table, .sfk-data-table-wrap),
+    .sfk-form .kt-record .fi-section-content :is(.fi-fo-field, .fi-in-entry):has(.kt-subtable) {
+        grid-column: 1 / -1;
+    }
+
+    /* a field: its label in a column of its own, the colon at the column's end, the input right after it */
+    .sfk-form .kt-record .fi-section-content :is(.fi-fo-field, .fi-in-entry):not(.kt-subtable *) {
+        display: grid;
+        grid-template-columns: var(--sfk-form-label) minmax(0, 1fr);
+        column-gap: 12px;
+        row-gap: 0;
+        align-items: start;
+    }
+
+    .sfk-form .kt-record .fi-section-content :is(.fi-fo-field, .fi-in-entry):not(.kt-subtable *)>:is(.fi-fo-field-label-col, .fi-in-entry-label-col) {
+        display: flex;
+        align-self: start;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        height: auto;
+        min-width: 0;
+        min-height: var(--sfk-control);
+    }
+
+    .sfk-form .kt-record .fi-section-content :is(.fi-fo-field, .fi-in-entry):not(.kt-subtable *)>:is(.fi-fo-field-label-col, .fi-in-entry-label-col)::after {
+        content: "：";
+        flex: none;
+        color: var(--sfk-muted);
+        font-size: var(--sfk-fs-label);
+        line-height: 1.5;
+    }
+
+    .sfk-form .kt-record .fi-section-content :is(.fi-fo-field, .fi-in-entry):not(.kt-subtable *)>:is(.fi-fo-field-content-col, .fi-in-entry-content-col) {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 6px;
+        grid-column: 2;
+        min-width: 0;
+        min-height: var(--sfk-control);
+    }
+
+    /* the label (and its ? hint) at the start of its column; a long one wraps */
+    .sfk-form .kt-record .fi-section-content :is(.fi-fo-field-label-ctn, .fi-in-entry-label-ctn):not(.kt-subtable *) {
+        justify-content: flex-start;
+        gap: 4px;
+        min-width: 0;
+    }
+
+    /* (not the hidden labels of a table's cells) */
+    .sfk-form .kt-record .fi-section-content :is(.fi-fo-field-label, .fi-fo-field-label-content, .fi-in-entry-label):not(.kt-subtable *) {
+        overflow: visible;
+        white-space: normal;
+        text-overflow: clip;
+        line-height: 1.5;
+    }
+
+    /* choices (radio buttons, check boxes): their first line as high as an input, beside the label */
+    /* (an option has 4px of its own around it: 3 + 34 + 3 = the 40px of an input) */
+    .sfk-form .kt-record .fi-section-content .fi-fo-radio:not(.kt-subtable *) {
+        align-items: center;
+        row-gap: 4px;
+        padding-block: 3px;
+    }
+
+    .sfk-form .kt-record .fi-section-content .fi-fo-checkbox-list:not(.kt-subtable *) {
+        padding-block: 3px;
+    }
+
+    /* a table: its name over it, the table as wide as its columns */
+    .sfk-form .kt-record .fi-section-content :is(.fi-fo-field, .fi-in-entry):has(.kt-subtable) {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+        margin-block: 12px 4px;
+    }
+
+    /* a related list (同注番の仕入履歴 …): its name over it at the left edge, room above it as above a table */
+    .sfk-form .kt-record .fi-section-content .sfk-related {
+        margin-block: 12px 4px;
+    }
+
+    .sfk-form .kt-record .fi-section-content .sfk-related-title {
+        margin: 0 0 8px;
+        color: var(--kt-label);
+        font-size: var(--sfk-fs-label);
+        font-weight: var(--sfk-fw-semibold);
+        text-align: start;
+    }
+
+    .sfk-form .kt-record .fi-section-content :is(.fi-fo-field, .fi-in-entry):has(.kt-subtable)>:is(.fi-fo-field-label-col, .fi-in-entry-label-col) {
+        min-height: 0;
+    }
+
+    .sfk-form .kt-record .fi-section-content :is(.fi-fo-field, .fi-in-entry):has(.kt-subtable)>:is(.fi-fo-field-label-col, .fi-in-entry-label-col)::after {
+        content: none;
+    }
+
+    .sfk-form .kt-record .fi-section-content :is(.fi-fo-field, .fi-in-entry):has(.kt-subtable)>:is(.fi-fo-field-content-col, .fi-in-entry-content-col) {
+        min-height: 0;
+    }
+
+    /* ---- labels and 必須 ------------------------------------------------------------------------------------------ */
     .sfk-form .fi-fo-field-label-content,
     .sfk-form .kt-record .fi-in-entry-label {
         color: var(--kt-label);
@@ -341,9 +477,34 @@
         outline-offset: 2px;
     }
 
+    /* a narrow screen: one column; a phone: the label over its input */
+    @media (max-width: 1199px) {
+        .sfk-form .fi-page-content .kt-record>.fi-section:not(.fi-section-not-contained)>.fi-section-content-ctn>.fi-section-content {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+
     @media (max-width: 767px) {
         .sfk-form {
             --sfk-form-pad: 16px;
+        }
+
+        .sfk-form .kt-record .fi-section-content :is(.fi-fo-field, .fi-in-entry):not(.kt-subtable *) {
+            grid-template-columns: minmax(0, 1fr);
+            row-gap: 6px;
+        }
+
+        .sfk-form .kt-record .fi-section-content :is(.fi-fo-field, .fi-in-entry):not(.kt-subtable *)>:is(.fi-fo-field-label-col, .fi-in-entry-label-col) {
+            min-height: 0;
+        }
+
+        .sfk-form .kt-record .fi-section-content :is(.fi-fo-field, .fi-in-entry):not(.kt-subtable *)>:is(.fi-fo-field-label-col, .fi-in-entry-label-col)::after {
+            content: none;
+        }
+
+        .sfk-form .kt-record .fi-section-content :is(.fi-fo-field, .fi-in-entry):not(.kt-subtable *)>:is(.fi-fo-field-content-col, .fi-in-entry-content-col) {
+            grid-column: 1;
+            min-height: 0;
         }
 
         .sfk-form .sfk-form-head {
@@ -408,8 +569,8 @@
             },
 
             go(i) {
-                const target = this.nodes?.[i]?.closest('.fi-grid-col') ?? this.nodes?.[i]
-                target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                // the heading itself: the wrappers of the rows draw no box (display: contents), its band has the margin
+                this.nodes?.[i]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                 this.active = i
             },
 

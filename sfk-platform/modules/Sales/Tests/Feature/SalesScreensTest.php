@@ -267,7 +267,7 @@ it('shows and edits a delivery note, an untouched table row is not saved', funct
         ->assertCanNotSeeTableRecords([$note]);
 
     Livewire::test(ViewDeliveryNote::class, ['record' => $note->getRouteKey()])
-        ->assertSeeInOrder(['納品書番号', $note->number, '得意先名', '株式会社得意先', '納品金額合計(税抜)', '¥10,000', '納品書発行区分', '郵送',
+        ->assertSeeInOrder(['納品書番号', $note->number, '得意先名', '株式会社得意先', '納品書発行区分', '郵送', '納品金額合計(税抜)', '¥10,000',
             '納品内容詳細', '長3封筒', '10%対象小計', '¥10,000', '10%対象消費税', '¥1,000']);
 
     Livewire::test(EditDeliveryNote::class, ['record' => $note->getRouteKey()])->fillForm(['send_status' => '済'])->call('save')->assertHasNoFormErrors();

@@ -919,6 +919,7 @@ At completion, provide a report containing:
 - Account-search implementation.
 - Account-ranking algorithm.
 - Browser storage schema.
+
 - Password-manager compatibility results.
 - Super Admin role enforcement.
 - Account-switching security.

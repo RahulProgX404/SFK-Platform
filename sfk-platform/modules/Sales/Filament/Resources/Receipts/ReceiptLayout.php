@@ -47,14 +47,14 @@ final class ReceiptLayout
 {
     private const MAIN = [
         '請求情報',
-        [['invoice_id', 375], ['customer_id', 750], ['assignees', 375]],
-        [['billed_on', 250], ['closing_day', 250], ['master_closing_day', 250], ['collection_month', 375], ['collection_day', 375]],
+        [['invoice_id', 375], ['customer_id', 750], ['assignees', 375], ['collection_month', 375], ['collection_day', 375], ['master_closing_day', 250], ['closing_day', 250]],
         '入金状況',
-        [['billed_amount', 375], ['settled_amount', 375], ['shortfall', 375], ['overpayment', 375]],
+        [['billed_on', 250], ['billed_amount', 375], ['settled_amount', 375], ['shortfall', 375], ['overpayment', 375]],
         '入金明細',
         [['lines', 1500]],
         'その他',
         [['notes', 1500]],
+        '請求明細',
         [['invoice_lines', 1500]],
     ];
 

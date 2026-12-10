@@ -40,15 +40,17 @@ final class QuotationLayout
 {
     private const MAIN = [
         '基本情報',
-        [['quote_number', 250], ['quoted_on', 250], ['customer_id', 625], ['assignees', 375]],
-        [['product_name', 1000], ['total', 500]],
+        [['quoted_on', 250], ['customer_id', 625], ['assignees', 375], ['quote_number', 250]],
+        [['product_name', 1000]],
         '仕様',
-        [['size', 375], ['paper', 375], ['printing', 375], ['window', 375]],
-        [['flap_glue', 375], ['free_text_1', 375], ['free_text_2', 375], ['free_text_3', 375]],
+        [['size', 375], ['paper', 375], ['printing', 375], ['window', 375], ['flap_glue', 375]],
+        [['free_text_1', 375], ['free_text_2', 375], ['free_text_3', 375]],
         '見積内容',
+        [['total', 500]],
         [['lines', 750]],
         'その他',
-        [['notes', 1000], ['pdf_files', 500]],
+        [['notes', 1000]],
+        [['pdf_files', 500]],
     ];
 
     private const FOOTER = [[['id', 120], ['creator', 136], ['created_at', 196], ['updater', 136], ['updated_at', 196]]];

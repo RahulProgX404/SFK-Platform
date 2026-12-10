@@ -20,8 +20,8 @@ final class MachineLayout
         '基本情報',
         [['code', 250], ['name', 750]],
         '単価',
-        [['processing_rate', 375], ['changeover_rate', 375], ['handwork_rate', 375], ['machine_rate', 375]],
-        [['printing_rate', 375], ['plate_change_rate', 375], ['ink_mixing_rate', 375]],
+        [['processing_rate', 375], ['changeover_rate', 375], ['handwork_rate', 375]],
+        [['machine_rate', 375], ['printing_rate', 375], ['plate_change_rate', 375], ['ink_mixing_rate', 375]],
         'その他',
         [['notes', 1500]],
     ];

@@ -37,21 +37,21 @@ final class InvoiceLayout
 {
     private const MAIN = [
         '基本情報',
-        [['number', 250], ['invoiced_on', 250], ['closing_day', 250], ['kind', 375], ['send_status', 375]],
-        [['customer_id', 750], ['assignees', 375], ['registration_number', 375]],
+        [['send_status', 375], ['kind', 375], ['registration_number', 375], ['number', 250]],
+        [['invoiced_on', 250], ['customer_id', 750], ['assignees', 375], ['closing_day', 250], ['invoice_issuance', 250], ['delivery_note_issuance', 250]],
         '請求先',
-        [['postal_code', 250], ['address', 750], ['invoice_issuance', 250], ['delivery_note_issuance', 250]],
+        [['postal_code', 250], ['address', 750]],
         '請求金額',
-        [['previous_amount', 375], ['received_amount', 375], ['carried_amount', 375]],
-        [['subtotal', 375], ['tax_total', 375], ['purchase_total', 375], ['billed_total', 375]],
+        [['previous_amount', 375], ['received_amount', 375], ['carried_amount', 375], ['subtotal', 375], ['tax_total', 375], ['purchase_total', 375], ['billed_total', 375]],
+        [['recent_invoices', 1500]],
         '請求内容',
         [['lines', 1500]],
         '税率別内訳',
         [['standard_subtotal', 250], ['reduced_subtotal', 250], ['exempt_subtotal', 250], ['out_of_scope_subtotal', 250]],
         [['standard_tax', 250], ['reduced_tax', 250], ['exempt_tax', 250], ['out_of_scope_tax', 250], ['tax_sum', 250]],
         'その他',
-        [['notes', 1000], ['pdf_files', 500]],
-        [['recent_invoices', 1500]],
+        [['notes', 1000]],
+        [['pdf_files', 500]],
     ];
 
     private const FOOTER = [

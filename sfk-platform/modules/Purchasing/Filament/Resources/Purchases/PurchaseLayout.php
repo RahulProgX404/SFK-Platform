@@ -52,18 +52,20 @@ final class PurchaseLayout
 {
     private const MAIN = [
         '基本情報',
-        [['purchase_number', 250], ['purchased_on', 250], ['supplier_id', 750], ['period_end', 250]],
-        [['category', 500], ['master_category', 500], ['tax_mode', 500]],
+        [['purchased_on', 250], ['supplier_id', 750], ['tax_mode', 500], ['master_category', 500], ['category', 500], ['purchase_number', 250]],
         '受注',
-        [['order_id', 375], ['product_name', 875], ['is_fsc', 250]],
+        [['order_id', 375]],
         [['order_info', 1500]],
-        '金額',
-        [['quantity', 375], ['unit_price', 375], ['amount', 375], ['total', 375]],
-        [['cutting_amount', 375], ['plate_amount', 375], ['stored_plate_amount', 375], ['spot_color_amount', 375]],
-        '原価チェック',
-        [['overruns', 750], ['notified_users', 750]],
+        '品名・金額',
+        [['product_name', 875], ['quantity', 375], ['unit_price', 375], ['amount', 375], ['cutting_amount', 375]],
+        [['is_fsc', 250], ['plate_amount', 375], ['stored_plate_amount', 375], ['spot_color_amount', 375]],
+        [['period_end', 250]],
         '同注番の仕入履歴',
         [['same_order', 1500]],
+        '原価チェック',
+        [['overruns', 750], ['notified_users', 750]],
+        '合計',
+        [['total', 375]],
     ];
 
     private const FOOTER = [[['id', 120], ['creator', 136], ['created_at', 196], ['updater', 136], ['updated_at', 196]]];

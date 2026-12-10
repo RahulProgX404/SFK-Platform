@@ -18,10 +18,9 @@ final class ConsumableLayout
     /** Rows: [attribute, width px]. */
     private const ROWS = [
         '基本情報',
-        [['name', 750], ['box_type', 375], ['kind', 375]],
-        [['supplier_id', 750]],
-        '単価・在庫',
-        [['unit_price', 250], ['unit', 250], ['amount', 250], ['stock', 250], ['reorder_point', 250], ['lot_size', 250]],
+        [['name', 750], ['box_type', 375], ['kind', 375], ['reorder_point', 250]],
+        '単価・在庫・仕入先',
+        [['amount', 250], ['unit_price', 250], ['unit', 250], ['stock', 250], ['lot_size', 250], ['supplier_id', 750]],
         'その他',
         [['notes', 1500]],
     ];

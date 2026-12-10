@@ -98,11 +98,13 @@ final class PastSaleLayout
         $months = array_map(fn (string $column): array => [$column, 250], FiscalYear::columns());
         $main = [
             '基本情報',
-            [['salesperson', 375], ['fiscal_month_start', 250], ['fiscal_year', 250], ['flag', 375], ['record_key', 250]],
+            [['salesperson', 375], ['flag', 375]],
+            [['fiscal_month_start', 250], ['fiscal_year', 250], ['subtotal', 375], ['total', 375]],
             '売上',
-            [['total', 375], ['subtotal', 375]],
             array_slice($months, 0, 6),
             array_slice($months, 6),
+            'その他',
+            [['record_key', 250]],
         ];
 
         return RecordSections::cards($main, $make, $withFooter ? self::FOOTER : null, self::DEVELOPER);

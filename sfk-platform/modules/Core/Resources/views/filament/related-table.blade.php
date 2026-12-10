@@ -1,7 +1,8 @@
 {{--
     A related-record list on a record page (e.g. 入出庫履歴, 仕入履歴), used as a schema View with the view data
     title (optional, shown like a field label), columns (key: label), numeric (keys aligned right), rows (key: value) and urls (record link per row, or null).
-    Nothing is shown while there are no rows (no message).
+    Nothing is shown while there are no rows (no message). The title and the table are one element (`sfk-related`), so
+    the record page and the entry form put both on a row of their own, the title over the table.
 --}}
 @once
     <style>
@@ -16,6 +17,8 @@
     </style>
 @endonce
 
+@if (filled($title ?? null) || $rows !== [])
+<div class="sfk-related">
 @if (filled($title ?? null))
     <p class="sfk-related-title">{{ $title }}</p>
 @endif
@@ -54,4 +57,6 @@
             </tbody>
         </table>
     </div>
+@endif
+</div>
 @endif
