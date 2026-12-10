@@ -9,6 +9,7 @@ use App\Modules\ModuleServiceProvider;
 use Modules\Core\Application\Auth\LoginLock;
 use Modules\Core\Application\Portal\PortalNotices;
 use Modules\Core\Filament\AppPages\AppSidebarState;
+use Modules\Core\Filament\Support\ThemeAssets;
 use Modules\Settings\Filament\Resources\PortalNotices\PortalNoticeResource;
 use Modules\Settings\Filament\Resources\Users\Pages\CreateUser;
 use Modules\Settings\Filament\Resources\Users\Pages\EditUser;
@@ -27,6 +28,9 @@ final class SettingsServiceProvider extends ModuleServiceProvider
 
     protected function bootModule(): void
     {
+        // the look of the 共通管理 home (SettingsDashboard's cards), in the cached theme stylesheet
+        ThemeAssets::extend('settings::styles');
+
         // ユーザーの登録 / 編集 open with the sidebar open, like プロフィール (user 2026-11-24)
         AppSidebarState::expandOn(CreateUser::class);
         AppSidebarState::expandOn(EditUser::class);

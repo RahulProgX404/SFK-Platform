@@ -31,3 +31,41 @@ it('keeps users without the settings permission out', function () {
 
     $this->actingAs($user)->get('/settings')->assertForbidden();
 });
+
+it('draws 共通管理 like the 白石封筒 dashboard: the dashboard frame on its home, the app frame on its screens', function () {
+    $admin = User::factory()->superAdmin()->create();
+    $this->actingAs($admin);
+
+    // the home: header ダッシュボード, the cards in the dashboard grid, full width
+    $this->get('/settings')->assertOk()
+        ->assertSee('sfk-dashboard-page', false)
+        ->assertSee('class="sfk-dash-heading"', false)
+        ->assertSee('class="sfk-dash"', false)
+        ->assertSee('sfk-common-stats', false)
+        ->assertSee('設定メニュー');
+
+    // lists: the breadcrumb home › group › screen, the app list frame
+    $this->get('/settings/users')->assertOk()
+        ->assertSee('sfk-app-page-list', false)
+        ->assertSee('sfk-common-page', false)
+        ->assertSee('class="sfk-app-home"', false)
+        ->assertSeeInOrder(['sfk-app-home', 'ユーザー管理', '</h1>'], false);
+    $this->get('/settings/portal-notices')->assertOk()
+        ->assertSeeInOrder(['sfk-app-home', '会社設定', 'お知らせ'], false);
+
+    // a record: home › ユーザー管理 › the person
+    $this->get('/settings/users/'.$admin->id)->assertOk()
+        ->assertSee('sfk-app-page-view', false)
+        ->assertSeeInOrder(['sfk-app-home', 'ユーザー管理', $admin->name.' さん'], false);
+
+    // screens of their own
+    $this->get('/settings/apps')->assertOk()
+        ->assertSee('sfk-app-page-page', false)
+        ->assertSeeInOrder(['sfk-app-home', 'アプリ管理', 'アプリ設定'], false);
+});
+
+it('puts a button to the 白石封筒 dashboard at the right of ダッシュボード on the 共通管理 home', function () {
+    $this->actingAs(User::factory()->superAdmin()->create())
+        ->get('/settings')->assertOk()
+        ->assertSeeInOrder(['class="sfk-dash-heading"', 'ダッシュボード', 'sfk-dash-header-tools', 'href="'.url('/erp').'"', '白石封筒', '</header>'], false);
+});

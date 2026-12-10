@@ -8,12 +8,14 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 use Modules\Core\Application\Users\UserAccountService;
+use Modules\Settings\Filament\Concerns\HasCommonChrome;
 use Modules\Settings\Filament\Resources\Users\Pages\Concerns\HasUserFormPanes;
 use Modules\Settings\Filament\Resources\Users\UserResource;
 
 /** Laid out like プロフィール (HasUserFormPanes): the 設定 menu of the form's parts, キャンセル / 登録. */
 final class CreateUser extends CreateRecord
 {
+    use HasCommonChrome;
     use HasUserFormPanes;
 
     protected static string $resource = UserResource::class;
@@ -52,5 +54,10 @@ final class CreateUser extends CreateRecord
     protected function getRedirectUrl(): string
     {
         return $this->getResource()::getUrl('view', ['record' => $this->getRecord()]);
+    }
+
+    public function commonPageKind(): string
+    {
+        return 'page';
     }
 }

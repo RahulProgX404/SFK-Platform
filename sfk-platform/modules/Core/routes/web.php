@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Core\Http\Controllers\AccountSwitchController;
 use Modules\Core\Http\Controllers\DocumentController;
 use Modules\Core\Http\Controllers\LoginController;
+use Modules\Core\Http\Controllers\MessageSourceController;
 use Modules\Core\Http\Controllers\NotificationPulseController;
 use Modules\Core\Http\Controllers\PasswordController;
 use Modules\Core\Http\Controllers\PortalController;
@@ -46,6 +47,11 @@ Route::middleware(SignedOutElsewhere::class.':web')->group(function (): void {
 });
 Route::get('login/accounts', [LoginController::class, 'accounts'])->middleware('throttle:120,1')->name('login.accounts');
 Route::post('logout', [LoginController::class, 'destroy'])->name('logout');
+
+// the counts of the メッセージ menu's other sources (取引先 …), asked when their pulse moved (MessageSources)
+Route::get('core/message-sources', MessageSourceController::class)
+    ->middleware(['auth', 'throttle:60,1'])
+    ->name('core.message-sources');
 
 // アカウントの切り替え (user menu): another account, proved with its own password
 Route::middleware('auth')->group(function (): void {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\PartnerPortal\Application;
 
+use Modules\Core\Models\PortalNotice;
 use Modules\MasterData\Models\Partner;
 use Modules\PartnerPortal\Domain\NoticeAudience;
 use Modules\PartnerPortal\Domain\PartnerNotificationKind;
@@ -46,6 +47,31 @@ final class NoticePublisher
         }
 
         $notice->forceFill(['notified_at' => now()])->saveQuietly();
+
+        return $told;
+    }
+
+    /**
+     * A notice of 共通管理 → お知らせ for 取引先 / 全員 (user 2026-12-10): every 取引先 with accounts is told, once — called by
+     * Core PortalNoticePublisher at its 掲載開始.
+     */
+    public function publishCompany(PortalNotice $notice): int
+    {
+        if (! $notice->audience->forPartners()) {
+            return 0;
+        }
+
+        $told = 0;
+        foreach (array_keys(PartnerDirectory::partnerIds()) as $partnerId) {
+            $told += $this->notifier->send(
+                (int) $partnerId,
+                PartnerNotificationKind::Notice,
+                ($notice->is_important ? '【重要】' : '').'お知らせ: '.$notice->title,
+                null,
+                route('partner.notices.company', $notice),
+                'company-notice:'.$notice->id,
+            );
+        }
 
         return $told;
     }

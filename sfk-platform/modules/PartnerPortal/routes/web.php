@@ -72,6 +72,7 @@ Route::prefix('partner')->name('partner.')->group(function (): void {
         Route::get('notices', [PortalPageController::class, 'notices'])->name('notices');
         Route::get('notices/{notice}', [PortalPageController::class, 'notice'])->whereNumber('notice')->name('notices.show');
         Route::get('notices/company/{notice}', [PortalPageController::class, 'companyNotice'])->whereNumber('notice')->name('notices.company');
+        Route::post('notices/read', [PortalPageController::class, 'readNotices'])->name('notices.read');
         Route::get('notifications', [PortalAccountController::class, 'notifications'])->name('notifications');
         Route::get('notifications/{notification}', [PortalAccountController::class, 'openNotification'])->whereNumber('notification')->name('notifications.open');
         Route::post('notifications/read', [PortalAccountController::class, 'readAll'])->name('notifications.read');

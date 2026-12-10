@@ -16,6 +16,7 @@ use Modules\Core\Application\Calendar\CompanyCalendar;
 use Modules\Core\Domain\Calendar\CalendarDayType;
 use Modules\Core\Domain\Calendar\SeedCalendars;
 use Modules\Core\Filament\Calendar\Concerns\ShowsCompanyCalendar;
+use Modules\Settings\Filament\Concerns\HasCommonChrome;
 use Modules\Settings\Filament\NavigationGroup;
 use Throwable;
 use UnitEnum;
@@ -28,6 +29,7 @@ use UnitEnum;
  */
 final class CompanyCalendarSettings extends Page
 {
+    use HasCommonChrome;
     use ShowsCompanyCalendar;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCalendarDays;
@@ -106,5 +108,10 @@ final class CompanyCalendarSettings extends Page
     protected function getViewData(): array
     {
         return $this->calendarViewData(editable: true);
+    }
+
+    public function commonPageKind(): string
+    {
+        return 'page';
     }
 }

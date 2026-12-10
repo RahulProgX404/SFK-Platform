@@ -11,7 +11,7 @@ down to the greeting and one お知らせ section that administrators fill.
 |---|---|---|
 | 取引先's people (accounts) | `/partner` (own sign-in `/partner/login`, e-mail + password) | ホーム, 注文状況, 納品書, 請求書・入金状況, 取引明細 (得意先); 納品実績, お支払い状況 (仕入先); メッセージ, お知らせ, 通知, アカウント設定 |
 | Company administrators (`user_type` 管理者 / システム管理者) | 01. 取引先マスタ → the 取引先's page → tab 取引先ポータル (`PartnerAccountsTab`) | its accounts: 追加 (with the first password), 編集, パスワードを再設定, ロックを解除, 停止 / 再開, 削除 |
-| Company administrators | /erp → システム → 取引先ポータル (`PartnerPortalPage`) | メッセージ (all chats, 返信待ち first), アカウント (every account with its state, linked to its 取引先's page), お知らせ to 取引先, アクセス履歴 |
+| Company administrators | /erp → システム → 取引先ポータル (`PartnerPortalPage`), also the メッセージ icon of /erp → 取引先メッセージ (Core `MessageSource` 'partners', 返信待ち counted, pulse `pp`) | メッセージ (all chats, 返信待ち first), アカウント (every account with its state, linked to its 取引先's page), お知らせ to 取引先, アクセス履歴 |
 | Every staff user | `/portal` | greeting + お知らせ (`portal_notices`), buttons to their dashboards |
 | Company administrators | 共通管理 → 会社設定 → お知らせ (`PortalNoticeResource`) | お知らせ with 公開先 社内 (`/portal`) / 取引先 (`/partner/notices`) / 全員 (both): 重要, 固定, 掲載開始 / 掲載終了 |
 
@@ -36,9 +36,14 @@ down to the greeting and one お知らせ section that administrators fill.
 - **PP-06 お知らせ to 取引先.** Audience: 全取引先 / 得意先 / 仕入先 / one 取引先, with 重要 and a 掲載期間. A 通知 goes out
   at 掲載開始 (on save, or `partner-portal:notify` every 5 minutes for later dates). The portal's お知らせ also lists the
   notices of 共通管理 → お知らせ whose 公開先 is 取引先 or 全員 (user 2026-12-10; `NoticeFeed`, one UNION ALL query;
-  `/partner/notices/company/{id}`), but those send no portal 通知. A notice published or written after the account last
-  opened お知らせ (`partner_accounts.notices_seen_at`) is 新着. A sign-in with a 新着 notice opens `/partner/notices`
-  (also at the end of the first sign-in's パスワードの変更); without one it opens the page asked for, else `/partner`.
+  `/partner/notices/company/{id}`). At their 掲載開始 Core `PortalNoticePublisher` tells the people of the 公開先 once
+  (`portal_notices.notified_at`; on save, or `core:portal-notices` every 5 minutes): 社内 / 全員 every employee (Core
+  通知 `core.portal-notice`, not the writer), 取引先 / 全員 every 取引先's accounts (portal 通知, `NoticePublisher::
+  publishCompany`, registered with `PortalNoticePublisher::alsoTell`). A notice is 未読 for an account until it opens it
+  (`partner_notice_reads`; すべて既読にする on the list). The お知らせ tab shows the 未読 count and メッセージ the number of the
+  company's messages since the chat was last read (`PartnerMessaging::unreadByPartner`); both follow the pulse
+  (`/partner/badges`). A sign-in with an 未読 notice opens `/partner/notices` (also at the end of the first sign-in's
+  パスワードの変更); without one it opens the page asked for, else `/partner`.
 - **PP-07 Billing per account.** 請求・支払情報を表示 (`can_view_billing`) per account. Without it the account sees no
   請求書, 取引明細, お支払い or amounts due, and gets no billing 通知. The ordering staff of a customer may see their
   orders and 納品書 without the money.
@@ -88,7 +93,9 @@ aggregate queries. PDFs use the attached 帳票 PDF when one exists, else they a
    `partner_threads`, `partner_messages`, `partner_notices`, `partner_notifications`, `partner_access_logs`; the
    existing お知らせ of `dashboard_portals` is copied into `portal_notices`; 2026-12-09: `must_change_password`,
    `failed_login_attempts`, `locked_at` on `partner_accounts` and `users`, the reset-token table dropped; 2026-12-10:
-   `portal_notices.audience` (existing notices = 社内) and `partner_accounts.notices_seen_at`).
+   `portal_notices.audience` (existing notices = 社内), `portal_notices.notified_at` (existing notices count as told),
+   `partner_notice_reads`).
+3a. The scheduler also runs `core:portal-notices` (every 5 minutes).
 2. `.env`: `PARTNER_PORTAL_COMPANY_NAME`, `_POSTAL_CODE`, `_ADDRESS`, `_PHONE`, `_FAX` (header, e-mails, PDFs). Mail
    is only needed for the e-mail copy of portal 通知.
 3. The scheduler runs `partner-portal:notify` (every 5 minutes) and `partner-portal:prune` (daily).

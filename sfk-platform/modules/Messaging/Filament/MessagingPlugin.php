@@ -7,6 +7,7 @@ namespace Modules\Messaging\Filament;
 use App\Modules\Filament\ModulePlugin;
 use Filament\Panel;
 use Filament\View\PanelsRenderHook;
+use Modules\Core\Application\Notifications\MessageSources;
 use Modules\Messaging\Filament\Pages\MessengerPage;
 use Modules\Messaging\Http\MessengerAssets;
 
@@ -26,9 +27,20 @@ final class MessagingPlugin extends ModulePlugin
         $panel->spaUrlExceptions([...$panel->getSpaUrlExceptions(), '*/messages', '*/messages?*']);
         // its stylesheet and script, on that page only
         $panel->renderHook(PanelsRenderHook::HEAD_END, fn (): string => MessengerAssets::headTags(), scopes: MessengerPage::class);
-        // メッセージ in the top bar of the dashboard's home, right after アプリ (registered before the plugins)
-        $panel->renderHook(PanelsRenderHook::GLOBAL_SEARCH_BEFORE, fn (): string => MessengerPage::canAccess()
-            ? view('messaging::header-button', ['url' => MessengerPage::getUrl()])->render()
-            : '');
+        // メッセージ in the top bar of the dashboard's home, right after アプリ (registered before the plugins); with the
+        // messages of other sources the user answers (MessageSources, e.g. 取引先 for administrators) it opens a menu of all
+        $panel->renderHook(PanelsRenderHook::GLOBAL_SEARCH_BEFORE, function (): string {
+            $sources = MessageSources::forUser(auth()->user());
+            $messenger = MessengerPage::canAccess();
+            if (! $messenger && $sources === []) {
+                return '';
+            }
+
+            return view('messaging::header-button', [
+                'url' => $messenger ? MessengerPage::getUrl() : null,
+                'sources' => $sources,
+                'counts' => MessageSources::counts(auth()->user()),
+            ])->render();
+        });
     }
 }

@@ -2,6 +2,7 @@
 
 @php
     /** @var \Illuminate\Contracts\Pagination\LengthAwarePaginator<int, \Modules\PartnerPortal\Application\NoticeEntry> $notices */
+    /** @var int $unread */
 @endphp
 
 @section('title', 'お知らせ')
@@ -12,6 +13,12 @@
             @include('partner-portal::portal.partials.crumbs', ['crumbs' => [['お知らせ', null]]])
             <h1>お知らせ</h1>
         </div>
+        @if ($unread > 0)
+            <form method="POST" action="{{ route('partner.notices.read') }}" class="pp-actions">
+                @csrf
+                <button type="submit" class="pp-button is-secondary">すべて既読にする</button>
+            </form>
+        @endif
     </div>
 
     <section class="pp-card">
@@ -21,10 +28,10 @@
             <ul class="pp-list">
                 @foreach ($notices as $notice)
                     <li>
-                        <a href="{{ $notice->url() }}" @class(['pp-row', 'is-important' => $notice->isImportant])>
+                        <a href="{{ $notice->url() }}" @class(['pp-row', 'is-important' => $notice->isImportant, 'is-unread' => $notice->isUnread])>
                             <span class="pp-row-main">
                                 <strong>@if ($notice->isImportant)【重要】@endif{{ $notice->title }}</strong>
-                                @if ($notice->isNew)<span class="pp-badge is-info">新着</span>@endif
+                                @if ($notice->isUnread)<span class="pp-badge is-info">未読</span>@endif
                             </span>
                             <span class="pp-row-side">{{ $notice->publishedAt->format('Y/m/d') }}</span>
                         </a>

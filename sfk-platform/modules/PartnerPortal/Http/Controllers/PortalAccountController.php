@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
+use Modules\PartnerPortal\Application\NoticeFeed;
+use Modules\PartnerPortal\Application\PartnerMessaging;
 use Modules\PartnerPortal\Application\PartnerNotifier;
 use Modules\PartnerPortal\Http\Controllers\Concerns\ReadsPortalRequest;
 use Modules\PartnerPortal\Models\PartnerNotification;
@@ -57,15 +59,16 @@ final class PortalAccountController
         return back()->with('status', 'すべての通知を既読にしました。');
     }
 
-    /** The header's badges (asked again when the pulse moved): unread 通知 and the company's unread messages. */
-    public function badges(Request $request): JsonResponse
+    /** The header's badges (asked again when the pulse moved): unread 通知, messages of the company and お知らせ. */
+    public function badges(Request $request, NoticeFeed $notices): JsonResponse
     {
         $account = $this->account($request);
         $thread = PartnerThread::query()->firstWhere('partner_id', $account->partner_id);
 
         return response()->json([
             'notifications' => PartnerNotifier::unreadCount($account),
-            'messages' => $thread !== null && $thread->isUnreadByPartner() ? 1 : 0,
+            'messages' => PartnerMessaging::unreadByPartner($thread),
+            'notices' => $notices->unreadCount($account, $this->partner($request)),
         ]);
     }
 

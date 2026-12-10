@@ -26,7 +26,7 @@ use Modules\PartnerPortal\Models\PartnerAccount;
  * (パスワードの変更, `must_change_password`). 3 wrong passwords in a row lock the account (Core LoginLock) until an
  * administrator unlocks it; the administrators are told. Rate limited too (`partner-login`: per address and per IP).
  * There is no self-service reset: a forgotten password is reset by the company. After the sign-in: お知らせ when there
- * is a 新着 one (NoticeFeed, user 2026-12-10), else the page asked for, else the home page.
+ * is an 未読 one (NoticeFeed, user 2026-12-10), else the page asked for, else the home page.
  */
 final class PortalAuthController
 {
@@ -99,8 +99,8 @@ final class PortalAuthController
             return redirect()->route('partner.password.change');
         }
 
-        // a 新着 お知らせ is read first (user 2026-12-10)
-        if ($notices->hasNew($account, $account->partner)) {
+        // an 未読 お知らせ is read first (user 2026-12-10)
+        if ($notices->unreadCount($account, $account->partner) > 0) {
             return redirect()->route('partner.notices');
         }
 
@@ -149,8 +149,8 @@ final class PortalAuthController
         $accounts->changeOwnPassword($account, $data['password']);
         $request->session()->regenerate();
 
-        // the end of the first sign-in: お知らせ when there is a 新着 one, as after every sign-in
-        $next = $notices->hasNew($account, $account->partner) ? 'partner.notices' : 'partner.home';
+        // the end of the first sign-in: お知らせ when there is an 未読 one, as after every sign-in
+        $next = $notices->unreadCount($account, $account->partner) > 0 ? 'partner.notices' : 'partner.home';
 
         return redirect()->route($next)->with('status', 'パスワードを変更しました。');
     }

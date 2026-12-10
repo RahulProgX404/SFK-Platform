@@ -1,38 +1,22 @@
-<x-filament-widgets::widget>
-    <style>
-        /* legacy app-tile look (colours from core::filament.theme) */
-        .sfk-settings-menu { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: .75rem; }
-        .sfk-settings-card {
-            display: flex; flex-direction: column; gap: .625rem; padding: 1rem 1.125rem; border-radius: 0;
-            background: #fff; border: 1px solid var(--kt-border, #e3e7e8); color: inherit; text-decoration: none;
-        }
-        .sfk-settings-card:hover { background: var(--kt-blue-soft, #e8eff6); border-color: var(--kt-blue, #05467E); }
-        .sfk-settings-card:focus-visible { outline: 2px solid var(--kt-blue, #05467E); outline-offset: 2px; }
-        .sfk-settings-head { display: flex; align-items: center; gap: .75rem; }
-        .sfk-settings-icon {
-            display: grid; place-items: center; width: 3rem; height: 3rem; flex-shrink: 0;
-            background: var(--kt-blue, #05467E); color: #fff;
-        }
-        .sfk-settings-title { margin: 0; font-size: 1rem; font-weight: 700; color: var(--kt-blue, #05467E); }
-        .sfk-settings-card:hover .sfk-settings-title { text-decoration: underline; }
-        .sfk-settings-metric { margin: 0; font-size: .8125rem; color: var(--kt-muted, #888); }
-    </style>
-
-    <x-filament::section heading="設定メニュー">
-        <nav class="sfk-settings-menu" aria-label="設定メニュー">
+{{-- 設定メニュー (Modules\Settings\Filament\Widgets\SettingsMenuWidget): a dashboard card with a tile per settings area. --}}
+<div class="sfk-dash-cell sfk-dash-span-12">
+    <section class="sfk-dash-card" aria-labelledby="sfk-common-menu-title">
+        <header class="sfk-dash-card-head">
+            <h2 class="sfk-dash-card-title" id="sfk-common-menu-title">設定メニュー</h2>
+        </header>
+        <nav class="sfk-common-menu" aria-labelledby="sfk-common-menu-title">
             @foreach ($sections as $section)
-                <a href="{{ $section['url'] }}" class="sfk-settings-card">
-                    <div class="sfk-settings-head">
-                        <span class="sfk-settings-icon" aria-hidden="true">
-                            <x-filament::icon :icon="$section['icon']" style="width: 1.5rem; height: 1.5rem" />
-                        </span>
-                        <div>
-                            <h3 class="sfk-settings-title">{{ $section['title'] }}</h3>
-                            <p class="sfk-settings-metric">{{ $section['metric'] }}</p>
-                        </div>
-                    </div>
+                <a href="{{ $section['url'] }}" class="sfk-common-tile">
+                    <span class="sfk-common-tile-icon" aria-hidden="true">
+                        <x-filament::icon :icon="$section['icon']" />
+                    </span>
+                    <span class="sfk-common-tile-text">
+                        <span class="sfk-common-tile-title">{{ $section['title'] }}</span>
+                        <span class="sfk-common-tile-metric">{{ $section['metric'] }}</span>
+                    </span>
+                    <x-filament::icon icon="heroicon-m-chevron-right" class="sfk-common-tile-chevron" />
                 </a>
             @endforeach
         </nav>
-    </x-filament::section>
-</x-filament-widgets::widget>
+    </section>
+</div>

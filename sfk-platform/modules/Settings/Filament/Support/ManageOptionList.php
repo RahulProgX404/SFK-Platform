@@ -8,10 +8,13 @@ use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ManageRecords;
 use Filament\Support\Icons\Heroicon;
 use LogicException;
+use Modules\Settings\Filament\Concerns\HasCommonChrome;
 
 /** List page of an OptionListResource; new options are appended at the end of the order. */
 abstract class ManageOptionList extends ManageRecords
 {
+    use HasCommonChrome;
+
     protected function getHeaderActions(): array
     {
         $resource = static::getResource();
@@ -27,5 +30,10 @@ abstract class ManageOptionList extends ManageRecords
                 ->visible(fn (): bool => $resource::canManage())
                 ->using(fn (array $data) => $resource::createOption($data)),
         ];
+    }
+
+    public function commonPageKind(): string
+    {
+        return 'list';
     }
 }

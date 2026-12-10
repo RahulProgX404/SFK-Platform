@@ -35,7 +35,6 @@ use Modules\MasterData\Models\Partner;
  * @property Carbon|null $locked_at
  * @property Carbon|null $password_set_at
  * @property Carbon|null $last_login_at
- * @property Carbon|null $notices_seen_at when お知らせ was last opened: newer notices are 新着 (NoticeFeed)
  * @property int|null $created_by
  * @property-read Partner $partner
  */
@@ -75,7 +74,6 @@ final class PartnerAccount extends Authenticatable implements OutsideDataCache
             'locked_at' => 'datetime',
             'password_set_at' => 'datetime',
             'last_login_at' => 'datetime',
-            'notices_seen_at' => 'datetime',
         ];
     }
 

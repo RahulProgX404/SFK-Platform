@@ -6,6 +6,9 @@
     shows a toast (who wrote — the text only with 通知に本文を表示), plays the sound and, when allowed, a browser
     notification. The messenger page draws its own. With WebSockets the inbox version is pushed on the user's channel
     (`inbox`), so the badge changes the moment a message arrives. Survives SPA page swaps; statements end with ";" (Blade).
+    The top bar's menu of all messages (header-button, user 2026-12-10): its icon counts 社内メッセージ + the other sources
+    ([data-sfk-message-source]); when a pulse channel of theirs (data-pulses) moves, their counts are asked again
+    (data-counts-url, cache reads only).
 --}}
 <style>
     .sfk-msg-badge {
@@ -23,6 +26,10 @@
         font-weight: var(--sfk-fw-semibold);
         font-variant-numeric: tabular-nums;
         line-height: 1;
+    }
+
+    .sfk-msg-badge[hidden] {
+        display: none;
     }
 
     .sfk-has-new-message .fi-layout-sidebar-toggle-btn-ctn .fi-icon-btn {
@@ -49,7 +56,11 @@
         }
 
         const KEY = 'sfk-messaging-badge';
-        const state = { version: null, count: 0, busy: false, toasted: 0 };
+        const state = { version: null, count: 0, busy: false, toasted: 0, pulses: {} };
+
+        /* the other sources of the top bar's menu (取引先 …): their counts, drawn in the menu */
+        const others = () => Array.from(document.querySelectorAll('[data-sfk-message-source]'))
+            .reduce((sum, badge) => sum + (Number(badge.dataset.count ?? badge.textContent.replace('+', '')) || 0), 0);
 
         const meta = () => document.querySelector('meta[name="sfk-messaging"]');
         const onMessenger = () => document.querySelector('.sfk-messenger') !== null;
@@ -83,7 +94,35 @@
                     badge?.remove();
                 }
             });
+            /* the menu's icon: everything that waits */
+            document.querySelectorAll('[data-sfk-messages-trigger]').forEach((trigger) => {
+                const total = state.count + others();
+                const own = trigger.querySelector('.fi-icon-btn-badge-ctn .fi-badge');
+                if (own) {
+                    own.textContent = total > 99 ? '99+' : String(total);
+                }
+                trigger.classList.toggle('sfk-has-unread', total > 0);
+            });
             document.documentElement.classList.toggle('sfk-has-new-message', state.count > 0 && !onMessenger());
+        };
+
+        const refreshOthers = async (url) => {
+            try {
+                const response = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+                if (!response.ok) {
+                    return;
+                }
+                const counts = await response.json();
+                document.querySelectorAll('[data-sfk-message-source]').forEach((badge) => {
+                    const count = Math.max(0, Number(counts[badge.dataset.sfkMessageSource]) || 0);
+                    badge.dataset.count = String(count);
+                    badge.textContent = count > 99 ? '99+' : String(count);
+                    badge.hidden = count === 0;
+                });
+                draw();
+            } catch (error) {
+                /* offline: the next pulse tries again */
+            }
         };
 
         const toast = (newest, prefs) => {
@@ -175,6 +214,21 @@
             const version = event.detail?.x?.m;
             if (typeof version === 'string' && version !== state.version) {
                 refresh(version);
+            }
+            const trigger = document.querySelector('[data-sfk-messages-trigger]');
+            if (trigger?.dataset.countsUrl) {
+                const moved = (trigger.dataset.pulses || '').split(',').filter(Boolean).some((key) => {
+                    const value = event.detail?.x?.[key];
+                    if (value === undefined || value === state.pulses[key]) {
+                        return false;
+                    }
+                    const first = state.pulses[key] === undefined;
+                    state.pulses[key] = value;
+                    return !first;
+                });
+                if (moved) {
+                    refreshOthers(trigger.dataset.countsUrl);
+                }
             }
         });
         /* the messenger tells the badge when it read something (its own pulse is faster) */

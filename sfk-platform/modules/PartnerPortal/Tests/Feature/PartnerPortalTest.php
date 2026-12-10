@@ -8,6 +8,7 @@
 
 use App\Models\User;
 use Filament\Facades\Filament;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -16,6 +17,8 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Modules\Core\Application\Auth\LoginLock;
 use Modules\Core\Application\Files\Uploads;
+use Modules\Core\Application\Notifications\PulseChannels;
+use Modules\Core\Application\Portal\PortalNoticePublisher;
 use Modules\Core\Application\Portal\PortalNotices;
 use Modules\Core\Domain\Portal\PortalNoticeAudience;
 use Modules\Core\Http\Middleware\SignedOutElsewhere;
@@ -411,35 +414,127 @@ it('shows a 共通管理 お知らせ by its 公開先: 社内 on /portal, 取�
     $this->get('/partner/notices/company/'.$company->id)->assertNotFound();
 });
 
-it('opens お知らせ after the sign-in while there is a 新着 one, else the home page (user 2026-12-10)', function () {
+it('opens お知らせ after the sign-in while one is 未読, and counts them on the tab (user 2026-12-10)', function () {
     $login = fn () => $this->post('/partner/login', ['email' => $this->account->email, 'password' => 'secret-123']);
 
-    // no notice: the home page
+    // no notice: the home page, no count on the tab
     $login()->assertRedirect('/partner');
+    expect($this->get('/partner')->getContent())->toMatch('/class="pp-count" data-badge="notices"\s+hidden\s*>/');
+    $this->getJson('/partner/badges')->assertJson(['notices' => 0]);
     $this->post('/partner/logout');
 
-    PortalNotice::query()->create(['title' => '全員へのお知らせ', 'audience' => PortalNoticeAudience::Everyone, 'published_at' => now()->subMinute()]);
-    $login()->assertRedirect('/partner/notices');
-    $this->get('/partner/notices')->assertOk()->assertSee('新着');
-    expect($this->account->refresh()->notices_seen_at)->not->toBeNull();
-    $this->post('/partner/logout');
-
-    // read: the home page again, until the next notice (the portal's own too)
-    $this->travel(1)->minutes();
-    $login()->assertRedirect('/partner');
-    $this->post('/partner/logout');
-
-    $this->travel(1)->minutes();
-    PartnerNotice::query()->create(['title' => '出荷のお知らせ', 'audience' => NoticeAudience::Customers]);
-    $login()->assertRedirect('/partner/notices');
-    $this->get('/partner/notices')->assertOk()->assertSee('出荷のお知らせ');
-    $this->post('/partner/logout');
-
-    // a notice of the company only, or of suppliers only, is not for this customer
-    $this->travel(1)->minutes();
+    $everyone = PortalNotice::query()->create(['title' => '全員へのお知らせ', 'audience' => PortalNoticeAudience::Everyone, 'published_at' => now()->subMinute()]);
+    $own = PartnerNotice::query()->create(['title' => '出荷のお知らせ', 'audience' => NoticeAudience::Customers]);
+    // not for this customer: the company only, suppliers only
     PortalNotice::query()->create(['title' => '社内', 'audience' => PortalNoticeAudience::Company]);
     PartnerNotice::query()->create(['title' => '仕入先のみ', 'audience' => NoticeAudience::Suppliers]);
+
+    $login()->assertRedirect('/partner/notices');
+    $page = $this->get('/partner/notices')->assertOk()->assertSee('未読')->assertSee('すべて既読にする');
+    expect($page->getContent())->toMatch('/class="pp-count" data-badge="notices"\s*>2</');
+    $this->getJson('/partner/badges')->assertJson(['notices' => 2]);
+
+    // opening one reads it; the count follows
+    expect($this->get('/partner/notices/'.$own->id)->assertOk()->getContent())->toMatch('/class="pp-count" data-badge="notices"\s*>1</');
+    $this->getJson('/partner/badges')->assertJson(['notices' => 1]);
+    $this->post('/partner/logout');
+    $login()->assertRedirect('/partner/notices');
+
+    $this->get('/partner/notices/company/'.$everyone->id)->assertOk();
+    $this->getJson('/partner/badges')->assertJson(['notices' => 0]);
+    $this->post('/partner/logout');
     $login()->assertRedirect('/partner');
+
+    // すべて既読にする
+    PartnerNotice::query()->create(['title' => '次のお知らせ', 'audience' => NoticeAudience::All]);
+    $this->getJson('/partner/badges')->assertJson(['notices' => 1]);
+    $this->post('/partner/notices/read')->assertRedirect();
+    $this->getJson('/partner/badges')->assertJson(['notices' => 0]);
+});
+
+it('tells the people of its 公開先 when a 共通管理 お知らせ is published, once (user 2026-12-10)', function () {
+    $employee = User::factory()->create();
+    $supplierAccount = portalAccount($this->supplier);
+    $this->actingAs($this->admin);
+
+    $staffTold = fn (User $user): int => $user->notifications()->where('data->kind', PortalNoticePublisher::NOTIFICATION)->count();
+    $partnerTold = fn (PartnerAccount $account): int => PartnerNotification::query()->where('partner_account_id', $account->id)->where('kind', PartnerNotificationKind::Notice->value)->count();
+
+    // 社内: every employee but its writer, no 取引先
+    $company = PortalNotice::query()->create(['title' => '社内向け', 'audience' => PortalNoticeAudience::Company]);
+    expect($staffTold($employee))->toBe(1)->and($staffTold($this->admin))->toBe(0)
+        ->and($partnerTold($this->account))->toBe(0)->and($company->fresh()->notified_at)->not->toBeNull();
+
+    // 取引先: every 取引先's people (customers and suppliers), no employee
+    $partners = PortalNotice::query()->create(['title' => '取引先向け', 'audience' => PortalNoticeAudience::Partners, 'is_important' => true]);
+    expect($staffTold($employee))->toBe(1)
+        ->and($partnerTold($this->account))->toBe(1)->and($partnerTold($supplierAccount))->toBe(1)
+        ->and(PartnerNotification::query()->where('partner_account_id', $this->account->id)->value('title'))->toBe('【重要】お知らせ: 取引先向け')
+        ->and(PartnerNotification::query()->where('partner_account_id', $this->account->id)->value('url'))->toBe(route('partner.notices.company', $partners));
+
+    // 全員: both; saving it again tells no one twice
+    $everyone = PortalNotice::query()->create(['title' => '全員へ', 'audience' => PortalNoticeAudience::Everyone]);
+    $everyone->update(['title' => '全員へ（訂正）']);
+    expect($staffTold($employee))->toBe(2)->and($partnerTold($this->account))->toBe(2);
+
+    // a later 掲載開始: told by the scheduler once it has come
+    $later = PortalNotice::query()->create(['title' => '来週', 'audience' => PortalNoticeAudience::Everyone, 'published_at' => now()->addWeek()]);
+    $this->artisan('core:portal-notices')->assertSuccessful();
+    expect($staffTold($employee))->toBe(2)->and($later->fresh()->notified_at)->toBeNull();
+
+    $this->travel(8)->days();
+    $this->artisan('core:portal-notices')->assertSuccessful();
+    $this->artisan('core:portal-notices')->assertSuccessful();
+    expect($staffTold($employee))->toBe(3)->and($partnerTold($this->account))->toBe(3)->and($partnerTold($supplierAccount))->toBe(3);
+
+    $commands = collect(app(Schedule::class)->events())->map(fn ($event): string => $event->command.' '.$event->expression)->implode("\n");
+    expect($commands)->toContain('core:portal-notices */5 * * * *');
+});
+
+it('counts the company\'s unread messages on the メッセージ tab (user 2026-12-10)', function () {
+    $thread = app(PartnerMessaging::class)->sendFromPartner($this->account, '見積をお願いします', null)->thread;
+    foreach (['承知しました', '本日中にお送りします', '送付しました'] as $text) {
+        $this->travel(1)->seconds();
+        app(PartnerMessaging::class)->sendFromStaff($this->admin, $thread->fresh(), $text, null);
+    }
+
+    $this->actingAs($this->account, 'partner')->getJson('/partner/badges')->assertJson(['messages' => 3]);
+    expect($this->get('/partner')->getContent())->toMatch('/class="pp-count" data-badge="messages"\s*>3</');
+
+    $this->get('/partner/messages')->assertOk();
+    $this->getJson('/partner/badges')->assertJson(['messages' => 0]);
+
+    $this->travel(1)->seconds();
+    app(PartnerMessaging::class)->sendFromStaff($this->admin, $thread->fresh(), 'ご確認ください', null);
+    $this->getJson('/partner/badges')->assertJson(['messages' => 1]);
+});
+
+it('lists the 取引先\'s chats under the メッセージ icon of /erp for administrators, counted with 社内メッセージ (user 2026-12-10)', function () {
+    app(PartnerMessaging::class)->sendFromPartner($this->account, '納期を教えてください', null);
+    app(PartnerMessaging::class)->sendFromPartner(portalAccount($this->beta), '見積をお願いします', null);
+
+    // administrators: one icon, a menu of 社内メッセージ and 取引先メッセージ (2 返信待ち), the badge counting them
+    grantDashboards($this->admin, 'erp');
+    $html = $this->actingAs($this->admin)->get('/erp')->assertOk()->getContent();
+    expect($html)->toContain('data-sfk-messages-trigger')
+        ->toContain('社内メッセージ')
+        ->toContain('取引先メッセージ')
+        ->toContain(PartnerPortalPage::getUrl(['tab' => 'messages'], panel: 'erp'))
+        ->toMatch('/data-sfk-message-source="partners" data-count="2"\s*>2</')
+        ->toContain('data-pulses="pp"');
+    $this->getJson('/core/message-sources')->assertExactJson(['partners' => 2]);
+    expect(PulseChannels::read($this->admin->id))->toHaveKey('pp');
+
+    // answered: the count follows
+    $thread = PartnerThread::query()->where('partner_id', $this->alpha->id)->sole();
+    app(PartnerMessaging::class)->sendFromStaff($this->admin, $thread, '来週お届けします', null);
+    $this->getJson('/core/message-sources')->assertExactJson(['partners' => 1]);
+
+    // employees: the messenger's own link, nothing of the 取引先
+    $employee = grantDashboards(User::factory()->create(), 'erp');
+    $html = $this->actingAs($employee)->get('/erp')->assertOk()->getContent();
+    expect($html)->toContain('data-sfk-messages-link')->not->toContain('data-sfk-messages-trigger')->not->toContain('取引先メッセージ');
+    $this->getJson('/core/message-sources')->assertExactJson([]);
 });
 
 it('tells the customer when a 納品書 is published, once', function () {

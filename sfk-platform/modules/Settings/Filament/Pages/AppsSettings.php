@@ -17,6 +17,7 @@ use Modules\Core\Application\Apps\AppDiscovery;
 use Modules\Core\Application\Apps\AppLifecycle;
 use Modules\Core\Domain\Apps\AppStatus;
 use Modules\Core\Models\BusinessApp;
+use Modules\Settings\Filament\Concerns\HasCommonChrome;
 use Modules\Settings\Filament\NavigationGroup;
 use UnitEnum;
 
@@ -28,6 +29,8 @@ use UnitEnum;
  */
 final class AppsSettings extends Page
 {
+    use HasCommonChrome;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSquares2x2;
 
     protected static string|UnitEnum|null $navigationGroup = NavigationGroup::Apps->value;
@@ -128,5 +131,10 @@ final class AppsSettings extends Page
     private static function actorOrFail(): User
     {
         return self::actor() ?? throw new AppActionNotAllowed('ログインが必要です。');
+    }
+
+    public function commonPageKind(): string
+    {
+        return 'page';
     }
 }

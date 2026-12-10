@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\PartnerPortal\Http\Controllers;
 
 use Filament\Forms\Components\RichEditor\RichContentRenderer;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Modules\PartnerPortal\Application\NoticeFeed;
@@ -132,20 +133,28 @@ final class PortalPageController
         ]);
     }
 
-    /** お知らせ: 新着 marked against the last visit, which this one replaces. */
+    /** お知らせ: 未読 ones marked until each is opened (user 2026-12-10). */
     public function notices(Request $request): View
     {
-        $account = $this->account($request);
-        $notices = $this->notices->page($account, $this->partner($request));
-        $this->notices->markSeen($account);
-
-        return view('partner-portal::portal.notices', ['notices' => $notices]);
+        return view('partner-portal::portal.notices', [
+            'notices' => $this->notices->page($this->account($request), $this->partner($request)),
+            'unread' => $this->notices->unreadCount($this->account($request), $this->partner($request)),
+        ]);
     }
 
+    public function readNotices(Request $request): RedirectResponse
+    {
+        $this->notices->markAllRead($this->account($request), $this->partner($request));
+
+        return back()->with('status', 'すべてのお知らせを既読にしました。');
+    }
+
+    /** A notice of the portal; opening it marks it read. */
     public function notice(Request $request, int $notice): View
     {
         $partner = $this->partner($request);
         $record = PartnerNotice::query()->visibleTo($partner)->whereKey($notice)->firstOrFail();
+        $this->notices->markRead($this->account($request), $record);
 
         return view('partner-portal::portal.notice', [
             'notice' => $record,
@@ -153,10 +162,11 @@ final class PortalPageController
         ]);
     }
 
-    /** A notice of 共通管理 → お知らせ whose 公開先 is 取引先 or 全員 (user 2026-12-10). */
-    public function companyNotice(int $notice): View
+    /** A notice of 共通管理 → お知らせ whose 公開先 is 取引先 or 全員 (user 2026-12-10); opening it marks it read. */
+    public function companyNotice(Request $request, int $notice): View
     {
         $record = $this->notices->companyNotice($notice);
+        $this->notices->markRead($this->account($request), $record);
 
         return view('partner-portal::portal.notice', [
             'notice' => $record,

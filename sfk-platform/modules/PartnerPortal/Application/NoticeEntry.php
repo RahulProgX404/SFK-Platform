@@ -19,7 +19,7 @@ final readonly class NoticeEntry
         public string $title,
         public bool $isImportant,
         public Carbon $publishedAt,
-        public bool $isNew,
+        public bool $isUnread,
     ) {}
 
     public function url(): string

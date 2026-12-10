@@ -134,6 +134,11 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
   view — no 一覧 tabs, 絞り込む or toolbar — with ⚙ (administrators: アプリの権限 only) in place of 新規.
   Every table on a record / form / dialog has the dark header row
   (`kt-subtable`, `sfk-related-table`, `sfk-data-table`).
+- 共通管理 (/settings) looks like 白石封筒 (user 2026-12-10): its home (`SettingsDashboard`) is drawn like the /erp
+  dashboard (`sfk-dash-header`, widgets as `sfk-dash-cell` cards in the `sfk-dash` grid, styles in `settings::styles`);
+  every other screen uses Settings `Concerns\HasCommonChrome` (breadcrumb home › group › screen › record with the
+  actions on the right, full width, the app screens' list / record frame by `commonPageKind()`) — a new 共通管理 page
+  uses it too.
 - A record page of another module's app can get tabs and cards from other modules (`Core\Filament\Records\RecordTabs`,
   e.g. 受注 / 請求書 / 売掛明細 on 01. 取引先マスタ, `ViewPartner::TABS`), read through the providing app's `onlyVisible()`;
   fields shown in such a head respect フィールドのアクセス権. Its summary cards (of the record and of its tabs) are only for
@@ -254,6 +259,9 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
   ids that are not the user's); real time = cache pulses (`Signals`), optionally pushed through Realtime; models that change no
   dashboard figure implement Core `Cache\OutsideDataCache`; a module adds to every page's script only through
   `ThemeAssets::extend()` (small scripts; screen styles as above) and to the page pulse through `PulseChannels` (cache reads only).
+  Messages from other people a user answers (user 2026-12-10: the 取引先's chats for administrators; later others) are a
+  Core `MessageSource` (`MessageSources::register()`: who, where, a cache-only count, its pulse channel) — the メッセージ
+  icon of /erp then opens a menu of 社内メッセージ and every source, its badge counting them all; never a second icon.
 - A Filament action put straight into a Blade view (`{{ $this->fooAction }}`, `{{ ($page->fooAction)([...]) }}`) is drawn
   even when it is hidden — disabled, but visible. Wrap it: `@if (($a = ($this->fooAction)([...]))->isVisible()) {{ $a }} @endif`.
 - Login (`docs/login.md`, 2026-12-03): 管理者 / 従業員 sign in by selecting their account and typing its password —
@@ -287,7 +295,8 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
 - /portal (user 2026-12-08): only the greeting (with a button per dashboard) and ONE お知らせ section — a list of
   `Core\Models\PortalNotice` (重要 / 固定 / 掲載開始・終了, read through `PortalNotices::visible()`, ReferenceCache),
   edited by administrators in 共通管理 → 会社設定 → お知らせ (`PortalNoticeResource`). No other cards there. 公開先 (user
-  2026-12-10, `PortalNoticeAudience`): 社内 = /portal only, 取引先 = the 取引先ポータル's お知らせ only, 全員 = both.
+  2026-12-10, `PortalNoticeAudience`): 社内 = /portal only, 取引先 = the 取引先ポータル's お知らせ only, 全員 = both; at
+  掲載開始 `PortalNoticePublisher` tells its 公開先 once (staff 通知 `core.portal-notice`; 取引先 via `alsoTell()`).
 - 取引先ポータル (PartnerPortal module, `docs/partner-portal.md`, user 2026-12-08): customers / suppliers sign in at
   `/partner` with `partner_accounts` (guard `partner`) — never `users`, never a Filament panel. Every portal read is
   narrowed to the signed-in 取引先 (`PortalData`; another 取引先's id = 404), shows only published 納品書 / 請求書
@@ -297,8 +306,9 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
   (tab 取引先ポータル, Core `RecordActions` + `RecordTabs`) with a first password the person must replace at the first
   sign-in — no invitations or e-mailed resets. A browser is signed in to one side at a time (user 2026-12-10): /login
   and /partner/login are closed while the other side is signed in (Core `SignInSides`, `SignedOutElsewhere`); the
-  portal's return address is its own session key, never `url.intended`. A sign-in with a 新着 お知らせ (`NoticeFeed`,
-  `notices_seen_at`) opens /partner/notices. Its pages use their own
+  portal's return address is its own session key, never `url.intended`. お知らせ are 未読 per account until opened
+  (`NoticeFeed`, `partner_notice_reads`): the tab shows the count (メッセージ too, `PartnerMessaging::unreadByPartner`) and a
+  sign-in with one opens /partner/notices. Its pages use their own
   static stylesheet / script (`Resources/assets`), not the Filament theme.
 - The home of a dashboard (/erp, Core `PortalPage`; bug.md 2026-11-05, `../design_ref/Dashboard.png`) is the dashboard:
   ダッシュボード with 全体 | 個人 (page filter `scope`), the period (date button → page filters `from` / `to`) and

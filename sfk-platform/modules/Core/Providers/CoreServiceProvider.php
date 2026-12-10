@@ -53,12 +53,14 @@ use Modules\Core\Application\Notifications\PulseChannels;
 use Modules\Core\Application\Notifications\RecordDirectory;
 use Modules\Core\Application\Notifications\SystemNotification;
 use Modules\Core\Application\Numbering\DocumentNumberGenerator;
+use Modules\Core\Application\Portal\PortalNoticePublisher;
 use Modules\Core\Application\Realtime\DataPulse;
 use Modules\Core\Application\Realtime\Realtime;
 use Modules\Core\Application\Search\SearchQuery;
 use Modules\Core\Auth\CachedUserProvider;
 use Modules\Core\Console\ImportLegacyDataCommand;
 use Modules\Core\Console\PruneNotificationsCommand;
+use Modules\Core\Console\PublishPortalNoticesCommand;
 use Modules\Core\Console\RunNotificationChecksCommand;
 use Modules\Core\Console\SyncAppsCommand;
 use Modules\Core\Console\SyncSuperAdminCommand;
@@ -98,6 +100,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
         SyncAppsCommand::class,
         RunNotificationChecksCommand::class,
         PruneNotificationsCommand::class,
+        PublishPortalNoticesCommand::class,
         ImportLegacyDataCommand::class,
     ];
 
@@ -249,11 +252,20 @@ final class CoreServiceProvider extends ModuleServiceProvider
             icon: Heroicon::OutlinedLockClosed,
             color: 'danger',
         ));
+        // お知らせ (user 2026-12-10): told to its 公開先 at 掲載開始 — on save, or by core:portal-notices for a later date
+        $this->app->make(NotificationKinds::class)->register(new NotificationKind(
+            key: PortalNoticePublisher::NOTIFICATION,
+            label: 'お知らせ',
+            icon: Heroicon::OutlinedMegaphone,
+            color: 'info',
+        ));
+        PortalNotice::saved(fn (PortalNotice $notice) => $this->app->make(PortalNoticePublisher::class)->publish($notice));
 
         // the daily 通知 every morning before work starts; old 通知 pruned at night
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
             $schedule->command(RunNotificationChecksCommand::class)->dailyAt('07:30')->withoutOverlapping();
             $schedule->command(PruneNotificationsCommand::class)->dailyAt('03:00');
+            $schedule->command(PublishPortalNoticesCommand::class)->everyFiveMinutes()->withoutOverlapping();
         });
 
         // Drop-downs search shortly after typing stops (Filament waits a full second).

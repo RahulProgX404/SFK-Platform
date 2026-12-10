@@ -138,6 +138,7 @@
             const data = await response.json();
             drawBadge('notifications', Number(data.notifications) || 0);
             drawBadge('messages', Number(data.messages) || 0);
+            drawBadge('notices', Number(data.notices) || 0);
         } catch (error) {
             /* offline: the next change tries again */
         }

@@ -124,6 +124,23 @@ final class PartnerMessaging
         return $message;
     }
 
+    /**
+     * The company's messages the 取引先 has not read yet (the メッセージ tab, user 2026-12-10): those after its last read —
+     * no query while the chat is read.
+     */
+    public static function unreadByPartner(?PartnerThread $thread): int
+    {
+        if ($thread === null || ! $thread->isUnreadByPartner()) {
+            return 0;
+        }
+
+        return max(1, PartnerMessage::query()
+            ->where('partner_thread_id', $thread->id)
+            ->whereNull('partner_account_id')
+            ->when($thread->partner_read_at !== null, fn ($query) => $query->where('created_at', '>', $thread->partner_read_at))
+            ->count());
+    }
+
     public function markReadByPartner(PartnerThread $thread): void
     {
         if ($thread->isUnreadByPartner()) {

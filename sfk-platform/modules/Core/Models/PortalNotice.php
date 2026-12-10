@@ -24,6 +24,7 @@ use Modules\Core\Domain\Portal\PortalNoticeAudience;
  * @property PortalNoticeAudience $audience
  * @property Carbon $published_at
  * @property Carbon|null $expires_at
+ * @property Carbon|null $notified_at its 通知 went out (PortalNoticePublisher)
  * @property int|null $created_by
  * @property int|null $updated_by
  * @property-read User|null $creator
@@ -60,6 +61,7 @@ final class PortalNotice extends Model implements OutsideDataCache
             'audience' => PortalNoticeAudience::class,
             'published_at' => 'datetime',
             'expires_at' => 'datetime',
+            'notified_at' => 'datetime',
         ];
     }
 

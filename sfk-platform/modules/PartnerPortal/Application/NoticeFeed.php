@@ -8,6 +8,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Modules\Core\Domain\Portal\PortalNoticeAudience;
 use Modules\Core\Models\PortalNotice;
 use Modules\MasterData\Models\Partner;
@@ -17,40 +18,60 @@ use Modules\PartnerPortal\Models\PartnerNotice;
 /**
  * The お知らせ a 取引先 reads (PP-06, user 2026-12-10): the portal's own notices for its audience and the notices of
  * 共通管理 → お知らせ whose 公開先 is 取引先 or 全員 — one list, 重要 first, then the newest, in one query (UNION ALL).
- * A notice published or written after the account last opened お知らせ (`notices_seen_at`) is 新着; a sign-in with
- * 新着 opens お知らせ instead of the home page.
+ * Each is 未読 for an account until it opens it (`partner_notice_reads`): the お知らせ tab shows how many, and a sign-in
+ * with one opens お知らせ instead of the home page.
  */
 final class NoticeFeed
 {
+    private const READS = 'partner_notice_reads';
+
     /** @return LengthAwarePaginator<int, NoticeEntry> */
     public function page(PartnerAccount $account, Partner $partner, int $perPage = 20): LengthAwarePaginator
     {
-        $seenAt = $account->notices_seen_at;
-
-        return $this->ordered($partner)->paginate($perPage)->through(fn (object $row): NoticeEntry => self::entry($row, $seenAt));
+        return $this->ordered($account, $partner)->paginate($perPage)->through(fn (object $row): NoticeEntry => self::entry($row));
     }
 
     /** @return list<NoticeEntry> */
     public function latest(PartnerAccount $account, Partner $partner, int $limit): array
     {
-        $seenAt = $account->notices_seen_at;
-
-        return array_values($this->ordered($partner)->limit($limit)->get()
-            ->map(fn (object $row): NoticeEntry => self::entry($row, $seenAt))->all());
+        return array_values($this->ordered($account, $partner)->limit($limit)->get()
+            ->map(fn (object $row): NoticeEntry => self::entry($row))->all());
     }
 
-    /** Whether a notice shown now is newer than the account's last visit of お知らせ (any notice, before the first). */
-    public function hasNew(PartnerAccount $account, Partner $partner): bool
+    /** 未読 notices shown now — one query (both counts in one UNION ALL). */
+    public function unreadCount(PartnerAccount $account, Partner $partner): int
     {
-        $seenAt = $account->notices_seen_at;
+        $portal = self::unread(PartnerNotice::query()->visibleTo($partner), $account, 'partner_notice_id', 'partner_notices')
+            ->toBase()->selectRaw('count(*) as aggregate');
+        $company = self::unread(self::company(), $account, 'portal_notice_id', 'portal_notices')
+            ->toBase()->selectRaw('count(*) as aggregate');
 
-        return self::newerThan(PartnerNotice::query()->visibleTo($partner), $seenAt)->exists()
-            || self::newerThan(self::company(), $seenAt)->exists();
+        return (int) $portal->unionAll($company)->get()->sum(fn (object $row): int => (int) $row->aggregate);
     }
 
-    public function markSeen(PartnerAccount $account): void
+    public function markRead(PartnerAccount $account, PartnerNotice|PortalNotice $notice): void
     {
-        $account->forceFill(['notices_seen_at' => now()])->saveQuietly();
+        DB::table(self::READS)->insertOrIgnore([
+            'partner_account_id' => $account->id,
+            ($notice instanceof PartnerNotice ? 'partner_notice_id' : 'portal_notice_id') => $notice->id,
+            'read_at' => now(),
+        ]);
+    }
+
+    /** すべて既読にする: every notice shown now. */
+    public function markAllRead(PartnerAccount $account, Partner $partner): void
+    {
+        $now = now();
+        $rows = [];
+        foreach (self::unread(PartnerNotice::query()->visibleTo($partner), $account, 'partner_notice_id', 'partner_notices')->pluck('id') as $id) {
+            $rows[] = ['partner_account_id' => $account->id, 'partner_notice_id' => (int) $id, 'portal_notice_id' => null, 'read_at' => $now];
+        }
+        foreach (self::unread(self::company(), $account, 'portal_notice_id', 'portal_notices')->pluck('id') as $id) {
+            $rows[] = ['partner_account_id' => $account->id, 'partner_notice_id' => null, 'portal_notice_id' => (int) $id, 'read_at' => $now];
+        }
+        if ($rows !== []) {
+            DB::table(self::READS)->insertOrIgnore($rows);
+        }
     }
 
     /** A notice of 共通管理 → お知らせ shown to 取引先 now (404 otherwise). */
@@ -59,14 +80,18 @@ final class NoticeFeed
         return self::company()->whereKey($id)->firstOrFail();
     }
 
-    private function ordered(Partner $partner): QueryBuilder
+    private function ordered(PartnerAccount $account, Partner $partner): QueryBuilder
     {
-        $columns = ['id', 'title', 'is_important', 'published_at', 'created_at'];
+        $columns = ['id', 'title', 'is_important', 'published_at'];
 
         $portal = PartnerNotice::query()->visibleTo($partner)->toBase()
-            ->select($columns)->selectRaw("'".NoticeEntry::PORTAL."' as source");
+            ->select($columns)
+            ->selectRaw("'".NoticeEntry::PORTAL."' as source")
+            ->selectRaw(self::readFlag('partner_notice_id', 'partner_notices'), [$account->id]);
         $company = self::company()->toBase()
-            ->select($columns)->selectRaw("'".NoticeEntry::COMPANY."' as source");
+            ->select($columns)
+            ->selectRaw("'".NoticeEntry::COMPANY."' as source")
+            ->selectRaw(self::readFlag('portal_notice_id', 'portal_notices'), [$account->id]);
 
         return $portal->unionAll($company)
             ->orderByDesc('is_important')
@@ -91,25 +116,28 @@ final class NoticeFeed
      * @param  Builder<TModel>  $query
      * @return Builder<TModel>
      */
-    private static function newerThan(Builder $query, ?Carbon $seenAt): Builder
+    private static function unread(Builder $query, PartnerAccount $account, string $column, string $table): Builder
     {
-        return $seenAt === null ? $query : $query->where(fn (Builder $q) => $q
-            ->where('published_at', '>', $seenAt)
-            ->orWhere('created_at', '>', $seenAt));
+        return $query->whereNotExists(fn (QueryBuilder $read) => $read->selectRaw('1')
+            ->from(self::READS)
+            ->where(self::READS.'.partner_account_id', $account->id)
+            ->whereColumn(self::READS.'.'.$column, $table.'.id'));
     }
 
-    private static function entry(object $row, ?Carbon $seenAt): NoticeEntry
+    private static function readFlag(string $column, string $table): string
     {
-        $published = Carbon::parse((string) $row->published_at);
-        $created = $row->created_at === null ? null : Carbon::parse((string) $row->created_at);
+        return 'exists(select 1 from '.self::READS.' where '.self::READS.'.partner_account_id = ? and '.self::READS.'.'.$column.' = '.$table.'.id) as is_read';
+    }
 
+    private static function entry(object $row): NoticeEntry
+    {
         return new NoticeEntry(
             source: (string) $row->source,
             id: (int) $row->id,
             title: (string) $row->title,
             isImportant: (bool) $row->is_important,
-            publishedAt: $published,
-            isNew: $seenAt === null || $published->greaterThan($seenAt) || ($created !== null && $created->greaterThan($seenAt)),
+            publishedAt: Carbon::parse((string) $row->published_at),
+            isUnread: ! (bool) $row->is_read,
         );
     }
 }
