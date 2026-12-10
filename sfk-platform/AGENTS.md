@@ -145,11 +145,15 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
   with 3+ sections — the sticky index of the sections (`core::filament.form-styles`, `core::filament.form-index`; built
   in the browser from the headings, nothing per app). Group headings are the layout's string rows / `sfk-order-label`;
   a legacy ▼ / ▲ in one is left out on forms (the groups do not fold). Forms show no tabs of related records.
-  Their record pages (user 2026-12-10, 「詳細」 more readable; `HasAppChrome::isDetailPage()`, page class `sfk-detail`,
-  `core::filament.detail-styles`) share the sheet, its section bands and tokens, under a band with the record's title
-  (`core::filament.record-head`; left out where the page has its own head, `AppViewRecord::showsRecordHead()`, e.g. 01's
-  profile): values are plain text on a hairline, larger and stronger than their labels, never grey boxes; empty is a
-  quiet —; tables keep their own frame.
+  Their record pages (user 2026-12-10, 「詳細」 after their receipt-like sample `../image.png`, readable in a second;
+  `HasAppChrome::isDetailPage()`, page class `sfk-detail`, `core::filament.detail-styles`): one white card with the
+  record's title on top (`core::filament.record-head`; left out where the page has its own head,
+  `AppViewRecord::showsRecordHead()`, e.g. 01's profile); each group heading with its rows is one block
+  (`Records\DetailGroups`, applied in `AppViewRecord::infolist()` — only the grouping changes, never the entries, their
+  order or rights; forms and the print view keep the legacy rows): its title across, its fields as 「label | value」 rows
+  (labels in one column, value beside it, a hairline under each row) in up to 3 columns read top to bottom; tables and
+  wide panels across the block with a light header row (in place of the dark one there); empty is a quiet —; legacy
+  SPACERs (`kt-spacer`) are left out.
 - 共通管理 (/settings) looks like 白石封筒 (user 2026-12-10): its home (`SettingsDashboard`) is drawn like the /erp
   dashboard (`sfk-dash-header`, widgets as `sfk-dash-cell` cards in the `sfk-dash` grid, styles in `settings::styles`);
   every other screen uses Settings `Concerns\HasCommonChrome` (breadcrumb home › group › screen › record with the

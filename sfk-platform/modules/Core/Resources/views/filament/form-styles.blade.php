@@ -2,7 +2,7 @@
     The entry forms of the apps (create / edit pages, HasAppChrome::isEntryForm(): page class `sfk-form`; user 2026-12-10:
     simple, clear, easy to fill — the legacy placement of the fields kept, not a step-by-step entry like 18). The look
     of a sheet form (user 2026-12-10, after the KYC form they showed): in the cached theme (ThemeAssets), scoped to
-    `.sfk-form` (the sheet, its bands and tokens shared with the record pages, `.sfk-detail`, core::filament.detail-styles):
+    `.sfk-form`:
     - the form is one white sheet in the middle of a soft lavender ground, as wide as the legacy rows need
       (--sfk-form-width), its top a title band (core::filament.form-index: 受注入力 · 新規 / 編集); the cards of a form
       with several (04's) join into the one sheet;
@@ -15,7 +15,7 @@
     - the index of the sections (core::filament.form-index, sfkFormIndex), which stays at the top while the form scrolls.
 --}}
 <style>
-    :is(.sfk-form, .sfk-detail) {
+    .sfk-form {
         --sfk-form-width: 1564px; /* the 1,500 px canvas of the layouts + the sheet's padding */
         --sfk-form-ground: #f3f3fe;
         --sfk-form-band: #e5e7f2;
@@ -34,15 +34,15 @@
 
     /* ---- the ground and the sheet --------------------------------------------------------------------------------- */
     /* the ground starts right under the breadcrumb */
-    :is(.sfk-form, .sfk-detail) .fi-page-header-main-ctn {
+    .sfk-form .fi-page-header-main-ctn {
         row-gap: 0;
     }
 
-    :is(.sfk-form, .sfk-detail) .fi-page-main {
+    .sfk-form .fi-page-main {
         margin-top: 0;
     }
 
-    :is(.sfk-form, .sfk-detail) .fi-page-content {
+    .sfk-form .fi-page-content {
         row-gap: 0;
         background: var(--sfk-form-ground);
     }
@@ -93,52 +93,52 @@
     }
 
     /* the cards of the form: one sheet under the title band */
-    :is(.sfk-form, .sfk-detail) .fi-page-content :is(.fi-sc, .kt-record-tabbed):has(> .fi-grid-col > .fi-sc-component > .kt-record, > .fi-grid-col > .kt-record) {
+    .sfk-form .fi-page-content :is(.fi-sc, .kt-record-tabbed):has(> .fi-grid-col > .fi-sc-component > .kt-record, > .fi-grid-col > .kt-record) {
         row-gap: 0;
     }
 
-    :is(.sfk-form, .sfk-detail) .fi-page-content .kt-record>.fi-section:not(.fi-section-not-contained) {
+    .sfk-form .fi-page-content .kt-record>.fi-section:not(.fi-section-not-contained) {
         border-radius: 0;
         background: var(--sfk-surface);
         box-shadow: var(--sfk-form-shadow) !important;
     }
 
-    :is(.sfk-form, .sfk-detail) .fi-page-content .fi-grid-col:last-child>.fi-sc-component>.kt-record>.fi-section:not(.fi-section-not-contained) {
+    .sfk-form .fi-page-content .fi-grid-col:last-child>.fi-sc-component>.kt-record>.fi-section:not(.fi-section-not-contained) {
         border-radius: 0 0 var(--sfk-form-radius) var(--sfk-form-radius);
     }
 
-    :is(.sfk-form, .sfk-detail) .fi-page-content .kt-record>.fi-section:not(.fi-section-not-contained)>.fi-section-content-ctn>.fi-section-content {
+    .sfk-form .fi-page-content .kt-record>.fi-section:not(.fi-section-not-contained)>.fi-section-content-ctn>.fi-section-content {
         row-gap: 22px;
         padding: 14px var(--sfk-form-pad) 22px;
     }
 
-    :is(.sfk-form, .sfk-detail) .fi-page-content .fi-grid-col:first-child>.fi-sc-component>.kt-record>.fi-section:not(.fi-section-not-contained)>.fi-section-content-ctn>.fi-section-content {
+    .sfk-form .fi-page-content .fi-grid-col:first-child>.fi-sc-component>.kt-record>.fi-section:not(.fi-section-not-contained)>.fi-section-content-ctn>.fi-section-content {
         padding-top: 28px;
     }
 
-    :is(.sfk-form, .sfk-detail) .fi-page-content .fi-grid-col:last-child>.fi-sc-component>.kt-record>.fi-section:not(.fi-section-not-contained)>.fi-section-content-ctn>.fi-section-content {
+    .sfk-form .fi-page-content .fi-grid-col:last-child>.fi-sc-component>.kt-record>.fi-section:not(.fi-section-not-contained)>.fi-section-content-ctn>.fi-section-content {
         padding-bottom: 36px;
     }
 
     /* a form with tabs (01's 基本情報 | 仕入先情報): the tabs are the top of the sheet under its title band */
-    :is(.sfk-form, .sfk-detail) .kt-record-tabs {
+    .sfk-form .kt-record-tabs {
         padding: 8px var(--sfk-form-pad) 0;
         background: var(--sfk-surface);
         box-shadow: var(--sfk-form-shadow);
     }
 
-    :is(.sfk-form, .sfk-detail) .kt-record-tabbed .kt-record>.fi-section:not(.fi-section-not-contained)>.fi-section-content-ctn>.fi-section-content {
+    .sfk-form .kt-record-tabbed .kt-record>.fi-section:not(.fi-section-not-contained)>.fi-section-content-ctn>.fi-section-content {
         padding-top: 24px;
     }
 
-    :is(.sfk-form, .sfk-detail) .kt-record .fi-grid {
+    .sfk-form .kt-record .fi-grid {
         column-gap: 20px;
         row-gap: 20px;
     }
 
     /* ---- the section bands ----------------------------------------------------------------------------------------- */
-    :is(.sfk-form, .sfk-detail) .kt-record .fi-sc>.fi-grid-col :is(.kt-record-label, .sfk-order-label),
-    :is(.sfk-form, .sfk-detail) .kt-record .sfk-order-bag-head {
+    .sfk-form .kt-record .fi-sc>.fi-grid-col :is(.kt-record-label, .sfk-order-label),
+    .sfk-form .kt-record .sfk-order-bag-head {
         display: flex;
         align-items: center;
         gap: 10px;
@@ -157,20 +157,20 @@
         scroll-margin-top: 72px;
     }
 
-    :is(.sfk-form, .sfk-detail) .kt-record :is(.kt-record-label, .sfk-order-label)::before {
+    .sfk-form .kt-record :is(.kt-record-label, .sfk-order-label)::before {
         display: none;
     }
 
     /* the first band of a card has the card's padding above it */
-    :is(.sfk-form, .sfk-detail) .kt-record .fi-sc>.fi-grid-col:first-child :is(.kt-record-label, .sfk-order-label),
-    :is(.sfk-form, .sfk-detail) .kt-record .fi-sc>.fi-grid-col:first-child>.sfk-order-bag-head {
+    .sfk-form .kt-record .fi-sc>.fi-grid-col:first-child :is(.kt-record-label, .sfk-order-label),
+    .sfk-form .kt-record .fi-sc>.fi-grid-col:first-child>.sfk-order-bag-head {
         margin-top: 0;
         padding-top: 12px;
         border-top: 0;
     }
 
     /* 製 袋・製 本・他 加 工 with its fold button: the band is the pair's */
-    :is(.sfk-form, .sfk-detail) .kt-record .sfk-order-bag-head .sfk-order-label {
+    .sfk-form .kt-record .sfk-order-bag-head .sfk-order-label {
         width: auto;
         margin: 0;
         padding: 0;
@@ -180,7 +180,7 @@
     }
 
     /* a heading straight after another (e.g. two notes): its plain sub-heading */
-    :is(.sfk-form, .sfk-detail) .kt-record .fi-sc>.fi-grid-col:has(.kt-record-label)+.fi-grid-col .kt-record-label {
+    .sfk-form .kt-record .fi-sc>.fi-grid-col:has(.kt-record-label)+.fi-grid-col .kt-record-label {
         margin: -8px 0 0;
         padding: 0;
         border: 0;
@@ -190,7 +190,7 @@
     }
 
     /* headings inside a section (刷版, 原価 of 04): semibold with a hairline to the right */
-    :is(.sfk-form, .sfk-detail) .sfk-order-sublabel {
+    .sfk-form .sfk-order-sublabel {
         display: flex;
         align-items: center;
         gap: 12px;
@@ -200,7 +200,7 @@
         font-weight: var(--sfk-fw-semibold);
     }
 
-    :is(.sfk-form, .sfk-detail) .sfk-order-sublabel::after {
+    .sfk-form .sfk-order-sublabel::after {
         content: "";
         flex: 1;
         height: 1px;
@@ -342,7 +342,7 @@
     }
 
     @media (max-width: 767px) {
-        :is(.sfk-form, .sfk-detail) {
+        .sfk-form {
             --sfk-form-pad: 16px;
         }
 

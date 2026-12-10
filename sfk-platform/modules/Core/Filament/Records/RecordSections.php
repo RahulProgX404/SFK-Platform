@@ -68,7 +68,8 @@ final class RecordSections
     {
         $section = Section::make($heading)
             ->schema(self::rows($rows, $make))
-            ->extraAttributes(['class' => 'kt-record'])
+            // a titled card (開発者用フィールド) keeps its frame on the record page's lists (detail-styles)
+            ->extraAttributes(['class' => $heading === null ? 'kt-record' : 'kt-record kt-record-titled'])
             ->columnSpanFull();
 
         return $collapsed ? $section->collapsed() : $section;

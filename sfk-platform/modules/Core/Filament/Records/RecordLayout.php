@@ -32,7 +32,8 @@ final class RecordLayout
 
         $components = [];
         foreach ($cells as $index => [$component, $px]) {
-            $components[] = ($component ?? Text::make(''))
+            // a legacy SPACER: empty room in the row (the record page's lists leave it out, detail-styles)
+            $components[] = ($component ?? Text::make('')->extraAttributes(['class' => 'kt-spacer']))
                 ->columnSpan(['default' => 'full', 'md' => $spans[$index]]);
         }
 

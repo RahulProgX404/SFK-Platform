@@ -31,6 +31,7 @@ use Modules\Core\Filament\AppPages\Concerns\Records\CommentsPanel;
 use Modules\Core\Filament\AppPages\Concerns\Records\HistoryPanel;
 use Modules\Core\Filament\AppPages\Concerns\Records\RecordExports;
 use Modules\Core\Filament\AppPages\Concerns\Records\RecordNavigation;
+use Modules\Core\Filament\Records\DetailGroups;
 use Modules\Core\Filament\Support\DeleteImpact;
 use Modules\Core\Filament\Support\GuardedDelete;
 use Modules\Core\Filament\Support\MenuButtons;
@@ -160,6 +161,11 @@ abstract class AppViewRecord extends ViewRecord
     public function infolist(Schema $schema): Schema
     {
         $schema = parent::infolist($schema);
+
+        // the record pages of the apps read as lists: one block per group heading (DetailGroups, detail-styles)
+        if (! $this->printMode && $this->isDetailPage()) {
+            DetailGroups::apply($schema->getComponents(withHidden: true));
+        }
 
         foreach ($schema->getFlatComponents(withHidden: true) as $component) {
             if ($component instanceof Entry) {
