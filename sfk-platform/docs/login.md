@@ -28,7 +28,9 @@ Upgrade of 2026-12-03 (request: `../login.md`). The users, passwords, `web` guar
 One card, two steps — no tabs:
 
 1. **アカウントを選択**: big name buttons of the accounts this browser used (best first, up to 6, × removes one),
-   他のアカウント opens the search and the full list (open at once when the browser has no history),
+   他のアカウント opens the search and the full list. A browser with no history (never signed in here, nothing
+   remembered) gets only the search box, open at once: no name is shown — or asked from the server — until something is
+   typed (user 2026-12-10),
    「この端末の履歴を消去」. A browser that remembered exactly one account skips this step.
 2. **Password**: the chosen person (avatar, name, ログインID), the password field (focused, 👁 toggle), one big
    ログイン button, 「この端末に記憶する」 (ticked by default; a remembered account keeps its choice) and

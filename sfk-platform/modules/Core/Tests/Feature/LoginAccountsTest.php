@@ -185,3 +185,11 @@ it('keeps the browser history to hints: no password, session or token is stored'
         ->and(preg_replace("/password\\.value (= ''|=== '')/", '', $picker))->not->toContain('password.value')
         ->and($picker)->not->toMatch('/pending\([^)]*password/');
 });
+
+it('shows a browser that never signed in no names until something is typed (user 2026-12-10)', function () {
+    $picker = file_get_contents(base_path('modules/Core/Resources/views/auth/account-picker.blade.php'));
+
+    // no history and nothing typed: the list is not even asked for, and nothing is drawn in it
+    expect($picker)->toContain("if (state.query === '' && known.length === 0) {")
+        ->toContain("if (!hasHistory && state.query === '') {");
+});

@@ -5,7 +5,9 @@
     1. アカウントを選択 — big name buttons: first the accounts this browser used (its own history,
        core::auth.account-history-script, best first: remembered, then recent / frequent), then 他のアカウント (search by
        氏名, ふりがな / フリガナ, romaji, 社員番号 / 作業員コード or ログインID — GET /login/accounts, Core LoginDirectory:
-       debounced, the older request cancelled, 30 at a time). Without a history the search and the list open at once.
+       debounced, the older request cancelled, 30 at a time). Without a history the search box opens at once, but no
+       name is shown — nor asked from the server — until something is typed (user 2026-12-10: a browser that never
+       signed in does not see the list of users).
     2. パスワード — the chosen person, the password field (focused) and one big ログイン button; 別のアカウント goes back.
        A browser that remembered exactly one account opens here directly.
 
@@ -416,6 +418,12 @@
                     return;
                 }
 
+                /* a browser that never signed in (no history, nothing remembered) sees names only for what is typed */
+                if (!hasHistory && state.query === '') {
+                    more.hidden = true;
+                    return;
+                }
+
                 const shown = new Set(state.query ? [] : used.slice(0, MAX_TILES).map((account) => account.id));
                 const matches = [...(state.query ? used : used.slice(MAX_TILES)), ...state.results]
                     .filter((account) => account.id !== current && !shown.has(account.id));
@@ -437,6 +445,12 @@
                 const known = [...(old ? [old] : []), ...historyIds().filter((id) => id !== old)].slice(0, 10);
                 if (known.length) {
                     params.set('known', known.join(','));
+                }
+                /* nothing typed and no history: there is nothing to show, so nothing is asked */
+                if (state.query === '' && known.length === 0) {
+                    Object.assign(state, { known: [], results: [], next: null, loaded: true, failed: false });
+                    render();
+                    return;
                 }
 
                 fetch(endpoint + '?' + params.toString(), {
