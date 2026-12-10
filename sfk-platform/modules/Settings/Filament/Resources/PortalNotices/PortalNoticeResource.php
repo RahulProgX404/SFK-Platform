@@ -9,6 +9,7 @@ use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -19,6 +20,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Modules\Core\Domain\Portal\PortalNoticeAudience;
 use Modules\Core\Filament\Support\RichEditorTools;
 use Modules\Core\Models\PortalNotice;
 use Modules\Settings\Filament\NavigationGroup;
@@ -27,8 +29,9 @@ use UnitEnum;
 
 /**
  * お知らせ of /portal (user, 2026-12-08): administrators add the company's important notices here — 重要 (red mark),
- * 固定 (always first), 掲載開始 / 掲載終了. Every signed-in employee reads them on /portal (Core PortalNotices), which
- * links here (管理 / お知らせを追加) for administrators.
+ * 固定 (always first), 掲載開始 / 掲載終了 and 公開先 (user, 2026-12-10): 社内 notices are read by every signed-in employee on
+ * /portal (Core PortalNotices, which links here — 管理 / お知らせを追加 — for administrators), 取引先 ones by the
+ * 取引先ポータル's accounts on /partner/notices, 全員 ones on both.
  */
 final class PortalNoticeResource extends Resource
 {
@@ -64,6 +67,12 @@ final class PortalNoticeResource extends Resource
                     ->label('タイトル')
                     ->required()
                     ->maxLength(120),
+                Radio::make('audience')
+                    ->label('公開先')
+                    ->options(PortalNoticeAudience::options())
+                    ->default(PortalNoticeAudience::Company->value)
+                    ->inline()
+                    ->required(),
                 RichEditor::make('body')
                     ->label('本文')
                     ->tools(RichEditorTools::tools())
@@ -117,6 +126,15 @@ final class PortalNoticeResource extends Resource
                     ->label('タイトル')
                     ->searchable()
                     ->limit(60),
+                TextColumn::make('audience')
+                    ->label('公開先')
+                    ->formatStateUsing(fn (PortalNoticeAudience $state): string => $state->label())
+                    ->badge()
+                    ->color(fn (PortalNoticeAudience $state): string => match ($state) {
+                        PortalNoticeAudience::Company => 'gray',
+                        PortalNoticeAudience::Partners => 'warning',
+                        PortalNoticeAudience::Everyone => 'info',
+                    }),
                 IconColumn::make('is_important')
                     ->label('重要')
                     ->boolean()

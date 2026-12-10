@@ -3,6 +3,7 @@
 @php
     /** @var array<string, mixed> $summary */
     /** @var \Modules\PartnerPortal\Models\PartnerThread|null $thread */
+    /** @var list<\Modules\PartnerPortal\Application\NoticeEntry> $notices */
     use Modules\PartnerPortal\Domain\OrderStage;
     $hour = (int) now()->format('G');
     $greeting = match (true) {
@@ -29,9 +30,9 @@
         </div>
     </section>
 
-    @foreach ($summary['notices'] as $notice)
-        @if ($notice->is_important)
-            <a href="{{ route('partner.notices.show', $notice) }}" class="pp-alert is-danger">
+    @foreach ($notices as $notice)
+        @if ($notice->isImportant)
+            <a href="{{ $notice->url() }}" class="pp-alert is-danger">
                 <strong>【重要】{{ $notice->title }}</strong>
             </a>
         @endif
@@ -170,15 +171,15 @@
                 <h2>お知らせ</h2>
                 <a href="{{ route('partner.notices') }}">すべて表示</a>
             </header>
-            @if ($summary['notices']->isEmpty())
+            @if ($notices === [])
                 <p class="pp-empty">お知らせはありません。</p>
             @else
                 <ul class="pp-list">
-                    @foreach ($summary['notices'] as $notice)
+                    @foreach ($notices as $notice)
                         <li>
-                            <a href="{{ route('partner.notices.show', $notice) }}" @class(['pp-row', 'is-important' => $notice->is_important])>
+                            <a href="{{ $notice->url() }}" @class(['pp-row', 'is-important' => $notice->isImportant])>
                                 <span class="pp-row-main"><strong>{{ $notice->title }}</strong></span>
-                                <span class="pp-row-side">{{ $notice->published_at->format('Y/m/d') }}</span>
+                                <span class="pp-row-side">{{ $notice->publishedAt->format('Y/m/d') }}</span>
                             </a>
                         </li>
                     @endforeach

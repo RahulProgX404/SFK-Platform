@@ -1,7 +1,7 @@
 @extends('partner-portal::layout')
 
 @php
-    /** @var \Modules\PartnerPortal\Models\PartnerNotice $notice */
+    /** @var \Modules\PartnerPortal\Models\PartnerNotice|\Modules\Core\Models\PortalNotice $notice */
 @endphp
 
 @section('title', $notice->title)

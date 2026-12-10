@@ -9,16 +9,19 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 use Modules\Core\Application\Cache\OutsideDataCache;
+use Modules\Core\Domain\Portal\PortalNoticeAudience;
 
 /**
- * A お知らせ of /portal (user, 2026-12-08): written by administrators (共通管理 → お知らせ), shown to every signed-in
- * employee from 掲載開始 until 掲載終了 — 重要 ones with a red mark, 固定 ones first. See PortalNotices.
+ * A お知らせ of /portal (user, 2026-12-08): written by administrators (共通管理 → お知らせ), shown from 掲載開始 until
+ * 掲載終了 — 重要 ones with a red mark, 固定 ones first — to its 公開先 (user, 2026-12-10): 社内 = every signed-in employee
+ * on /portal (PortalNotices), 取引先 = the 取引先ポータル's お知らせ, 全員 = both.
  *
  * @property int $id
  * @property string $title
  * @property string|null $body rich text (HTML of the editor)
  * @property bool $is_important
  * @property bool $is_pinned
+ * @property PortalNoticeAudience $audience
  * @property Carbon $published_at
  * @property Carbon|null $expires_at
  * @property int|null $created_by
@@ -27,12 +30,13 @@ use Modules\Core\Application\Cache\OutsideDataCache;
  */
 final class PortalNotice extends Model implements OutsideDataCache
 {
-    protected $fillable = ['title', 'body', 'is_important', 'is_pinned', 'published_at', 'expires_at'];
+    protected $fillable = ['title', 'body', 'is_important', 'is_pinned', 'audience', 'published_at', 'expires_at'];
 
     /** @var array<string, mixed> */
     protected $attributes = [
         'is_important' => false,
         'is_pinned' => false,
+        'audience' => 'company',
     ];
 
     protected static function booted(): void
@@ -53,6 +57,7 @@ final class PortalNotice extends Model implements OutsideDataCache
         return [
             'is_important' => 'boolean',
             'is_pinned' => 'boolean',
+            'audience' => PortalNoticeAudience::class,
             'published_at' => 'datetime',
             'expires_at' => 'datetime',
         ];

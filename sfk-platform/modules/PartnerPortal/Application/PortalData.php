@@ -14,7 +14,6 @@ use Modules\PartnerPortal\Domain\DocumentPublication;
 use Modules\PartnerPortal\Domain\OrderStage;
 use Modules\PartnerPortal\Domain\PaymentState;
 use Modules\PartnerPortal\Domain\PaymentTerms;
-use Modules\PartnerPortal\Models\PartnerNotice;
 use Modules\Purchasing\Models\PayableMonth;
 use Modules\Purchasing\Models\PaymentLine;
 use Modules\Purchasing\Models\Purchase;
@@ -266,9 +265,6 @@ final class PortalData
                 $summary['payable'] = PayableMonth::query()->where('supplier_id', $partner->id)->orderByDesc('year_month')->value('closing_balance');
             }
         }
-
-        $summary['notices'] = PartnerNotice::query()->visibleTo($partner)
-            ->orderByDesc('is_important')->orderByDesc('published_at')->limit(3)->get();
 
         return $summary;
     }

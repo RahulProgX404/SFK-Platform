@@ -1,7 +1,7 @@
 @extends('partner-portal::layout')
 
 @php
-    /** @var \Illuminate\Contracts\Pagination\LengthAwarePaginator<int, \Modules\PartnerPortal\Models\PartnerNotice> $notices */
+    /** @var \Illuminate\Contracts\Pagination\LengthAwarePaginator<int, \Modules\PartnerPortal\Application\NoticeEntry> $notices */
 @endphp
 
 @section('title', 'お知らせ')
@@ -21,11 +21,12 @@
             <ul class="pp-list">
                 @foreach ($notices as $notice)
                     <li>
-                        <a href="{{ route('partner.notices.show', $notice) }}" @class(['pp-row', 'is-important' => $notice->is_important])>
+                        <a href="{{ $notice->url() }}" @class(['pp-row', 'is-important' => $notice->isImportant])>
                             <span class="pp-row-main">
-                                <strong>@if ($notice->is_important)【重要】@endif{{ $notice->title }}</strong>
+                                <strong>@if ($notice->isImportant)【重要】@endif{{ $notice->title }}</strong>
+                                @if ($notice->isNew)<span class="pp-badge is-info">新着</span>@endif
                             </span>
-                            <span class="pp-row-side">{{ $notice->published_at->format('Y/m/d') }}</span>
+                            <span class="pp-row-side">{{ $notice->publishedAt->format('Y/m/d') }}</span>
                         </a>
                     </li>
                 @endforeach

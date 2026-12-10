@@ -286,7 +286,8 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
   利用可能なダッシュボード are for administrators (user's decision, 2026-11).
 - /portal (user 2026-12-08): only the greeting (with a button per dashboard) and ONE お知らせ section — a list of
   `Core\Models\PortalNotice` (重要 / 固定 / 掲載開始・終了, read through `PortalNotices::visible()`, ReferenceCache),
-  edited by administrators in 共通管理 → 会社設定 → お知らせ (`PortalNoticeResource`). No other cards there.
+  edited by administrators in 共通管理 → 会社設定 → お知らせ (`PortalNoticeResource`). No other cards there. 公開先 (user
+  2026-12-10, `PortalNoticeAudience`): 社内 = /portal only, 取引先 = the 取引先ポータル's お知らせ only, 全員 = both.
 - 取引先ポータル (PartnerPortal module, `docs/partner-portal.md`, user 2026-12-08): customers / suppliers sign in at
   `/partner` with `partner_accounts` (guard `partner`) — never `users`, never a Filament panel. Every portal read is
   narrowed to the signed-in 取引先 (`PortalData`; another 取引先's id = 404), shows only published 納品書 / 請求書
@@ -294,7 +295,10 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
   any administrator from /erp → 取引先ポータル (PP-05). Portal 通知 go through `PartnerNotifier` with once-keys; staff
   通知 through Core `Notifier`. Real time = `PortalPulse` (session-less, signed, cache only). Accounts are added by administrators on the 取引先's page
   (tab 取引先ポータル, Core `RecordActions` + `RecordTabs`) with a first password the person must replace at the first
-  sign-in — no invitations or e-mailed resets. Its pages use their own
+  sign-in — no invitations or e-mailed resets. A browser is signed in to one side at a time (user 2026-12-10): /login
+  and /partner/login are closed while the other side is signed in (Core `SignInSides`, `SignedOutElsewhere`); the
+  portal's return address is its own session key, never `url.intended`. A sign-in with a 新着 お知らせ (`NoticeFeed`,
+  `notices_seen_at`) opens /partner/notices. Its pages use their own
   static stylesheet / script (`Resources/assets`), not the Filament theme.
 - The home of a dashboard (/erp, Core `PortalPage`; bug.md 2026-11-05, `../design_ref/Dashboard.png`) is the dashboard:
   ダッシュボード with 全体 | 個人 (page filter `scope`), the period (date button → page filters `from` / `to`) and

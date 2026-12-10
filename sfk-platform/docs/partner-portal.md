@@ -13,7 +13,7 @@ down to the greeting and one お知らせ section that administrators fill.
 | Company administrators (`user_type` 管理者 / システム管理者) | 01. 取引先マスタ → the 取引先's page → tab 取引先ポータル (`PartnerAccountsTab`) | its accounts: 追加 (with the first password), 編集, パスワードを再設定, ロックを解除, 停止 / 再開, 削除 |
 | Company administrators | /erp → システム → 取引先ポータル (`PartnerPortalPage`) | メッセージ (all chats, 返信待ち first), アカウント (every account with its state, linked to its 取引先's page), お知らせ to 取引先, アクセス履歴 |
 | Every staff user | `/portal` | greeting + お知らせ (`portal_notices`), buttons to their dashboards |
-| Company administrators | 共通管理 → 会社設定 → お知らせ (`PortalNoticeResource`) | お知らせ of `/portal`: 重要, 固定, 掲載開始 / 掲載終了 |
+| Company administrators | 共通管理 → 会社設定 → お知らせ (`PortalNoticeResource`) | お知らせ with 公開先 社内 (`/portal`) / 取引先 (`/partner/notices`) / 全員 (both): 重要, 固定, 掲載開始 / 掲載終了 |
 
 ## Rules
 
@@ -34,7 +34,11 @@ down to the greeting and one お知らせ section that administrators fill.
   通知設定) once until one of them reads the chat. The 取引先 gets a portal 通知 once until it reads the chat. Files are
   stored on `Uploads::disk()` and served with `sandbox` CSP; only bitmap images are shown inline.
 - **PP-06 お知らせ to 取引先.** Audience: 全取引先 / 得意先 / 仕入先 / one 取引先, with 重要 and a 掲載期間. A 通知 goes out
-  at 掲載開始 (on save, or `partner-portal:notify` every 5 minutes for later dates).
+  at 掲載開始 (on save, or `partner-portal:notify` every 5 minutes for later dates). The portal's お知らせ also lists the
+  notices of 共通管理 → お知らせ whose 公開先 is 取引先 or 全員 (user 2026-12-10; `NoticeFeed`, one UNION ALL query;
+  `/partner/notices/company/{id}`), but those send no portal 通知. A notice published or written after the account last
+  opened お知らせ (`partner_accounts.notices_seen_at`) is 新着. A sign-in with a 新着 notice opens `/partner/notices`
+  (also at the end of the first sign-in's パスワードの変更); without one it opens the page asked for, else `/partner`.
 - **PP-07 Billing per account.** 請求・支払情報を表示 (`can_view_billing`) per account. Without it the account sees no
   請求書, 取引明細, お支払い or amounts due, and gets no billing 通知. The ordering staff of a customer may see their
   orders and 納品書 without the money.
@@ -48,6 +52,10 @@ down to the greeting and one お知らせ section that administrators fill.
   not even with the right password, until an administrator presses ロックを解除 on the 取引先's page. The second
   failure warns that one more locks it; a successful sign-in starts the count again. Administrators get the Core
   通知 `core.login.locked`. The same lock applies to 管理者 / 従業員 (docs/login.md).
+- **PP-11 One side at a time (user 2026-12-10, Core `SignInSides` + `SignedOutElsewhere`).** A browser signed in as
+  staff cannot open `/partner/login` (it goes to `/portal`), and one signed in to the portal cannot open `/login` or
+  `/login/admin` (it goes to `/partner`). The other login opens after the logout. The portal keeps its own return
+  address (`partner.url.intended`), never Laravel's `url.intended` of the staff login.
 - **PP-08 Access log.** Sign-ins, PDF downloads and CSV exports go to `partner_access_logs` (アクセス履歴), written
   after the response. `partner-portal:prune` deletes entries after a year.
 
@@ -79,7 +87,8 @@ aggregate queries. PDFs use the attached 帳票 PDF when one exists, else they a
 1. `php artisan migrate` (tables `portal_notices`, `partner_accounts`,
    `partner_threads`, `partner_messages`, `partner_notices`, `partner_notifications`, `partner_access_logs`; the
    existing お知らせ of `dashboard_portals` is copied into `portal_notices`; 2026-12-09: `must_change_password`,
-   `failed_login_attempts`, `locked_at` on `partner_accounts` and `users`, the reset-token table dropped).
+   `failed_login_attempts`, `locked_at` on `partner_accounts` and `users`, the reset-token table dropped; 2026-12-10:
+   `portal_notices.audience` (existing notices = 社内) and `partner_accounts.notices_seen_at`).
 2. `.env`: `PARTNER_PORTAL_COMPANY_NAME`, `_POSTAL_CODE`, `_ADDRESS`, `_PHONE`, `_FAX` (header, e-mails, PDFs). Mail
    is only needed for the e-mail copy of portal 通知.
 3. The scheduler runs `partner-portal:notify` (every 5 minutes) and `partner-portal:prune` (daily).

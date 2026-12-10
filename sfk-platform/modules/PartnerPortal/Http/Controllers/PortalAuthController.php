@@ -13,6 +13,7 @@ use Illuminate\View\View;
 use Modules\Core\Application\Auth\LoginLock;
 use Modules\MasterData\Filament\Resources\Partners\PartnerResource;
 use Modules\PartnerPortal\Application\AccessLog;
+use Modules\PartnerPortal\Application\NoticeFeed;
 use Modules\PartnerPortal\Application\PartnerAccounts;
 use Modules\PartnerPortal\Http\Middleware\AuthenticatePartner;
 use Modules\PartnerPortal\Models\PartnerAccessLog;
@@ -24,7 +25,8 @@ use Modules\PartnerPortal\Models\PartnerAccount;
  * 2026-12-09, as ユーザー管理 for the staff); a password set there is replaced by the person at the first sign-in
  * (パスワードの変更, `must_change_password`). 3 wrong passwords in a row lock the account (Core LoginLock) until an
  * administrator unlocks it; the administrators are told. Rate limited too (`partner-login`: per address and per IP).
- * There is no self-service reset: a forgotten password is reset by the company.
+ * There is no self-service reset: a forgotten password is reset by the company. After the sign-in: お知らせ when there
+ * is a 新着 one (NoticeFeed, user 2026-12-10), else the page asked for, else the home page.
  */
 final class PortalAuthController
 {
@@ -43,7 +45,7 @@ final class PortalAuthController
         return view('partner-portal::auth.login');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, NoticeFeed $notices): RedirectResponse
     {
         $data = $request->validate([
             'email' => ['required', 'email', 'max:191'],
@@ -97,6 +99,11 @@ final class PortalAuthController
             return redirect()->route('partner.password.change');
         }
 
+        // a 新着 お知らせ is read first (user 2026-12-10)
+        if ($notices->hasNew($account, $account->partner)) {
+            return redirect()->route('partner.notices');
+        }
+
         return redirect()->to(is_string($intended) && $intended !== '' ? $intended : route('partner.home'));
     }
 
@@ -120,7 +127,7 @@ final class PortalAuthController
         return view('partner-portal::auth.change', ['account' => $account]);
     }
 
-    public function change(Request $request, PartnerAccounts $accounts): RedirectResponse
+    public function change(Request $request, PartnerAccounts $accounts, NoticeFeed $notices): RedirectResponse
     {
         $account = $request->user('partner');
         if (! $account instanceof PartnerAccount || ! $account->must_change_password) {
@@ -142,7 +149,10 @@ final class PortalAuthController
         $accounts->changeOwnPassword($account, $data['password']);
         $request->session()->regenerate();
 
-        return redirect()->route('partner.home')->with('status', 'パスワードを変更しました。');
+        // the end of the first sign-in: お知らせ when there is a 新着 one, as after every sign-in
+        $next = $notices->hasNew($account, $account->partner) ? 'partner.notices' : 'partner.home';
+
+        return redirect()->route($next)->with('status', 'パスワードを変更しました。');
     }
 
     /** The 取引先's page, where ロック解除 is (tab 取引先ポータル). */

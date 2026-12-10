@@ -8,10 +8,12 @@ use Closure;
 use Filament\Forms\Components\RichEditor\RichContentRenderer;
 use Illuminate\Support\Carbon;
 use Modules\Core\Application\Cache\ReferenceCache;
+use Modules\Core\Domain\Portal\PortalNoticeAudience;
 use Modules\Core\Models\PortalNotice;
 
 /**
- * The お知らせ section of /portal (user, 2026-12-08): the notices shown now — 固定 first, then 重要, then the newest —
+ * The お知らせ section of /portal (user, 2026-12-08): the notices for the staff (公開先 社内 / 全員, user 2026-12-10) shown
+ * now — 固定 first, then 重要, then the newest —
  * read through the reference cache (no query on a visit; a change of a notice bumps it, CoreServiceProvider), at most
  * LIMIT of them.
  */
@@ -47,7 +49,8 @@ final class PortalNotices
     public static function visible(?Carbon $now = null): array
     {
         $now ??= now();
-        $notices = ReferenceCache::rememberModels('portal-notices', PortalNotice::class, fn () => PortalNotice::query()
+        $notices = ReferenceCache::rememberModels('portal-notices.staff', PortalNotice::class, fn () => PortalNotice::query()
+            ->whereIn('audience', PortalNoticeAudience::staffValues())
             ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
             ->orderByDesc('is_pinned')
             ->orderByDesc('is_important')

@@ -10,6 +10,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Modules\Core\Application\Auth\SignInSides;
 use Modules\Core\Application\Notifications\NotificationKind;
 use Modules\Core\Application\Notifications\NotificationKinds;
 use Modules\Core\Filament\Records\RecordActions;
@@ -60,6 +61,9 @@ final class PartnerPortalServiceProvider extends ModuleServiceProvider
         ));
 
         ThemeAssets::extend('partner-portal::staff.styles');
+
+        // a browser signed in here cannot open the staff's /login, nor the other way round (user 2026-12-10)
+        SignInSides::register('partner', fn (): string => route('partner.home'));
 
         // 01. 取引先マスタ → 取引先ポータル: the accounts of the 取引先, managed by administrators (user 2026-12-09)
         PartnerAccountsTab::register($this->app->make(RecordTabs::class), $this->app->make(RecordActions::class));

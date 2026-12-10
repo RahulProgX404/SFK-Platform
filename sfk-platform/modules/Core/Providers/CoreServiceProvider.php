@@ -38,6 +38,7 @@ use Livewire\ComponentHookRegistry;
 use Modules\Core\Access\DashboardAccess;
 use Modules\Core\Application\Apps\AppDiscovery;
 use Modules\Core\Application\Auth\LoginLock;
+use Modules\Core\Application\Auth\SignInSides;
 use Modules\Core\Application\Cache\DataCache;
 use Modules\Core\Application\Cache\OutsideDataCache;
 use Modules\Core\Application\Cache\ReferenceCache;
@@ -139,6 +140,8 @@ final class CoreServiceProvider extends ModuleServiceProvider
         RecordLink::register();
         // the signed-in user through the reference cache, not one query on every request (config/auth.php)
         Auth::provider('sfk-eloquent', fn (Application $app, array $config): CachedUserProvider => new CachedUserProvider($app['hash'], $config['model']));
+        // one side signed in at a time: the staff's, else the modules' own (SignInSides)
+        SignInSides::register('web', fn (): string => route('core.portal'));
 
         // a change of the registry, the access rights, 一覧, 帳票 or the 会社カレンダー is read afresh on the next request (ReferenceCache)
         foreach ([BusinessApp::class, Space::class, AppPermission::class, SpacePermission::class, AppFieldPermission::class,

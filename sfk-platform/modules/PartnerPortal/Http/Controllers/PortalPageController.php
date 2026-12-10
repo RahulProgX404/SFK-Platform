@@ -7,6 +7,7 @@ namespace Modules\PartnerPortal\Http\Controllers;
 use Filament\Forms\Components\RichEditor\RichContentRenderer;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Modules\PartnerPortal\Application\NoticeFeed;
 use Modules\PartnerPortal\Application\PortalData;
 use Modules\PartnerPortal\Domain\OrderStage;
 use Modules\PartnerPortal\Http\Controllers\Concerns\ReadsPortalRequest;
@@ -15,13 +16,13 @@ use Modules\PartnerPortal\Models\PartnerThread;
 
 /**
  * The pages of the 取引先ポータル (docs/partner-portal.md): ホーム, 注文状況, 納品書, 請求書, 取引明細 (得意先), 納品実績,
- * お支払い (仕入先), お知らせ — each read through PortalData, narrowed to the signed-in 取引先.
+ * お支払い (仕入先), お知らせ — each read through PortalData (お知らせ: NoticeFeed), narrowed to the signed-in 取引先.
  */
 final class PortalPageController
 {
     use ReadsPortalRequest;
 
-    public function __construct(private readonly PortalData $data) {}
+    public function __construct(private readonly PortalData $data, private readonly NoticeFeed $notices) {}
 
     public function home(Request $request): View
     {
@@ -30,6 +31,7 @@ final class PortalPageController
 
         return view('partner-portal::portal.home', [
             'summary' => $this->data->summary($partner, $account->can_view_billing),
+            'notices' => $this->notices->latest($account, $partner, 3),
             'thread' => PartnerThread::query()->firstWhere('partner_id', $partner->id),
             'data' => $this->data,
         ]);
@@ -130,19 +132,31 @@ final class PortalPageController
         ]);
     }
 
+    /** お知らせ: 新着 marked against the last visit, which this one replaces. */
     public function notices(Request $request): View
     {
-        $partner = $this->partner($request);
+        $account = $this->account($request);
+        $notices = $this->notices->page($account, $this->partner($request));
+        $this->notices->markSeen($account);
 
-        return view('partner-portal::portal.notices', [
-            'notices' => PartnerNotice::query()->visibleTo($partner)->orderByDesc('is_important')->orderByDesc('published_at')->paginate(20),
-        ]);
+        return view('partner-portal::portal.notices', ['notices' => $notices]);
     }
 
     public function notice(Request $request, int $notice): View
     {
         $partner = $this->partner($request);
         $record = PartnerNotice::query()->visibleTo($partner)->whereKey($notice)->firstOrFail();
+
+        return view('partner-portal::portal.notice', [
+            'notice' => $record,
+            'html' => filled($record->body) ? RichContentRenderer::make($record->body)->toHtml() : null,
+        ]);
+    }
+
+    /** A notice of 共通管理 → お知らせ whose 公開先 is 取引先 or 全員 (user 2026-12-10). */
+    public function companyNotice(int $notice): View
+    {
+        $record = $this->notices->companyNotice($notice);
 
         return view('partner-portal::portal.notice', [
             'notice' => $record,

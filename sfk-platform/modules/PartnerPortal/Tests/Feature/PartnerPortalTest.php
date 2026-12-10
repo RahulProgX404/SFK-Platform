@@ -9,12 +9,17 @@
 use App\Models\User;
 use Filament\Facades\Filament;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Modules\Core\Application\Auth\LoginLock;
 use Modules\Core\Application\Files\Uploads;
+use Modules\Core\Application\Portal\PortalNotices;
+use Modules\Core\Domain\Portal\PortalNoticeAudience;
+use Modules\Core\Http\Middleware\SignedOutElsewhere;
+use Modules\Core\Models\PortalNotice;
 use Modules\MasterData\Filament\Resources\Partners\Pages\ViewPartner;
 use Modules\MasterData\Models\Partner;
 use Modules\Orders\Models\Order;
@@ -369,6 +374,72 @@ it('publishes a notice to its audience with a 通知 (PP-06)', function () {
     $this->actingAs($this->account, 'partner')->get('/partner')->assertSee('【重要】年末年始の営業');
     $this->get('/partner/notices/'.$notice->id)->assertOk()->assertSee('12/29〜1/4は休業です。');
     $this->actingAs($supplierAccount, 'partner')->get('/partner/notices/'.$notice->id)->assertNotFound();
+});
+
+it('signs in to one side at a time: staff and 取引先 log out before the other login opens (user 2026-12-10)', function () {
+    // signed in as staff: /partner/login sends to /portal, also its form
+    $this->actingAs($this->admin)->get('/partner/login')->assertRedirect('/portal')->assertSessionHas('status', SignedOutElsewhere::MESSAGE);
+    $this->post('/partner/login', ['email' => $this->account->email, 'password' => 'secret-123'])->assertRedirect('/portal');
+    $this->assertGuest('partner');
+
+    Auth::guard('web')->logout();
+    $this->get('/partner/login')->assertOk();
+
+    // signed in to the portal: the staff's login pages send to /partner
+    $this->post('/partner/login', ['email' => $this->account->email, 'password' => 'secret-123'])->assertRedirect('/partner');
+    $this->get('/login')->assertRedirect('/partner');
+    $this->post('/login/admin', ['email' => $this->admin->email, 'password' => 'password'])->assertRedirect('/partner');
+    $this->assertGuest('web');
+
+    $this->post('/partner/logout');
+    $this->get('/login')->assertOk();
+});
+
+it('shows a 共通管理 お知らせ by its 公開先: 社内 on /portal, 取引先 on the portal, 全員 on both (user 2026-12-10)', function () {
+    $company = PortalNotice::query()->create(['title' => '社内向けのお知らせ', 'audience' => PortalNoticeAudience::Company, 'published_at' => now()->subHour()]);
+    $partners = PortalNotice::query()->create(['title' => '取引先向けのお知らせ', 'body' => '<p>配送日の変更</p>', 'audience' => PortalNoticeAudience::Partners, 'published_at' => now()->subHour()]);
+    PortalNotice::query()->create(['title' => '全員へのお知らせ', 'audience' => PortalNoticeAudience::Everyone, 'published_at' => now()->subHour()]);
+    PortalNotice::query()->create(['title' => '来月のお知らせ', 'audience' => PortalNoticeAudience::Partners, 'published_at' => now()->addMonth()]);
+
+    expect(array_column(PortalNotices::visible(), 'title'))->toEqualCanonicalizing(['社内向けのお知らせ', '全員へのお知らせ']);
+
+    $this->actingAs($this->account, 'partner')->get('/partner/notices')->assertOk()
+        ->assertSee('取引先向けのお知らせ')->assertSee('全員へのお知らせ')
+        ->assertDontSee('社内向けのお知らせ')->assertDontSee('来月のお知らせ');
+    $this->get('/partner')->assertSee('取引先向けのお知らせ');
+    $this->get('/partner/notices/company/'.$partners->id)->assertOk()->assertSee('配送日の変更');
+    $this->get('/partner/notices/company/'.$company->id)->assertNotFound();
+});
+
+it('opens お知らせ after the sign-in while there is a 新着 one, else the home page (user 2026-12-10)', function () {
+    $login = fn () => $this->post('/partner/login', ['email' => $this->account->email, 'password' => 'secret-123']);
+
+    // no notice: the home page
+    $login()->assertRedirect('/partner');
+    $this->post('/partner/logout');
+
+    PortalNotice::query()->create(['title' => '全員へのお知らせ', 'audience' => PortalNoticeAudience::Everyone, 'published_at' => now()->subMinute()]);
+    $login()->assertRedirect('/partner/notices');
+    $this->get('/partner/notices')->assertOk()->assertSee('新着');
+    expect($this->account->refresh()->notices_seen_at)->not->toBeNull();
+    $this->post('/partner/logout');
+
+    // read: the home page again, until the next notice (the portal's own too)
+    $this->travel(1)->minutes();
+    $login()->assertRedirect('/partner');
+    $this->post('/partner/logout');
+
+    $this->travel(1)->minutes();
+    PartnerNotice::query()->create(['title' => '出荷のお知らせ', 'audience' => NoticeAudience::Customers]);
+    $login()->assertRedirect('/partner/notices');
+    $this->get('/partner/notices')->assertOk()->assertSee('出荷のお知らせ');
+    $this->post('/partner/logout');
+
+    // a notice of the company only, or of suppliers only, is not for this customer
+    $this->travel(1)->minutes();
+    PortalNotice::query()->create(['title' => '社内', 'audience' => PortalNoticeAudience::Company]);
+    PartnerNotice::query()->create(['title' => '仕入先のみ', 'audience' => NoticeAudience::Suppliers]);
+    $login()->assertRedirect('/partner');
 });
 
 it('tells the customer when a 納品書 is published, once', function () {

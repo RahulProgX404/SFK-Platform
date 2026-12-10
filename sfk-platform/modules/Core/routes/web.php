@@ -10,6 +10,7 @@ use Modules\Core\Http\Controllers\PasswordController;
 use Modules\Core\Http\Controllers\PortalController;
 use Modules\Core\Http\Controllers\ThemeAssetController;
 use Modules\Core\Http\Middleware\EnsurePasswordIsChanged;
+use Modules\Core\Http\Middleware\SignedOutElsewhere;
 
 // The panels' stylesheet and script and Filament's stylesheet (versioned, kept by the browser) — the same for everyone,
 // so without the web middleware: no session, no signed-in user, no database.
@@ -37,9 +38,12 @@ Route::redirect('/', '/portal')->name('home');
 
 // The single login page of the whole system; dashboards have none of their own. 従業員ログイン (account + password),
 // スーパー管理者 (e-mail address + password) and the accounts of the employee selector (cache only, no database).
-Route::get('login', [LoginController::class, 'create'])->name('login');
-Route::post('login', [LoginController::class, 'store'])->middleware('throttle:20,1')->name('login.store');
-Route::post('login/admin', [LoginController::class, 'storeAdmin'])->middleware('throttle:20,1')->name('login.admin');
+// Closed while the browser is signed in to the 取引先ポータル (SignInSides, user 2026-12-10).
+Route::middleware(SignedOutElsewhere::class.':web')->group(function (): void {
+    Route::get('login', [LoginController::class, 'create'])->name('login');
+    Route::post('login', [LoginController::class, 'store'])->middleware('throttle:20,1')->name('login.store');
+    Route::post('login/admin', [LoginController::class, 'storeAdmin'])->middleware('throttle:20,1')->name('login.admin');
+});
 Route::get('login/accounts', [LoginController::class, 'accounts'])->middleware('throttle:120,1')->name('login.accounts');
 Route::post('logout', [LoginController::class, 'destroy'])->name('logout');
 

@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Modules\Core\Http\Middleware\EnsurePasswordIsChanged;
+use Modules\Core\Http\Middleware\SignedOutElsewhere;
 use Modules\PartnerPortal\Http\Controllers\PortalAccountController;
 use Modules\PartnerPortal\Http\Controllers\PortalAssetController;
 use Modules\PartnerPortal\Http\Controllers\PortalAuthController;
@@ -27,8 +28,11 @@ Route::withoutMiddleware('web')->group(function (): void {
 });
 
 Route::prefix('partner')->name('partner.')->group(function (): void {
-    Route::get('login', [PortalAuthController::class, 'create'])->name('login');
-    Route::post('login', [PortalAuthController::class, 'store'])->middleware('throttle:partner-login')->name('login.store');
+    // closed while the browser is signed in as staff (/login): log out there first (SignInSides, user 2026-12-10)
+    Route::middleware(SignedOutElsewhere::class.':partner')->group(function (): void {
+        Route::get('login', [PortalAuthController::class, 'create'])->name('login');
+        Route::post('login', [PortalAuthController::class, 'store'])->middleware('throttle:partner-login')->name('login.store');
+    });
     Route::post('logout', [PortalAuthController::class, 'destroy'])->name('logout');
 
     Route::middleware(AuthenticatePartner::class)->group(function (): void {
@@ -67,6 +71,7 @@ Route::prefix('partner')->name('partner.')->group(function (): void {
         // お知らせ, 通知
         Route::get('notices', [PortalPageController::class, 'notices'])->name('notices');
         Route::get('notices/{notice}', [PortalPageController::class, 'notice'])->whereNumber('notice')->name('notices.show');
+        Route::get('notices/company/{notice}', [PortalPageController::class, 'companyNotice'])->whereNumber('notice')->name('notices.company');
         Route::get('notifications', [PortalAccountController::class, 'notifications'])->name('notifications');
         Route::get('notifications/{notification}', [PortalAccountController::class, 'openNotification'])->whereNumber('notification')->name('notifications.open');
         Route::post('notifications/read', [PortalAccountController::class, 'readAll'])->name('notifications.read');
