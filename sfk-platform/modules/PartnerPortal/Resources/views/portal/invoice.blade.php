@@ -23,6 +23,7 @@
     </div>
 
     <section class="pp-card">
+        <header class="pp-card-head"><h2>ご請求の内容</h2></header>
         <div class="pp-card-body">
             <dl class="pp-facts">
                 <div><dt>請求日</dt><dd>{{ $invoice->invoiced_on?->format('Y年n月j日') ?? '-' }}</dd></div>

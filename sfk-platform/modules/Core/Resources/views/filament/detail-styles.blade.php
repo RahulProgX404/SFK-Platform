@@ -3,12 +3,10 @@
     the print view), in the cached theme (ThemeAssets). After the user's receipt-like sample (image.png, 2026-12-10 —
     「詳細」 readable in a second):
     - the record is one white card on the page's grey ground, its title on top (core::filament.record-head);
-    - each group heading with its fields is one block (Records\DetailGroups): a bold title over a list of rows, the
-      label on the left and its value beside it — the labels in one column of their own width, so every value starts
-      at the same place close to its label, and a hairline under each row leads the eye across;
-    - the blocks of all the record's cards flow in columns across the card (3 on a wide screen, fewer on smaller ones),
-      a block never split; a block with a table (サブテーブル, 過去の受注履歴検索 …) spans the card, its rows in columns
-      around the table;
+    - each group heading with its fields is one block (Records\DetailGroups): a bold title (18px) across, its fields
+      under it in two columns as 「label ： value」 rows (user 2026-12-10: no lines, a colon, two columns) — the labels
+      (14px) left-aligned in a column of their own, the colons of all rows on one straight line at its end, every value
+      (16px, semibold) left-aligned right after them; tables and wide panels (サブテーブル, 過去の受注履歴検索 …) across the block;
     - an empty value is a quiet —; legacy SPACERs are left out; tables have a light header row.
 --}}
 <style>
@@ -17,9 +15,9 @@
         --sfk-detail-pad: 28px;
         --sfk-detail-radius: var(--sfk-radius);
         --sfk-detail-shadow: 0 1px 4px rgba(16, 24, 40, .08);
-        --sfk-detail-column: 400px;
-        --sfk-detail-column-gap: 56px;
-        --sfk-detail-label: 10.5em;
+        --sfk-detail-column: 460px;
+        --sfk-detail-column-gap: 80px;
+        --sfk-detail-label: 12.5em;
         --sfk-detail-table-head: #eff6f8;
         --sfk-detail-table-line: #e3eaed;
     }
@@ -98,14 +96,14 @@
         display: contents;
     }
 
-    /* ---- the blocks: the title across, the rows in columns under it (3 on a wide screen, fewer on smaller ones; a
-       column is read top to bottom, in the layout's order) ---------------------------------------------------------- */
+    /* ---- the blocks: the title across, the rows in two columns under it (one on a narrow screen; a column is read
+       top to bottom, in the layout's order) --------------------------------------------------------------------------- */
     .sfk-detail .sfk-detail-group {
         display: block;
         column-width: var(--sfk-detail-column);
-        column-count: 3;
+        column-count: 2;
         column-gap: var(--sfk-detail-column-gap);
-        padding: 20px 0 28px;
+        padding: 32px 0 36px;
         border-top: 1px solid var(--sfk-line);
     }
 
@@ -147,13 +145,13 @@
         align-items: center;
         gap: 12px;
         width: 100%;
-        margin: 0 0 8px;
+        margin: 0 0 12px;
         padding: 0;
         border: 0;
         border-radius: 0;
         background: none;
         color: var(--sfk-ink);
-        font-size: var(--sfk-fs-heading);
+        font-size: var(--sfk-fs-title);
         font-weight: var(--sfk-fw-bold);
         line-height: 1.4;
         letter-spacing: .02em;
@@ -177,15 +175,15 @@
     /* a title straight after another (e.g. two notes): its small sub-title */
     .sfk-detail .sfk-detail-group .fi-grid-col+.fi-grid-col .kt-record-label {
         margin-top: 4px;
-        font-size: var(--sfk-fs-label);
+        font-size: var(--sfk-fs-heading);
     }
 
     /* titles inside a block (刷版, 原価 of 04) */
     .sfk-detail .sfk-detail-group .sfk-order-sublabel {
         display: block;
-        margin: 14px 0 2px;
+        margin: 14px 0 4px;
         color: var(--sfk-ink);
-        font-size: var(--sfk-fs-label);
+        font-size: var(--sfk-fs-heading);
         font-weight: var(--sfk-fw-bold);
     }
 
@@ -193,14 +191,32 @@
         display: none;
     }
 
-    /* ---- the rows: label | value ---------------------------------------------------------------------------------- */
+    /* ---- the rows: 「label ： value」 (user 2026-12-10) — the labels left-aligned in a column of their own, the colons
+       of all rows on one straight line at its end, every value left-aligned right after them; no lines, the rows held
+       by their spacing ------------------------------------------------------------------------------------------------- */
     .sfk-detail .sfk-detail-group .fi-in-entry {
         display: grid;
         grid-template-columns: var(--sfk-detail-label) minmax(0, 1fr);
-        column-gap: 16px;
+        column-gap: 10px;
         align-items: baseline;
-        padding: 8px 0;
-        border-bottom: 1px solid var(--sfk-line-soft);
+        padding: 7px 0;
+        border: 0;
+    }
+
+    .sfk-detail .sfk-detail-group .fi-in-entry:not(.kt-subtable *)>.fi-in-entry-label-col {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+        text-align: start;
+    }
+
+    .sfk-detail .sfk-detail-group .fi-in-entry:not(.kt-subtable *)>.fi-in-entry-label-col::after {
+        content: "：";
+        flex: none;
+        color: var(--sfk-muted);
+        font-size: var(--sfk-fs-label);
+        line-height: 1.5;
     }
 
     .sfk-detail .sfk-detail-group .fi-in-entry-label-col,
@@ -228,7 +244,7 @@
         border-radius: 0;
         background: none;
         color: var(--sfk-ink);
-        font-size: var(--sfk-fs-body);
+        font-size: var(--sfk-fs-heading);
         font-weight: var(--sfk-fw-semibold);
         line-height: 1.5;
         font-variant-numeric: tabular-nums;
@@ -242,15 +258,26 @@
     }
 
     .sfk-detail .sfk-detail-group .fi-in-placeholder {
+        margin: 0;
         color: var(--sfk-subtle);
+        font-size: inherit;
         font-weight: var(--sfk-fw-regular);
+        line-height: inherit;
     }
 
     /* a table's entry: its name over the table, which keeps its own frame */
     .sfk-detail .sfk-detail-group .fi-in-entry:has(> .fi-in-entry-content-col .kt-subtable) {
         display: block;
         padding: 6px 0 4px;
-        border-bottom: 0;
+    }
+
+    .sfk-detail .sfk-detail-group .fi-in-entry:has(> .fi-in-entry-content-col .kt-subtable)>.fi-in-entry-label-col {
+        justify-content: flex-start;
+        text-align: start;
+    }
+
+    .sfk-detail .sfk-detail-group .fi-in-entry:has(> .fi-in-entry-content-col .kt-subtable)>.fi-in-entry-label-col::after {
+        content: none;
     }
 
     .sfk-detail .sfk-detail-group .fi-in-entry:has(> .fi-in-entry-content-col .kt-subtable) .fi-in-entry-label {

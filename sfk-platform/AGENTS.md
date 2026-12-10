@@ -150,10 +150,12 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
   record's title on top (`core::filament.record-head`; left out where the page has its own head,
   `AppViewRecord::showsRecordHead()`, e.g. 01's profile); each group heading with its rows is one block
   (`Records\DetailGroups`, applied in `AppViewRecord::infolist()` — only the grouping changes, never the entries, their
-  order or rights; forms and the print view keep the legacy rows): its title across, its fields as 「label | value」 rows
-  (labels in one column, value beside it, a hairline under each row) in up to 3 columns read top to bottom; tables and
+  order or rights; forms and the print view keep the legacy rows): its title (18px bold) across, its fields as 「label ： value」 rows
+  in two columns read top to bottom (user 2026-12-10: no lines, a colon, two columns) — labels (14px) left-aligned in
+  their own column, the colons of all rows on one straight line at its end, values (16px semibold) left-aligned after them; tables and
   wide panels across the block with a light header row (in place of the dark one there); empty is a quiet —; legacy
-  SPACERs (`kt-spacer`) are left out.
+  SPACERs (`kt-spacer`) are left out. The 取引先ポータル's record pages (注文 / 納品書 / 請求書, `.pp-facts` in its
+  `portal.css`) show their facts the same way.
 - 共通管理 (/settings) looks like 白石封筒 (user 2026-12-10): its home (`SettingsDashboard`) is drawn like the /erp
   dashboard (`sfk-dash-header`, widgets as `sfk-dash-cell` cards in the `sfk-dash` grid, styles in `settings::styles`);
   every other screen uses Settings `Concerns\HasCommonChrome` (breadcrumb home › group › screen › record with the

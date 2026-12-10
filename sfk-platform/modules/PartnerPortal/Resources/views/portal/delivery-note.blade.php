@@ -21,6 +21,7 @@
     </div>
 
     <section class="pp-card">
+        <header class="pp-card-head"><h2>納品書の内容</h2></header>
         <div class="pp-card-body">
             <dl class="pp-facts">
                 <div><dt>納品日</dt><dd>{{ $note->sold_on?->format('Y年n月j日') ?? '-' }}</dd></div>

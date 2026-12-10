@@ -210,11 +210,16 @@ a.pp-stat:hover { box-shadow: 0 0 0 1px #8fbdf0, 0 6px 18px rgba(29, 111, 216, .
 .pp-steps.is-compact li.is-done i::after { width: 4px; height: 7px; border-width: 0 1.5px 1.5px 0; }
 
 /* key / value lists of a record */
-.pp-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 24px; margin: 0; }
-.pp-facts div { min-width: 0; }
-.pp-facts dt { color: var(--sfk-ink); font-size: 13px; font-weight: 600; }
-.pp-facts dd { margin: 2px 0 0; color: var(--sfk-text); font-size: 14px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.pp-facts dd.is-strong { color: var(--sfk-ink); font-size: 18px; font-weight: 700; }
+/* a record's facts (ご注文内容, 納品書, 請求書) as on the company's record pages (core::filament.detail-styles, user
+   2026-12-10): 「label ： value」 rows in two columns read top to bottom, the labels left-aligned in a column of their own,
+   the colons on one straight line at its end, the values left-aligned after them; no lines (one column on phones) */
+.pp-facts { --pp-fact-label: 8em; column-count: 2; column-gap: 80px; margin: 0; }
+.pp-facts > div { display: grid; grid-template-columns: var(--pp-fact-label) minmax(0, 1fr); column-gap: 10px; align-items: baseline; padding: 7px 0; break-inside: avoid; }
+.pp-facts dt { display: flex; justify-content: space-between; gap: 8px; min-width: 0; color: var(--sfk-ink); font-size: 14px; font-weight: 400; line-height: 1.5; }
+.pp-facts dt::after { content: "："; flex: none; color: var(--sfk-muted); }
+.pp-facts dd { min-width: 0; margin: 0; color: var(--sfk-ink); font-size: 16px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.pp-facts dd.is-strong { font-size: 18px; font-weight: 700; }
+@media (max-width: 767px) { .pp-facts { --pp-fact-label: 7em; column-count: 1; } }
 
 /* lists of items (notices, notifications, documents on the home page) */
 .pp-list { margin: 0; padding: 0; list-style: none; }
