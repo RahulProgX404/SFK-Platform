@@ -158,8 +158,13 @@ final class PortalAuthController
     /** The 取引先's page, where ロック解除 is (tab 取引先ポータル). */
     public static function partnerPageUrl(PartnerAccount $account): ?string
     {
+        return self::partnerUrl($account->partner_id);
+    }
+
+    public static function partnerUrl(int $partnerId): ?string
+    {
         try {
-            return PartnerResource::getUrl('view', ['record' => $account->partner_id, 'tab' => 'partner-portal'], panel: 'erp');
+            return PartnerResource::getUrl('view', ['record' => $partnerId, 'tab' => 'partner-portal'], panel: 'erp');
         } catch (\Throwable) {
             return null;
         }

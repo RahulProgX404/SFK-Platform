@@ -61,6 +61,6 @@ final class PartnerNotifier
 
     public static function unreadCount(PartnerAccount $account): int
     {
-        return PartnerNotification::query()->where('partner_account_id', $account->id)->whereNull('read_at')->count();
+        return PartnerNotification::query()->shown()->where('partner_account_id', $account->id)->whereNull('read_at')->count();
     }
 }

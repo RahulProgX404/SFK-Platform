@@ -12,6 +12,7 @@ use Modules\Core\Application\Records\RecordDeletion;
 use Modules\Core\Filament\Records\RecordTabs;
 use Modules\MasterData\Filament\Resources\Partners\Pages\ViewPartner;
 use Modules\MasterData\Models\Partner;
+use Modules\Orders\Models\Order;
 use Modules\Sales\Application\Legacy\LegacyCycleReceivableImport;
 use Modules\Sales\Application\Legacy\LegacyDeliveryNoteImport;
 use Modules\Sales\Application\Legacy\LegacyInvoiceImport;
@@ -84,6 +85,9 @@ final class SalesServiceProvider extends ModuleServiceProvider
         }
         // deleting 売上: blocked over paid invoices; emptied 納品書 / 請求書 (with their 21 record) go too (SaleDeletion)
         RecordDeletion::guard(Sale::class, SaleDeletion::class);
+        // deleting a 受注 with 売上: its confirmation lists the sales as links, 削除する / 削除しない, and a bulk delete may
+        // skip such jobs (user 2026-12-11) — the sales stay, their 注番 is emptied
+        RecordDeletion::reviewUnlinking(Order::class, (new Sale)->getTable(), 'order_id');
 
         // a changed 締日 / 端数区分 of a customer re-applies to all its receivable months (docs/receivables.md, defect 2)
         Partner::updated(function (Partner $partner): void {

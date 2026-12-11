@@ -5,13 +5,13 @@
     /** @var \Illuminate\Support\Collection<int, \Modules\Purchasing\Models\PayableMonth> $months */
 @endphp
 
-@section('title', 'お支払い状況')
+@section('title', '入金状況')
 
 @section('content')
     <div class="pp-page-head">
         <div class="pp-page-title">
-            @include('partner-portal::portal.partials.crumbs', ['crumbs' => [['お支払い状況', null]]])
-            <h1>お支払い状況</h1>
+            @include('partner-portal::portal.partials.crumbs', ['crumbs' => [['入金状況', null]]])
+            <h1>入金状況</h1>
         </div>
         <div class="pp-actions">
             <a href="{{ route('partner.export', 'payments') }}" class="pp-button is-secondary">CSVダウンロード</a>
@@ -20,14 +20,14 @@
 
     <div class="pp-grid is-2">
         <section class="pp-card">
-            <header class="pp-card-head"><h2>お支払い履歴</h2></header>
+            <header class="pp-card-head"><h2>入金履歴</h2></header>
             @if ($payments->isEmpty())
-                <p class="pp-empty">お支払いはまだありません。</p>
+                <p class="pp-empty">ご入金はまだありません。</p>
             @else
                 <div class="pp-table-wrap">
                     <table class="pp-table">
                         <thead>
-                            <tr><th>支払日</th><th>金種</th><th class="is-num">支払額</th></tr>
+                            <tr><th>入金日</th><th>金種</th><th class="is-num">入金額</th></tr>
                         </thead>
                         <tbody>
                             @foreach ($payments as $line)
@@ -45,14 +45,14 @@
         </section>
 
         <section class="pp-card">
-            <header class="pp-card-head"><h2>月別の残高</h2></header>
+            <header class="pp-card-head"><h2>月別の売掛残高</h2></header>
             @if ($months->isEmpty())
                 <p class="pp-empty">データはまだありません。</p>
             @else
                 <div class="pp-table-wrap">
                     <table class="pp-table">
                         <thead>
-                            <tr><th>年月</th><th class="is-num">当月仕入額</th><th class="is-num">お支払額</th><th class="is-num">当月残高</th></tr>
+                            <tr><th>年月</th><th class="is-num">当月納品額</th><th class="is-num">入金額</th><th class="is-num">当月売掛残高</th></tr>
                         </thead>
                         <tbody>
                             @foreach ($months as $month)

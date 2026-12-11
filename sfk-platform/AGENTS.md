@@ -268,7 +268,11 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
   row ×) warns which other apps' records are deleted, unlinked or keep the delete from happening
   (`RecordDeletion::impact()` via `Support\DeleteImpact`, read from the foreign keys). A model that deletes other
   records' rows itself in a `deleting` hook (e.g. 売上 → 納品書 / 請求書 rows) implements
-  `Modules\Core\Application\Records\DeletesWith` so the warning counts them. No per-app 削除 buttons.
+  `Modules\Core\Application\Records\DeletesWith` so the warning counts them. A reference that a delete unlinks but the
+  user should look at first (user 2026-12-11: the 売上 of a 受注) is registered by the referring module with
+  `RecordDeletion::reviewUnlinking($model, $table, $column)`: the warning lists those records as links (new tab, through
+  `onlyVisible()`, at most `LINK_LIMIT`), the dialog offers 削除する / 削除しない, and 一括削除 also 「…を除いて削除する」.
+  No per-app 削除 buttons.
 - 通知 (bell + e-mail, `docs/notifications.md`): every notification goes through Core `Notifier::send(Notice, $recipients, $actor)`
   with a kind the module registers in `NotificationKinds` (it then appears in プロフィール → 通知設定); `Notice::about($record)`
   so only users who may open the record get it. Never `Notification::sendToDatabase()` directly (toasts: `->send()`).
@@ -334,11 +338,16 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
   any administrator from /erp → 取引先ポータル (PP-05). Portal 通知 go through `PartnerNotifier` with once-keys; staff
   通知 through Core `Notifier`. Real time = `PortalPulse` (session-less, signed, cache only). Accounts are added by administrators on the 取引先's page
   (tab 取引先ポータル, Core `RecordActions` + `RecordTabs`) with a first password the person must replace at the first
-  sign-in — no invitations or e-mailed resets. A browser is signed in to one side at a time (user 2026-12-10): /login
+  sign-in, or by the 取引先 itself at はじめてご利用の方 (PP-14, user 2026-12-11: 取引先コード + a recent 請求書 /
+  payment of the company — the first account only — or a 初回ログインコード issued on the 取引先's page; then a 6-digit
+  確認番号 to the e-mail address and the password; failures slowed down, never locked, never saying which entry was
+  wrong; administrators told) — no invitations or e-mailed resets. A browser is signed in to one side at a time (user 2026-12-10): /login
   and /partner/login are closed while the other side is signed in (Core `SignInSides`, `SignedOutElsewhere`); the
   portal's return address is its own session key, never `url.intended`. お知らせ are 未読 per account until opened
   (`NoticeFeed`, `partner_notice_reads`): the tab shows the count (メッセージ too, `PartnerMessaging::unreadByPartner`) and a
-  sign-in with one opens /partner/notices. Its pages use their own
+  sign-in with one opens /partner/notices. ホーム is kept simple for every age (PP-13, user 2026-12-11): the company's
+  name, the latest 10 お知らせ as links (2/3) and big buttons メッセージ / 納品書 / 請求書 (1/3) — no figures; 取引明細 is gone, 注文状況 hidden
+  (`PortalFeatures::ordersShown()`), and no person's name of the 取引先 is shown anywhere. Its pages use their own
   static stylesheet / script (`Resources/assets`), not the Filament theme.
 - The home of a dashboard (/erp, Core `PortalPage`; bug.md 2026-11-05, `../design_ref/Dashboard.png`) is the dashboard:
   ダッシュボード with 全体 | 個人 (page filter `scope`), the period (date button → page filters `from` / `to`) and

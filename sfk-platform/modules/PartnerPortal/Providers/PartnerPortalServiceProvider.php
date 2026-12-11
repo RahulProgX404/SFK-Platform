@@ -26,6 +26,7 @@ use Modules\Orders\Models\Order;
 use Modules\PartnerPortal\Application\NoticePublisher;
 use Modules\PartnerPortal\Application\PartnerDirectory;
 use Modules\PartnerPortal\Application\PartnerMessaging;
+use Modules\PartnerPortal\Application\PartnerRegistration;
 use Modules\PartnerPortal\Application\PortalEvents;
 use Modules\PartnerPortal\Application\PortalPulse;
 use Modules\PartnerPortal\Console\PartnerPortalNotifyCommand;
@@ -67,6 +68,15 @@ final class PartnerPortalServiceProvider extends ModuleServiceProvider
             forAdministrators: true,
             icon: Heroicon::OutlinedChatBubbleLeftRight,
             color: 'info',
+        ));
+
+        // はじめてご利用の方: administrators hear of every registration (PP-14)
+        $this->app->make(NotificationKinds::class)->register(new NotificationKind(
+            key: PartnerRegistration::NOTIFICATION,
+            label: '取引先ポータル: 新規登録',
+            forAdministrators: true,
+            icon: Heroicon::OutlinedUserPlus,
+            color: 'success',
         ));
 
         ThemeAssets::extend('partner-portal::staff.styles');

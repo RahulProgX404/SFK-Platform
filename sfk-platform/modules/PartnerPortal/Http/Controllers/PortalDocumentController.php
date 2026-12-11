@@ -57,7 +57,7 @@ final class PortalDocumentController
             'delivery-notes' => '納品書',
             'invoices' => '請求書',
             'purchases' => '納品実績',
-            default => 'お支払い',
+            default => '入金状況',
         }.'_'.now()->format('Ymd').'.csv';
         AccessLog::record($account, PartnerAccessLog::EXPORT, $name);
 

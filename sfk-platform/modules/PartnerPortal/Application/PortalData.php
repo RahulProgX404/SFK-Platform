@@ -17,17 +17,15 @@ use Modules\PartnerPortal\Domain\PaymentTerms;
 use Modules\Purchasing\Models\PayableMonth;
 use Modules\Purchasing\Models\PaymentLine;
 use Modules\Purchasing\Models\Purchase;
-use Modules\Sales\Domain\Receivables\ReceivableBasis;
 use Modules\Sales\Models\DeliveryNote;
 use Modules\Sales\Models\Invoice;
-use Modules\Sales\Models\ReceivableMonth;
 use Modules\Sales\Models\Sale;
 
 /**
  * What a 取引先 reads on its portal (rule PP-01: every query here is narrowed to that 取引先 — never anything of another
- * one, and never internal figures: costs, profit, the work steps, staff notes). 得意先: 注文状況 (04. 受注入力), 納品書
- * (10, published only — PP-02), 請求書 with 入金状況 and 支払期限 (11 / 21, PP-04) and 取引明細 (23-2 売掛管理(締日別)).
- * 仕入先: 納品(仕入)実績 (05), お支払い (07) and 買掛残高 (23B). Lists are paged (partner-portal.page_size).
+ * one, and never internal figures: costs, profit, the work steps, staff notes). 得意先: 注文状況 (04. 受注入力, hidden
+ * for now — PP-13), 納品書 (10, published only — PP-02) and 請求書 with お支払い状況 and 支払期限 (11 / 21, PP-04).
+ * 仕入先: 納品実績 (05), ご入金 (07) and their 売掛 by month (23B). Lists are paged (partner-portal.page_size).
  */
 final class PortalData
 {
@@ -147,21 +145,6 @@ final class PortalData
         ];
     }
 
-    /**
-     * 取引明細: the months of 23-2. 売掛管理(締日別) (BR-AR-03), newest first.
-     *
-     * @return Collection<int, ReceivableMonth>
-     */
-    public function statement(Partner $partner): Collection
-    {
-        return ReceivableMonth::query()
-            ->where('customer_id', $partner->id)
-            ->where('basis', ReceivableBasis::Cycle->value)
-            ->orderByDesc('year_month')
-            ->limit((int) config('partner-portal.statement_months', 24))
-            ->get();
-    }
-
     // ---- 仕入先 -------------------------------------------------------------------------------------------------
 
     /** @return LengthAwarePaginator<int, Purchase> */
@@ -198,75 +181,6 @@ final class PortalData
             ->orderByDesc('year_month')
             ->limit((int) config('partner-portal.statement_months', 24))
             ->get();
-    }
-
-    // ---- ホーム ---------------------------------------------------------------------------------------------------
-
-    /**
-     * The figures of the home page — a handful of aggregate queries, only for the parts the account may see.
-     *
-     * @return array<string, mixed>
-     */
-    public function summary(Partner $partner, bool $billing): array
-    {
-        $today = new DateTimeImmutable('today');
-        $monthStart = $today->modify('first day of this month')->format('Y-m-d');
-        $summary = [];
-
-        if ($partner->is_customer) {
-            $orders = $this->ordersQuery($partner)
-                ->where(fn (Builder $q) => $q->whereNull('status')->orWhereNotIn('status', OrderStage::closedStatuses()))
-                ->where(fn (Builder $q) => $q->where('quantity', '<=', 0)->orWhereNull('quantity')->orWhereColumn('sold_quantity', '<', 'quantity'));
-            $summary['open_orders'] = (clone $orders)->count();
-            $summary['due_soon'] = (clone $orders)->whereBetween('due_date', [$today->format('Y-m-d'), $today->modify('+7 days')->format('Y-m-d')])->count();
-            $summary['recent_orders'] = (clone $orders)->orderByRaw('due_date IS NULL')->orderBy('due_date')->orderByDesc('id')->limit(5)->get();
-            $summary['month_deliveries'] = $this->deliveryNotesQuery($partner)->where('sold_on', '>=', $monthStart)->count();
-            $summary['recent_documents'] = $this->deliveryNotesQuery($partner)->orderByDesc('sold_on')->orderByDesc('id')->limit(5)->get();
-
-            if ($billing) {
-                $open = $this->invoicesQuery($partner)
-                    ->with('receipt:id,invoice_id,billed_amount,settled_amount')
-                    ->where(fn (Builder $q) => $q->whereDoesntHave('receipt')
-                        ->orWhereHas('receipt', fn (Builder $r) => $r->whereColumn('settled_amount', '<', 'billed_amount')))
-                    ->orderBy('invoiced_on')
-                    ->limit(200)
-                    ->get();
-                $outstanding = 0;
-                $overdue = 0;
-                $count = 0;
-                $next = null;
-                foreach ($open as $invoice) {
-                    $payment = $this->payment($partner, $invoice, $today);
-                    if (! $payment['state']->isOutstanding()) {
-                        continue;
-                    }
-                    $count++;
-                    $outstanding += $payment['remaining'];
-                    if ($payment['state'] === PaymentState::Overdue) {
-                        $overdue += $payment['remaining'];
-                    } elseif ($payment['due'] !== null && ($next === null || $payment['due'] < $next['due'])) {
-                        $next = ['due' => $payment['due'], 'amount' => $payment['remaining'], 'number' => $invoice->number];
-                    }
-                }
-                $summary['outstanding'] = $outstanding;
-                $summary['outstanding_count'] = $count;
-                $summary['overdue'] = $overdue;
-                $summary['next_due'] = $next;
-                $summary['balance'] = ReceivableMonth::query()->where('customer_id', $partner->id)
-                    ->where('basis', ReceivableBasis::Cycle->value)->orderByDesc('year_month')->value('closing_balance');
-            }
-        }
-
-        if ($partner->is_supplier) {
-            $summary['month_purchases'] = (int) Purchase::query()->where('supplier_id', $partner->id)->where('purchased_on', '>=', $monthStart)->sum('total');
-            $summary['month_purchase_count'] = Purchase::query()->where('supplier_id', $partner->id)->where('purchased_on', '>=', $monthStart)->count();
-            if ($billing) {
-                $summary['last_payment'] = PaymentLine::query()->where('supplier_id', $partner->id)->orderByDesc('withdrawn_on')->orderByDesc('id')->first();
-                $summary['payable'] = PayableMonth::query()->where('supplier_id', $partner->id)->orderByDesc('year_month')->value('closing_balance');
-            }
-        }
-
-        return $summary;
     }
 
     /**
@@ -342,13 +256,20 @@ final class PortalData
     /** @return list<list<string>> */
     private function invoicesCsv(Partner $partner): array
     {
-        $rows = [['請求書番号', '請求日', '締日', '前回御請求額', 'ご入金額', '繰越金額', '今回御買上額(税抜)', '消費税', '今回御請求額', '支払期限', '入金済', '入金状況']];
+        // 支払期限 / お支払済額 / お支払い状況 hidden for now, as on the pages (PortalFeatures::invoicePaymentsShown())
+        $payments = PortalFeatures::invoicePaymentsShown();
+        $head = ['請求書番号', '請求日', '締日', '前回御請求額', 'ご入金額', '繰越金額', '今回御買上額(税抜)', '消費税', '今回御請求額'];
+        $rows = [$payments ? [...$head, '支払期限', 'お支払済額', 'お支払い状況'] : $head];
         $invoices = $this->invoicesQuery($partner)->with('receipt:id,invoice_id,billed_amount,settled_amount')->orderByDesc('invoiced_on')->orderByDesc('id')->limit(2000)->get();
         foreach ($invoices as $invoice) {
-            $payment = $this->payment($partner, $invoice);
-            $rows[] = [$invoice->number, $invoice->invoiced_on?->format('Y/m/d') ?? '', (string) $invoice->closing_day, (string) $invoice->previous_amount,
+            $row = [$invoice->number, $invoice->invoiced_on?->format('Y/m/d') ?? '', (string) $invoice->closing_day, (string) $invoice->previous_amount,
                 (string) $invoice->received_amount, (string) $invoice->carried_amount, (string) $invoice->subtotal, (string) $invoice->tax_total,
-                (string) $invoice->billed_total, $payment['due']?->format('Y/m/d') ?? '', (string) $payment['settled'], $payment['state']->label()];
+                (string) $invoice->billed_total];
+            if ($payments) {
+                $payment = $this->payment($partner, $invoice);
+                $row = [...$row, $payment['due']?->format('Y/m/d') ?? '', (string) $payment['settled'], $payment['state']->label()];
+            }
+            $rows[] = $row;
         }
 
         return $rows;
@@ -357,7 +278,7 @@ final class PortalData
     /** @return list<list<string>> */
     private function purchasesCsv(Partner $partner): array
     {
-        $rows = [['納品(仕入)No', '納品日', '注番', '品名', '数量', '単価', '金額', '断裁', '版代', '置き版代', '特色', '仕入金額合計']];
+        $rows = [['納品No', '納品日', '注番', '品名', '数量', '単価', '金額', '断裁', '版代', '置き版代', '特色', '納品金額合計']];
         $purchases = Purchase::query()->where('supplier_id', $partner->id)->with('order:id,order_number')->orderByDesc('purchased_on')->orderByDesc('id')->limit(5000)->get();
         foreach ($purchases as $purchase) {
             $rows[] = [(string) $purchase->purchase_number, $purchase->purchased_on->format('Y/m/d'), (string) $purchase->order?->order_number, (string) $purchase->product_name,
@@ -371,7 +292,7 @@ final class PortalData
     /** @return list<list<string>> */
     private function paymentsCsv(Partner $partner): array
     {
-        $rows = [['支払日', '金種', '支払額', '備考']];
+        $rows = [['入金日', '金種', '入金額', '備考']];
         $lines = PaymentLine::query()->where('supplier_id', $partner->id)->with('payment:id,paid_on')->orderByDesc('withdrawn_on')->orderByDesc('id')->limit(5000)->get();
         foreach ($lines as $line) {
             $rows[] = [($line->withdrawn_on ?? $line->payment->paid_on)->format('Y/m/d'), $line->method, (string) $line->amount, (string) $line->notes];

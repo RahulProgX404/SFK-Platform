@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\PartnerPortal\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -34,6 +35,18 @@ final class PartnerNotification extends Model implements OutsideDataCache
             'kind' => PartnerNotificationKind::class,
             'read_at' => 'datetime',
         ];
+    }
+
+    /**
+     * The 通知 the account is shown: without 注文状況 while that page is hidden (partner-portal.orders_enabled, PP-13, as PortalFeatures::ordersShown()) —
+     * they would open a page that answers 404.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeShown(Builder $query): Builder
+    {
+        return config('partner-portal.orders_enabled', false) ? $query : $query->where('kind', '!=', PartnerNotificationKind::OrderStatus->value);
     }
 
     /** @return BelongsTo<PartnerAccount, $this> */

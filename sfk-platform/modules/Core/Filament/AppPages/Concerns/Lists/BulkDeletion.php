@@ -24,6 +24,9 @@ use Modules\Core\Filament\Support\DeleteImpact;
  */
 trait BulkDeletion
 {
+    /** @var array<string, int> skippableCount() per target, for the one request that draws the confirmation */
+    protected array $skippableCounts = [];
+
     /** 一括削除: on in その他の設定, for administrators who may delete the app's records. */
     public function canBulkDelete(): bool
     {
@@ -73,11 +76,56 @@ trait BulkDeletion
                 ? DeleteImpact::description($this->appResource()::getModel(), $action->getSelectedRecords()->map(fn (Model $record): int|string => $record->getKey())->values()->all())
                 : DeleteImpact::description($this->appResource()::getModel(), $this->bulkDeleteKeys(['all' => true]),
                     '一覧に表示されているすべてのレコード（絞り込み・検索の結果）が削除されます。'.DeleteImpact::PARTS))
-            ->modalSubmitAction(fn (Action $action): Action => $action->label('削除する')->color('danger'))
+            ->modalSubmitAction(fn (Action $action): Action => $action->label($this->skippableCount() > 0 ? 'すべて削除する' : '削除する')->color('danger'))
+            // records with records to look at first (RecordDeletion::reviewUnlinking(), e.g. 受注 with 売上): delete them too, or skip them
+            ->extraModalFooterActions(fn (Action $action): array => $this->skippableCount() > 0
+                ? [$action->makeModalSubmitAction('skipLinked', ['skip' => true])
+                    ->label(implode('・', array_map(fn (string $app): string => preg_replace('/^[0-9A-Z-]+\.\s*/u', '', $app) ?? $app,
+                        app(RecordDeletion::class)->linkedApps($this->appResource()::getModel()))).'のレコードがある'.$this->skippableCount().'件を除いて削除する')
+                    ->color('gray')]
+                : [])
             ->modalCancelActionLabel('キャンセル')
-            ->action(fn (Action $action) => $this->replaceMountedAction('confirmBulkDelete', $action->getSelectedRecords()->isNotEmpty()
-                ? ['keys' => $action->getSelectedRecords()->map(fn (Model $record): int|string => $record->getKey())->values()->all()]
-                : ['all' => true]));
+            ->action(fn (Action $action, array $arguments) => $this->replaceMountedAction('confirmBulkDelete', [
+                ...$this->bulkDeleteTarget($action),
+                ...(($arguments['skip'] ?? false) ? ['skip' => true] : []),
+            ]));
+    }
+
+    /**
+     * The checked records, or the whole list of 一括削除.
+     *
+     * @return array{keys: list<int|string>}|array{all: true}
+     */
+    private function bulkDeleteTarget(Action $action): array
+    {
+        return $action->getSelectedRecords()->isNotEmpty()
+            ? ['keys' => $action->getSelectedRecords()->map(fn (Model $record): int|string => $record->getKey())->values()->all()]
+            : ['all' => true];
+    }
+
+    /**
+     * How many of the records about to be deleted have records to look at first (RecordDeletion::reviewUnlinking()) — 0 also when they
+     * all have some (skipping them would delete nothing; キャンセル does that).
+     */
+    private function skippableCount(): int
+    {
+        $action = $this->getMountedAction();
+        if (! $action instanceof Action || $action->getName() !== 'bulkDelete') {
+            return 0;
+        }
+        // only apps whose records have such references (no query for the others)
+        if (RecordDeletion::reviews($this->appResource()::getModel()) === []) {
+            return 0;
+        }
+        $target = $this->bulkDeleteTarget($action);
+        $memo = md5(serialize($target));
+        if (! isset($this->skippableCounts[$memo])) {
+            $keys = $this->bulkDeleteKeys($target);
+            $linked = count(app(RecordDeletion::class)->keysWithLinked($this->appResource()::getModel(), $keys));
+            $this->skippableCounts[$memo] = $linked < count($keys) ? $linked : 0;
+        }
+
+        return $this->skippableCounts[$memo];
     }
 
     /** 一括削除 / 選択したレコードを削除, second step: 「この操作は取り消せません」, then the records are deleted. */
@@ -95,14 +143,15 @@ trait BulkDeletion
             ->modalSubmitActionLabel('削除する')
             ->modalCancelActionLabel('キャンセル')
             ->action(function (array $arguments): void {
-                $this->deleteRecords($this->bulkDeleteKeys($arguments));
+                $keys = $this->bulkDeleteKeys($arguments);
+                $this->deleteRecords($keys, count($this->bulkDeleteKeys([...$arguments, 'skip' => false])) - count($keys));
                 $this->deselectAllTableRecords();
             });
     }
 
     /**
      * The records a 一括削除 / 選択したレコードを削除 is about: the checked ones, or every record of the list as filtered
-     * and searched (一括削除 only).
+     * and searched (一括削除 only); with `skip`, without those that have records to look at first (RecordDeletion::reviewUnlinking()).
      *
      * @param  array<string, mixed>  $arguments
      * @return list<int|string>
@@ -110,12 +159,19 @@ trait BulkDeletion
     private function bulkDeleteKeys(array $arguments): array
     {
         if (! ($arguments['all'] ?? false)) {
-            return array_values(array_filter((array) ($arguments['keys'] ?? []), is_scalar(...)));
+            $keys = array_values(array_filter((array) ($arguments['keys'] ?? []), is_scalar(...)));
+        } else {
+            $query = $this->canBulkDelete() ? $this->getFilteredTableQuery() : null;
+            $keys = $query === null ? [] : $query->pluck($query->getModel()->getQualifiedKeyName())->all();
         }
 
-        $query = $this->canBulkDelete() ? $this->getFilteredTableQuery() : null;
+        if (! ($arguments['skip'] ?? false) || $keys === []) {
+            return $keys;
+        }
 
-        return $query === null ? [] : $query->pluck($query->getModel()->getQualifiedKeyName())->all();
+        $linked = array_flip(array_map(strval(...), app(RecordDeletion::class)->keysWithLinked($this->appResource()::getModel(), $keys)));
+
+        return array_values(array_filter($keys, fn (int|string $key): bool => ! isset($linked[(string) $key])));
     }
 
     /**
@@ -123,8 +179,9 @@ trait BulkDeletion
      * use are kept (RecordDeletion) and counted in the message.
      *
      * @param  list<int|string>  $keys
+     * @param  int  $skipped  records left out with 「…のあるレコードを除いて削除する」
      */
-    private function deleteRecords(array $keys): void
+    private function deleteRecords(array $keys, int $skipped = 0): void
     {
         $resource = $this->appResource();
         $deletion = app(RecordDeletion::class);
@@ -148,7 +205,9 @@ trait BulkDeletion
         $this->cancelInlineEdit();
         $this->resetPage($this->getTablePaginationPageName());
 
-        Notification::make()->title($deleted.'件のレコードを削除しました')->success()->send();
+        Notification::make()->title($deleted.'件のレコードを削除しました')
+            ->body($skipped > 0 ? $skipped.'件のレコードは削除しませんでした' : null)
+            ->success()->send();
         if ($kept !== []) {
             Notification::make()->danger()->persistent()
                 ->title(count($kept).'件のレコードは他のレコードで使われているため削除できませんでした')

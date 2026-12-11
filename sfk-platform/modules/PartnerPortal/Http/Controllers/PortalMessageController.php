@@ -36,7 +36,7 @@ final class PortalMessageController
 
         return view('partner-portal::portal.messages', [
             'thread' => $thread,
-            'messages' => $this->present($this->messaging->messages($thread)),
+            'messages' => $this->present($this->messaging->messages($thread), $partner->name),
             'extensions' => PartnerMessaging::extensions(),
             'maxKb' => (int) config('partner-portal.attachments.max_kb'),
         ]);
@@ -53,7 +53,7 @@ final class PortalMessageController
         }
 
         return response()->json([
-            'messages' => $this->present($messages),
+            'messages' => $this->present($messages, $partner->name),
             // 既読: the company read up to here
             'staff_read_at' => $thread->staff_read_at?->toIso8601String(),
         ]);
@@ -66,7 +66,7 @@ final class PortalMessageController
         $message = $this->messaging->sendFromPartner($account, (string) $request->input('body', ''), $file instanceof UploadedFile ? $file : null);
 
         if ($request->expectsJson()) {
-            return response()->json(['messages' => $this->present(collect([$message->load(['account:id,name', 'user:id,name'])]))]);
+            return response()->json(['messages' => $this->present(collect([$message->load(['user:id,name'])]), $this->partner($request)->name)]);
         }
 
         return redirect()->route('partner.messages');
@@ -83,16 +83,18 @@ final class PortalMessageController
 
     /**
      * @param  Collection<int, PartnerMessage>  $messages
+     * @param  string  $partnerName  the signed-in 取引先: the author of its own messages
      * @return list<array<string, mixed>>
      */
-    private function present(Collection $messages): array
+    private function present(Collection $messages, string $partnerName): array
     {
         $company = (string) config('partner-portal.company.name');
 
         return $messages->map(fn (PartnerMessage $message): array => [
             'id' => $message->id,
             'mine' => ! $message->isFromStaff(),
-            'author' => $message->isFromStaff() ? $company.($message->user !== null ? '　'.$message->user->name : '') : ($message->account->name ?? '（削除されたアカウント）'),
+            // the 取引先's own messages under its company name, never a person's (user 2026-12-11, PP-13)
+            'author' => $message->isFromStaff() ? $company.($message->user !== null ? '　'.$message->user->name : '') : $partnerName,
             'body' => $message->body,
             'time' => $message->created_at->format('Y/m/d H:i'),
             'at' => $message->created_at->toIso8601String(),

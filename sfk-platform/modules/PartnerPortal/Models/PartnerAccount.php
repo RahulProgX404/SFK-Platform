@@ -12,6 +12,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 use Modules\Core\Application\Cache\OutsideDataCache;
 use Modules\MasterData\Models\Partner;
+use Modules\PartnerPortal\Domain\RegistrationMethod;
 
 /**
  * A person of a customer / supplier who signs in to the 取引先ポータル (/partner, guard `partner`, docs/partner-portal.md).
@@ -35,6 +36,9 @@ use Modules\MasterData\Models\Partner;
  * @property Carbon|null $locked_at
  * @property Carbon|null $password_set_at
  * @property Carbon|null $last_login_at
+ * @property RegistrationMethod|null $registered_via the 取引先 registered it itself (PP-14); null = an administrator made it
+ * @property string|null $registration_proof what proved it, e.g. 「請求書 No.2026-0012」
+ * @property Carbon|null $email_verified_at
  * @property int|null $created_by
  * @property-read Partner $partner
  */
@@ -74,6 +78,8 @@ final class PartnerAccount extends Authenticatable implements OutsideDataCache
             'locked_at' => 'datetime',
             'password_set_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'email_verified_at' => 'datetime',
+            'registered_via' => RegistrationMethod::class,
         ];
     }
 

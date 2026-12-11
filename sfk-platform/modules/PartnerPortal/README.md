@@ -1,6 +1,6 @@
 # Partner Portal (business module)
 
-取引先ポータル: customers' and suppliers' own portal (/partner) — 注文状況, 納品書, 請求書・入金状況, 取引明細, 納品(仕入)・支払状況, お知らせ, 通知 and one message chat with the company; staff side 取引先ポータル管理 in /erp
+取引先ポータル: customers' and suppliers' own portal (/partner, はじめてご利用の方 self-registration PP-14) — a simple ホーム (お知らせ, メッセージ; PP-13), 納品書, 請求書 (買掛), 納品実績・入金状況 (売掛), 注文状況 (hidden for now), お知らせ, 通知 and one message chat with the company; staff side 取引先ポータル管理 in /erp
 
 - Slug: `partner-portal` · Host panel: `erp` · Toggle: `MODULE_PARTNER_PORTAL_ENABLED`
 - Business rules: link the SYSTEM_BRAIN rule IDs (BR-xx) this module implements.

@@ -240,7 +240,7 @@ abstract class AppViewRecord extends ViewRecord
                     ->modalHeading('このレコードを削除しますか？')
                     ->modalDescription(fn (): HtmlString => DeleteImpact::description($this->record, [$this->record->getKey()]))
                     ->modalSubmitActionLabel('削除する')
-                    ->modalCancelActionLabel('キャンセル')
+                    ->modalCancelActionLabel(fn (): string => DeleteImpact::cancelLabel($this->record))
                     ->action(fn () => $this->replaceMountedAction('confirmDelete')),
             ])
                 ->label('その他の操作')

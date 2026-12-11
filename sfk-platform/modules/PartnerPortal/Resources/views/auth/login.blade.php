@@ -36,6 +36,11 @@
             </form>
 
             <p class="pp-auth-links">パスワードを忘れた場合は、担当者にお問い合わせください。</p>
+
+            {{-- はじめてご利用の方 (PP-14) --}}
+            <div class="pp-auth-first">
+                <a href="{{ route('partner.signup') }}" class="pp-button is-secondary">はじめてご利用の方</a>
+            </div>
         </section>
     </div>
 @endsection

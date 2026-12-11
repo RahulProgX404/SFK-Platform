@@ -28,4 +28,13 @@ final class DeleteImpact
             'impact' => app(RecordDeletion::class)->impact($model, $keys),
         ])->render());
     }
+
+    /**
+     * The cancel button of a delete confirmation: 削除しない when the record has records the user should look at first
+     * (RecordDeletion::reviewUnlinking(), user 2026-12-11) — the choice is then to delete or not — else キャンセル.
+     */
+    public static function cancelLabel(Model $record): string
+    {
+        return app(RecordDeletion::class)->keysWithLinked($record, [$record->getKey()]) === [] ? 'キャンセル' : '削除しない';
+    }
 }

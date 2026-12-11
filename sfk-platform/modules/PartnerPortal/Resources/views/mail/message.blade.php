@@ -1,9 +1,6 @@
 {{-- E-mail of the 取引先ポータル (copies of 通知). --}}
 <x-mail::message>
-@if (filled($partner ?? null))
-{{ $partner }}
-@endif
-{{ $name }} 様
+{{ $partner }} 様
 
 **{{ $title }}**
 

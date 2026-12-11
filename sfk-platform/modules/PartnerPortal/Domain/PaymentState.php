@@ -7,7 +7,7 @@ namespace Modules\PartnerPortal\Domain;
 use DateTimeImmutable;
 
 /**
- * 入金状況 of a 請求書 as the customer sees it (rule PP-04): 請求金額 = 合計御買上金額 of the invoice (the 入金 record's
+ * お支払い状況 of a 請求書 as the customer sees it (rule PP-04, labels from the customer's side — its 買掛 — user 2026-12-11): 請求金額 = 合計御買上金額 of the invoice (the 入金 record's
  * 請求金額 when there is one, SYSTEM_BRAIN APP_21), 入金済 = Σ 入金額小計 of that 入金 (BR-AR-04). Past the 支払期限
  * (PaymentTerms::dueOn, the customer's 回収予定) an unpaid or partly paid invoice is 期限超過.
  */
@@ -37,10 +37,10 @@ enum PaymentState: string
     public function label(): string
     {
         return match ($this) {
-            self::Unpaid => '未入金',
-            self::Partial => '一部入金',
+            self::Unpaid => '未払い',
+            self::Partial => '一部支払済',
             self::Overdue => '期限超過',
-            self::Paid => '入金済',
+            self::Paid => '支払済',
             self::NothingDue => '請求なし',
         };
     }

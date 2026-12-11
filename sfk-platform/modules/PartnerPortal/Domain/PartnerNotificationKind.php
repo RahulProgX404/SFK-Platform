@@ -25,8 +25,8 @@ enum PartnerNotificationKind: string
             self::DeliveryNote => '納品書',
             self::Invoice => '請求書',
             self::OrderStatus => '注文状況',
-            self::Receipt => '入金確認',
-            self::Payment => 'お支払い',
+            self::Receipt => 'お支払いの確認',
+            self::Payment => 'ご入金',
             self::Notice => 'お知らせ',
         };
     }

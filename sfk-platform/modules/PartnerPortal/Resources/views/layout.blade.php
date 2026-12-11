@@ -9,25 +9,27 @@
         $billing = $portalAccount->can_view_billing;
         $nav[] = ['partner.home', 'ホーム', ['partner.home']];
         if ($portalPartner->is_customer) {
-            $nav[] = ['partner.orders', '注文状況', ['partner.orders', 'partner.orders.*']];
+            // 注文状況 hidden for now, 取引明細 removed (user 2026-12-11, PP-13)
+            if (\Modules\PartnerPortal\Application\PortalFeatures::ordersShown()) {
+                $nav[] = ['partner.orders', '注文状況', ['partner.orders', 'partner.orders.*']];
+            }
             $nav[] = ['partner.delivery-notes', '納品書', ['partner.delivery-notes', 'partner.delivery-notes.*']];
             if ($billing) {
-                $nav[] = ['partner.invoices', '請求書・入金状況', ['partner.invoices', 'partner.invoices.*']];
-                $nav[] = ['partner.statement', '取引明細', ['partner.statement']];
+                $nav[] = ['partner.invoices', '請求書', ['partner.invoices', 'partner.invoices.*']];
             }
         }
         if ($portalPartner->is_supplier) {
             $nav[] = ['partner.purchases', '納品実績', ['partner.purchases']];
             if ($billing) {
-                $nav[] = ['partner.payments', 'お支払い状況', ['partner.payments']];
+                $nav[] = ['partner.payments', '入金状況', ['partner.payments']];
             }
         }
         $nav[] = ['partner.messages', 'メッセージ', ['partner.messages']];
         $nav[] = ['partner.notices', 'お知らせ', ['partner.notices', 'partner.notices.*']];
 
         $unreadNotifications = \Modules\PartnerPortal\Application\PartnerNotifier::unreadCount($portalAccount);
-        $chat = \Modules\PartnerPortal\Models\PartnerThread::query()->firstWhere('partner_id', $portalPartner->id);
-        $unreadMessages = \Modules\PartnerPortal\Application\PartnerMessaging::unreadByPartner($chat);
+        // ホーム counted them already for its メッセージ button
+        $unreadMessages ??= \Modules\PartnerPortal\Application\PartnerMessaging::unreadByPartner(\Modules\PartnerPortal\Models\PartnerThread::query()->firstWhere('partner_id', $portalPartner->id));
         // 未読 お知らせ on their tab (user 2026-12-10)
         $unreadNotices = app(\Modules\PartnerPortal\Application\NoticeFeed::class)->unreadCount($portalAccount, $portalPartner);
     }
@@ -67,15 +69,16 @@
                         <span class="pp-sr">通知</span>
                         <span class="pp-dot" data-badge="notifications" @if ($unreadNotifications === 0) hidden @endif>{{ $unreadNotifications > 99 ? '99+' : $unreadNotifications }}</span>
                     </a>
+                    {{-- the company, never the person's name (user 2026-12-11, PP-13) --}}
                     <details class="pp-user">
                         <summary>
-                            <span class="pp-avatar" aria-hidden="true">{{ mb_substr($portalAccount->name, 0, 1) }}</span>
-                            <span class="pp-user-name">{{ $portalAccount->name }} 様</span>
+                            <span class="pp-avatar" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21" /></svg></span>
+                            <span class="pp-user-name">{{ $portalPartner->name }} 様</span>
                         </summary>
                         <div class="pp-menu">
                             <div class="pp-menu-head">
                                 <strong>{{ $portalPartner->name }}</strong>
-                                <span>{{ $portalAccount->name }}（{{ $portalAccount->email }}）</span>
+                                <span>{{ $portalAccount->email }}</span>
                             </div>
                             <a href="{{ route('partner.account') }}">アカウント設定</a>
                             <a href="{{ route('partner.notifications') }}">通知</a>

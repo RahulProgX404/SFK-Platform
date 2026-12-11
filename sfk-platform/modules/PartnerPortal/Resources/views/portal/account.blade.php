@@ -29,13 +29,6 @@
                     <span>{{ $account->email }}</span>
                 </div>
                 <div class="pp-field">
-                    <label for="name">氏名</label>
-                    <input class="pp-input" id="name" name="name" value="{{ old('name', $account->name) }}" maxlength="64" required autocomplete="name">
-                    @error('name')
-                        <p class="pp-error" role="alert">{{ $message }}</p>
-                    @enderror
-                </div>
-                <div class="pp-field">
                     <label class="pp-check"><input type="checkbox" name="email_notifications" value="1" @checked(old('email_notifications', $account->email_notifications))> 通知をメールでも受け取る</label>
                 </div>
                 <button type="submit" class="pp-button">保存</button>

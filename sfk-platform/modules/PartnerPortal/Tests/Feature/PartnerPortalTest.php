@@ -39,6 +39,8 @@ use Modules\PartnerPortal\Models\PartnerMessage;
 use Modules\PartnerPortal\Models\PartnerNotice;
 use Modules\PartnerPortal\Models\PartnerNotification;
 use Modules\PartnerPortal\Models\PartnerThread;
+use Modules\PartnerPortal\Notifications\PartnerNotificationMail;
+use Modules\Purchasing\Models\PayableMonth;
 use Modules\Sales\Models\DeliveryNote;
 use Modules\Sales\Models\Invoice;
 
@@ -267,18 +269,50 @@ it('shows 請求書 and 入金状況 only to accounts that may see billing (PP-0
     Invoice::query()->create(['customer_id' => $this->alpha->id, 'invoiced_on' => '2026-11-30', 'send_status' => '未']);
 
     $this->actingAs($this->account, 'partner');
-    $this->get('/partner/invoices')->assertOk()->assertSee($invoice->number)->assertSee('期限超過');
+    $this->get('/partner/invoices')->assertOk()->assertSee($invoice->number);
+    config(['partner-portal.invoice_payments_enabled' => true]); // 支払期限 is hidden for now
     $this->get('/partner/invoices/'.$invoice->id)->assertOk()->assertSee('2026年11月30日');
-    $this->get('/partner')->assertSee('請求書・入金状況');
+    config(['partner-portal.invoice_payments_enabled' => false]);
+    $this->get('/partner')->assertSee('href="'.route('partner.invoices').'"', false);
 
     $limited = portalAccount($this->alpha, ['can_view_billing' => false]);
     $this->actingAs($limited, 'partner');
     $this->get('/partner/invoices')->assertNotFound();
     $this->get('/partner/invoices/'.$invoice->id.'/pdf')->assertNotFound();
-    $this->get('/partner')->assertOk()->assertDontSee('請求書・入金状況');
+    $this->get('/partner')->assertOk()->assertDontSee('href="'.route('partner.invoices').'"', false);
+});
+
+it('calls the page 請求書 and hides its payment columns and tabs for now (user 2026-12-11)', function () {
+    $invoice = Invoice::query()->create(['customer_id' => $this->alpha->id, 'invoiced_on' => '2026-10-31', 'closing_day' => '末日', 'send_status' => '済']);
+    $invoice->lines()->create(['product_name' => '角2封筒', 'quantity' => '100', 'unit_price' => '50', 'amount' => 5000, 'tax_rate' => '10%']);
+    $invoice->refreshTotals();
+
+    $this->actingAs($this->account, 'partner');
+    // the menu and the ホーム button
+    $this->get('/partner')->assertOk()
+        ->assertSee('<span class="pp-home-tile-label">請求書</span>', false)
+        ->assertSeeText('請求書')
+        ->assertDontSee('お支払い状況');
+    $this->get('/partner/invoices?filter=paid')->assertOk()
+        ->assertSee(['<h1>請求書</h1>', $invoice->number, '今回御買上額', '今回御請求額', '¥5,500'], false)
+        ->assertDontSee(['お支払済額', '残額', '支払期限', 'お支払い状況', '期限超過', '未払い', '支払済']);
+    // a 請求書's page and the CSV too (user 2026-12-11); the 請求書's own figures stay
+    $this->get('/partner/invoices/'.$invoice->id)->assertOk()
+        ->assertSee(['>請求書</a>', '今回御請求額', '前回御請求額', '¥5,500'], false)
+        ->assertDontSee(['お支払済額', '残額', '支払期限', '期限超過', 'お支払い履歴', '2026年11月30日']);
+    $csv = (string) $this->get('/partner/export/invoices')->assertOk()->streamedContent();
+    expect($csv)->toContain('今回御請求額')->not->toContain('支払期限')->not->toContain('お支払済額')->not->toContain('お支払い状況')->not->toContain('期限超過');
+
+    // shown again with the switch
+    config(['partner-portal.invoice_payments_enabled' => true]);
+    $this->get('/partner/invoices')->assertOk()->assertSee(['お支払済額', '残額', '支払期限', 'お支払い状況', '期限超過', '未払い']);
+    $this->get('/partner/invoices/'.$invoice->id)->assertOk()->assertSee(['お支払済額', '残額', '2026年11月30日', '期限超過']);
+    expect((string) $this->get('/partner/export/invoices')->streamedContent())->toContain('今回御請求額,支払期限,お支払済額,お支払い状況');
+    $this->get('/partner/invoices?filter=paid')->assertOk()->assertDontSee($invoice->number);
 });
 
 it('shows a customer its orders as 注文状況 steps, never another customer\'s', function () {
+    config(['partner-portal.orders_enabled' => true]); // hidden for now (PP-13)
     $mine = Order::query()->create(['customer_id' => $this->alpha->id, 'quantity' => '1000', 'product_name' => '長3クラフト', 'status' => '製袋作業中']);
     $theirs = Order::query()->create(['customer_id' => $this->beta->id, 'quantity' => '500', 'product_name' => '角2白']);
 
@@ -301,9 +335,98 @@ it('keeps a supplier on its supplier pages', function () {
     $this->get('/partner/delivery-notes')->assertNotFound();
 });
 
+it('names the money from the 取引先\'s side: a customer\'s 買掛, a supplier\'s 売掛 (PP-12)', function () {
+    $invoice = Invoice::query()->create(['customer_id' => $this->alpha->id, 'invoiced_on' => '2026-10-31', 'closing_day' => '末日', 'send_status' => '済']);
+    $invoice->lines()->create(['product_name' => '角2封筒', 'quantity' => '100', 'unit_price' => '50', 'amount' => 5000, 'tax_rate' => '10%']);
+    $invoice->refreshTotals();
+    PayableMonth::query()->create(['supplier_id' => $this->supplier->id, 'year_month' => '2026-11', 'month_start' => '2026-11-01', 'closing_balance' => 6789]);
+
+    $this->actingAs($this->account, 'partner');
+    $this->get('/partner')->assertOk()->assertSee('href="'.route('partner.invoices').'"', false)->assertDontSee(['入金状況', '売掛']);
+    config(['partner-portal.invoice_payments_enabled' => true]); // the payment columns are hidden for now
+    $this->get('/partner/invoices')->assertOk()->assertSee(['お支払済額', 'お支払い状況'])->assertDontSee(['未入金', '一部入金', '入金済']);
+    expect($this->get('/partner/export/invoices')->assertOk()->streamedContent())->toContain('お支払済額,お支払い状況');
+
+    $this->actingAs(portalAccount($this->supplier), 'partner');
+    $this->get('/partner')->assertOk()->assertSee('入金状況')->assertDontSee(['お支払い状況', '買掛']);
+    $this->get('/partner/payments')->assertOk()->assertSee(['入金履歴', '月別の売掛残高', '当月売掛残高', '¥6,789']);
+    expect($this->get('/partner/export/payments')->assertOk()->streamedContent())->toContain('入金日,金種,入金額');
+});
+
+it('keeps ホーム simple: the company\'s name, the latest 10 お知らせ as links with their date, the messages button — no figures (PP-13)', function () {
+    foreach (range(1, 12) as $day) {
+        PartnerNotice::query()->create(['title' => 'お知らせ'.$day.'号', 'body' => '<p>本文'.$day.'</p>', 'audience' => NoticeAudience::All->value,
+            'published_at' => now()->subDays(13 - $day), 'is_important' => $day === 12]);
+    }
+    $latest = PartnerNotice::query()->where('title', 'お知らせ12号')->sole();
+
+    $this->actingAs($this->account, 'partner');
+    $home = $this->get('/partner')->assertOk()
+        // the company in place of the person (header, greeting)
+        ->assertSee('株式会社アルファ 様')
+        ->assertDontSee('取引 太郎')
+        // 10 newest, newest first: date + title as a link to the notice
+        ->assertSeeInOrder(['お知らせ12号', 'お知らせ11号', 'お知らせ3号'])
+        ->assertDontSee('お知らせ2号')
+        ->assertSee([$latest->published_at->format('Y年n月j日'), 'すべてのお知らせを見る', '重要'])
+        // one third: a big button per page — メッセージ, 納品書, 請求書 (user 2026-12-11)
+        ->assertSeeInOrder(['class="pp-home-tiles"', 'href="'.route('partner.messages').'" class="pp-home-tile"', 'href="'.route('partner.delivery-notes').'" class="pp-home-tile"', 'href="'.route('partner.invoices').'" class="pp-home-tile"'], false)
+        ->assertSee('href="'.route('partner.notices.show', $latest->id).'" class="pp-home-link"', false)
+        // no figures and no cards of orders or documents
+        ->assertDontSee(['未払いのご請求', '買掛残高', '進行中のご注文', '最近の納品書', '今月の納品書', 'pp-stat'], false);
+    expect(substr_count((string) $home->getContent(), 'class="pp-home-link"'))->toBe(10);
+
+    // the new messages are counted on the メッセージ button
+    $messaging = app(PartnerMessaging::class);
+    $messaging->sendFromStaff($this->admin, $messaging->threadFor($this->alpha->id), 'ご確認ください。', null);
+    $this->get('/partner')->assertOk()->assertSee('class="pp-home-tile-count" data-badge="messages" title="新着メッセージ" >1</span>', false);
+
+    // without 請求・支払情報を表示 no 請求書 button
+    $this->actingAs(portalAccount($this->alpha, ['can_view_billing' => false]), 'partner')->get('/partner')->assertOk()
+        ->assertSee('href="'.route('partner.delivery-notes').'" class="pp-home-tile"', false)
+        ->assertDontSee('href="'.route('partner.invoices').'" class="pp-home-tile"', false);
+    $this->actingAs($this->account, 'partner');
+
+    // the title opens the notice, with the way back
+    $this->get(route('partner.notices.show', $latest->id))->assertOk()->assertSee(['お知らせ12号', '本文12', 'ホームに戻る', 'お知らせの一覧を見る']);
+    $this->get('/partner/messages')->assertOk();
+});
+
+it('has no 取引明細 and hides 注文状況 for now: no menu, 404, no 注文状況 通知 (PP-13)', function () {
+    $order = Order::query()->create(['customer_id' => $this->alpha->id, 'quantity' => '1000', 'product_name' => '長3クラフト', 'status' => '断裁作業中']);
+
+    $this->actingAs($this->account, 'partner');
+    $this->get('/partner')->assertOk()->assertDontSee(['取引明細', '注文状況']);
+    $this->get('/partner/statement')->assertNotFound();
+    $this->get('/partner/orders')->assertNotFound();
+    $this->get('/partner/orders/'.$order->id)->assertNotFound();
+
+    $this->actingAs($this->admin); // the company moves the job forward
+    $order->update(['status' => '作業完了']);
+    expect(PartnerNotification::query()->where('kind', PartnerNotificationKind::OrderStatus->value)->count())->toBe(0);
+
+    // shown again with the switch
+    config(['partner-portal.orders_enabled' => true]);
+    $this->actingAs($this->account, 'partner')->get('/partner')->assertSee('注文状況');
+    $this->get('/partner/orders')->assertOk()->assertSee('長3クラフト');
+});
+
+it('shows no person\'s name of the 取引先: header, account settings, messages, e-mail (PP-13)', function () {
+    $this->actingAs($this->account, 'partner')->postJson('/partner/messages', ['body' => '見積をお願いします。'])
+        ->assertOk()->assertJsonPath('messages.0.author', '株式会社アルファ');
+
+    $this->get('/partner/messages')->assertOk()->assertSee(['株式会社アルファ', '見積をお願いします。'])->assertDontSee('取引 太郎');
+    $this->get('/partner/account')->assertOk()->assertSee($this->account->email)->assertDontSee(['取引 太郎', '氏名']);
+    $this->put('/partner/account', ['email_notifications' => '1'])->assertRedirect()->assertSessionHasNoErrors();
+    expect($this->account->fresh()->name)->toBe('取引 太郎'); // kept for the staff side
+
+    $mail = (new PartnerNotificationMail('件名', '本文', null))->toMail($this->account);
+    expect((string) $mail->render())->toContain('株式会社アルファ 様')->not->toContain('取引 太郎');
+});
+
 it('draws every page of a customer', function (string $path) {
     $this->actingAs($this->account, 'partner')->get($path)->assertOk();
-})->with(['/partner', '/partner/orders', '/partner/delivery-notes', '/partner/invoices', '/partner/statement', '/partner/messages', '/partner/notices', '/partner/notifications', '/partner/account']);
+})->with(['/partner', '/partner/delivery-notes', '/partner/invoices', '/partner/messages', '/partner/notices', '/partner/notifications', '/partner/account']);
 
 it('sends a 取引先\'s message to the administrators, and their reply back (PP-05)', function () {
     $this->actingAs($this->account, 'partner')
@@ -374,7 +497,7 @@ it('publishes a notice to its audience with a 通知 (PP-06)', function () {
         ->and(PartnerNotification::query()->where('partner_account_id', $this->account->id)->count())->toBe(1)
         ->and(PartnerNotification::query()->where('partner_account_id', $supplierAccount->id)->count())->toBe(0);
 
-    $this->actingAs($this->account, 'partner')->get('/partner')->assertSee('【重要】年末年始の営業');
+    $this->actingAs($this->account, 'partner')->get('/partner')->assertSeeInOrder(['重要', '年末年始の営業']);
     $this->get('/partner/notices/'.$notice->id)->assertOk()->assertSee('12/29〜1/4は休業です。');
     $this->actingAs($supplierAccount, 'partner')->get('/partner/notices/'.$notice->id)->assertNotFound();
 });
@@ -555,6 +678,7 @@ it('answers the pulse only with its signature, without a session', function () {
 });
 
 it('searches the lists while typing, without Enter (user 2026-12-09)', function () {
+    config(['partner-portal.orders_enabled' => true]); // 注文状況 hidden for now (PP-13)
     Order::query()->create(['customer_id' => $this->alpha->id, 'quantity' => '1000', 'product_name' => '長3クラフト']);
     Order::query()->create(['customer_id' => $this->alpha->id, 'quantity' => '500', 'product_name' => '角2白']);
     $this->actingAs($this->account, 'partner');

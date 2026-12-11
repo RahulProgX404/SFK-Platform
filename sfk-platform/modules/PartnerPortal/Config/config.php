@@ -21,7 +21,15 @@ return [
         'extensions' => ['pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'heic', 'xlsx', 'xls', 'csv', 'docx', 'doc', 'pptx', 'txt', 'zip', 'ai', 'eps', 'psd'],
     ],
 
-    // Lists of the portal: rows per page; how far back the 取引明細 / 買掛 months go.
+    // 注文状況 (the customers' orders and their steps): hidden for now (user 2026-12-11) — no menu, the pages answer 404,
+    // and no 注文状況 通知 is sent. Set PARTNER_PORTAL_ORDERS=true to show it again.
+    'orders_enabled' => (bool) env('PARTNER_PORTAL_ORDERS', false),
+
+    // The payments of the 請求書 — the list's お支払済額, 残額, 支払期限, お支払い状況 columns and 未払い / 支払済 tabs, the
+    // same on a 請求書's page with its お支払い履歴, and those CSV columns: hidden for now (user 2026-12-11). Set PARTNER_PORTAL_INVOICE_PAYMENTS=true to show them again.
+    'invoice_payments_enabled' => (bool) env('PARTNER_PORTAL_INVOICE_PAYMENTS', false),
+
+    // Lists of the portal: rows per page; how far back the 売掛 months of a supplier go.
     'page_size' => 30,
     'statement_months' => 24,
 

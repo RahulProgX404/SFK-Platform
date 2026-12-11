@@ -71,7 +71,8 @@ final class PortalEvents
     public function orderSaved(Order $order): void
     {
         $partnerId = $order->customer_id;
-        if (! PartnerDirectory::hasAccounts($partnerId) || $order->wasRecentlyCreated
+        // 注文状況 hidden for now (PP-13): nothing to tell
+        if (! PortalFeatures::ordersShown() || ! PartnerDirectory::hasAccounts($partnerId) || $order->wasRecentlyCreated
             || ! $order->wasChanged(['status', 'sold_quantity'])) {
             return;
         }

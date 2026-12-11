@@ -21,6 +21,7 @@ final class GuardedDelete
     {
         return $action
             ->modalDescription(fn (Model $record): HtmlString => DeleteImpact::description($record, [$record->getKey()]))
+            ->modalCancelActionLabel(fn (Model $record): string => DeleteImpact::cancelLabel($record))
             ->before(function (DeleteAction $action, Model $record): void {
                 $reason = app(RecordDeletion::class)->blocker($record);
                 if ($reason !== null) {

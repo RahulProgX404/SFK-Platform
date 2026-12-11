@@ -26,8 +26,41 @@ final class RecordDeletion
     /** @var array<string, string>|null table => app name */
     private ?array $apps = null;
 
+    /** @var array<string, class-string<AppResource>>|null table => the app screen of its records */
+    private ?array $resources = null;
+
+    /** Links to the records of a reviewed reference shown in one delete confirmation (reviewUnlinking()). */
+    public const LINK_LIMIT = 30;
+
     /** @var array<class-string<Model>, class-string<DeletionGuard>> the modules' business rules about deleting */
     private static array $guards = [];
+
+    /** @var array<class-string<Model>, array<string, string>> model => table => column, see reviewUnlinking() */
+    private static array $reviews = [];
+
+    /**
+     * Records of `$table` that point at a `$model` through `$column` (set null on delete) are shown as links in its delete
+     * confirmations, and the user chooses to delete or not: 削除する / 削除しない for one record, 「…のレコードがある
+     * N件を除いて削除する」 next to すべて削除する for several (user 2026-12-11: a 受注 with 売上). Registered at boot by
+     * the module that owns `$table`.
+     *
+     * @param  class-string<Model>  $model
+     */
+    public static function reviewUnlinking(string $model, string $table, string $column): void
+    {
+        self::$reviews[$model][$table] = $column;
+    }
+
+    /**
+     * The references reviewed before deleting a `$model` (reviewUnlinking()): table => column.
+     *
+     * @param  class-string<Model>|Model  $model
+     * @return array<string, string>
+     */
+    public static function reviews(string|Model $model): array
+    {
+        return self::$reviews[is_string($model) ? $model : $model::class] ?? [];
+    }
 
     /** A module's rules about deleting records of `$model` (registered at boot). */
     public static function guard(string $model, string $guard): void
@@ -90,11 +123,13 @@ final class RecordDeletion
      * What deleting the records does to the records of other apps, for the warning of the delete confirmations — by
      * app: records deleted with them (cascading keys), rows of other apps' records deleted with them (DeletesWith),
      * records whose reference to them is emptied (set null), and records that keep them from being deleted (blocking
-     * keys). The records' own parts (rows, sub-tables, 変更履歴, コメント) are not listed.
+     * keys). The records' own parts (rows, sub-tables, 変更履歴, コメント) are not listed. A reference the model reviews
+     * (reviewUnlinking()) also carries links to its records the user may open (`groups`) and how many are not linked
+     * (`hidden`).
      *
      * @param  class-string<Model>|Model  $model
      * @param  list<int|string>  $keys
-     * @return list<array{app: string, text: string, blocks: bool}>
+     * @return list<array{app: string, text: string, blocks: bool, groups?: list<array{owner: string|null, links: list<array{label: string, url: string}>}>, hidden?: int}>
      */
     public function impact(string|Model $model, array $keys): array
     {
@@ -118,7 +153,7 @@ final class RecordDeletion
                 continue;
             }
 
-            $impact[] = [
+            $row = [
                 'app' => $isApp ? $apps[$key['table']] : ($parent !== null ? $apps[$parent['foreign_table']] : '関連データ'),
                 'text' => match (true) {
                     $blocks => $count.'件のレコードで使われています（使われているレコードは削除されません）',
@@ -129,9 +164,103 @@ final class RecordDeletion
                 },
                 'blocks' => $blocks,
             ];
+            // records the user should look at first (reviewUnlinking()): links, by the record they belong to
+            if ($isApp && (self::reviews($model)[$key['table']] ?? null) === $key['column']) {
+                $row['groups'] = $this->linkGroups($model, $key['table'], $key['column'], $keys);
+                $row['hidden'] = max(0, $count - array_sum(array_map(fn (array $group): int => count($group['links']), $row['groups'])));
+            }
+            $impact[] = $row;
         }
 
         return $keys === [] ? $impact : [...$impact, ...(self::guardOf($model)?->impact($keys) ?? [])];
+    }
+
+    /**
+     * Of the keys, those with records in a reviewed reference (reviewUnlinking()) — all of them, also the records the
+     * user may not open: what 「…を除いて削除する」 of a bulk delete skips.
+     *
+     * @param  class-string<Model>|Model  $model
+     * @param  list<int|string>  $keys
+     * @return list<int|string>
+     */
+    public function keysWithLinked(string|Model $model, array $keys): array
+    {
+        $model = is_string($model) ? new $model : $model;
+        $found = [];
+        foreach (self::reviews($model) as $table => $column) {
+            foreach (array_chunk($keys, 1000) as $chunk) {
+                foreach (DB::table($table)->whereIn($column, $chunk)->distinct()->pluck($column) as $key) {
+                    $found[(string) $key] = $key;
+                }
+            }
+        }
+
+        return array_values(array_filter($keys, fn (int|string $key): bool => isset($found[(string) $key])));
+    }
+
+    /**
+     * The app names of the reviewed references (reviewUnlinking()), e.g. 06. 売上入力 for a 受注.
+     *
+     * @param  class-string<Model>|Model  $model
+     * @return list<string>
+     */
+    public function linkedApps(string|Model $model): array
+    {
+        $model = is_string($model) ? new $model : $model;
+        $apps = $this->apps();
+
+        return array_values(array_unique(array_map(fn (string $table): string => $apps[$table] ?? '関連データ', array_keys(self::reviews($model)))));
+    }
+
+    /**
+     * Links to the records of `$table` that point at the keys — only those the user may open (the app's onlyVisible()),
+     * at most LINK_LIMIT — grouped by the record they point at (its title only when there are several keys).
+     *
+     * @param  list<int|string>  $keys
+     * @return list<array{owner: string|null, links: list<array{label: string, url: string}>}>
+     */
+    private function linkGroups(Model $model, string $table, string $column, array $keys): array
+    {
+        $resource = $this->resources()[$table] ?? null;
+        if ($resource === null) {
+            return [];
+        }
+
+        $related = $resource::getModel();
+        $records = $resource::onlyVisible($related::query())
+            ->whereIn($column, array_slice($keys, 0, 1000))
+            ->orderBy($column)
+            ->orderBy((new $related)->getKeyName())
+            ->limit(self::LINK_LIMIT)
+            ->get();
+        if ($records->isEmpty()) {
+            return [];
+        }
+
+        /** @var array<string, string> $owners key => title of the records the links belong to */
+        $owners = [];
+        $ownerResource = $this->resources()[$model->getTable()] ?? null;
+        if (count($keys) > 1 && $ownerResource !== null) {
+            foreach ($model->newQuery()->whereKey($records->pluck($column)->unique()->values()->all())->get() as $owner) {
+                $owners[(string) $owner->getKey()] = (string) $ownerResource::getRecordTitle($owner);
+            }
+        }
+
+        /** @var array<string, list<array{label: string, url: string}>> $links owner key => links */
+        $links = [];
+        foreach ($records as $record) {
+            $links[(string) $record->getAttribute($column)][] = [
+                'label' => (string) $resource::getRecordTitle($record),
+                'url' => (string) $resource::getUrl('view', ['record' => $record]),
+            ];
+        }
+
+        $groups = [];
+        foreach ($links as $owner => $ownerLinks) {
+            $groups[] = ['owner' => count($keys) > 1 ? ($owners[(string) $owner] ?? null) : null, 'links' => $ownerLinks];
+        }
+
+        return $groups;
     }
 
     private static function guardOf(Model $model): ?DeletionGuard
@@ -249,20 +378,26 @@ final class RecordDeletion
     /** @return array<string, string> table => app name, from the app screens of every dashboard */
     private function apps(): array
     {
-        if ($this->apps !== null) {
-            return $this->apps;
+        return $this->apps ??= array_map(fn (string $resource): string => $resource::displayName(), $this->resources());
+    }
+
+    /** @return array<string, class-string<AppResource>> table => the app screen of its records (first panel wins) */
+    private function resources(): array
+    {
+        if ($this->resources !== null) {
+            return $this->resources;
         }
 
-        $this->apps = [];
+        $this->resources = [];
         foreach (Filament::getPanels() as $panel) {
             foreach ($panel->getResources() as $resource) {
                 if (is_subclass_of($resource, AppResource::class)) {
                     $model = $resource::getModel();
-                    $this->apps[(new $model)->getTable()] ??= $resource::displayName();
+                    $this->resources[(new $model)->getTable()] ??= $resource;
                 }
             }
         }
 
-        return $this->apps;
+        return $this->resources;
     }
 }

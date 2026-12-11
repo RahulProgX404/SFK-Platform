@@ -36,7 +36,6 @@ final class PartnerNotificationMail extends Notification implements ShouldQueue
         return (new MailMessage)
             ->subject('【'.$company.' 取引先ポータル】'.$this->title)
             ->markdown('partner-portal::mail.message', [
-                'name' => $notifiable instanceof PartnerAccount ? $notifiable->name : '',
                 'partner' => $notifiable instanceof PartnerAccount ? (string) $notifiable->partner->name : '',
                 'title' => $this->title,
                 'body' => $this->body,

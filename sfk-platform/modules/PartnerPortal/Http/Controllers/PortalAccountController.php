@@ -31,7 +31,7 @@ final class PortalAccountController
         $account = $this->account($request);
 
         return view('partner-portal::portal.notifications', [
-            'notifications' => PartnerNotification::query()->where('partner_account_id', $account->id)->latest('id')->paginate(30),
+            'notifications' => PartnerNotification::query()->shown()->where('partner_account_id', $account->id)->latest('id')->paginate(30),
         ]);
     }
 
@@ -39,7 +39,7 @@ final class PortalAccountController
     public function openNotification(Request $request, int $notification): RedirectResponse
     {
         $account = $this->account($request);
-        $record = PartnerNotification::query()->where('partner_account_id', $account->id)->findOrFail($notification);
+        $record = PartnerNotification::query()->shown()->where('partner_account_id', $account->id)->findOrFail($notification);
         if ($record->read_at === null) {
             $record->forceFill(['read_at' => now()])->save();
         }
@@ -79,12 +79,8 @@ final class PortalAccountController
 
     public function update(Request $request): RedirectResponse
     {
+        // the portal shows no person's name (user 2026-12-11, PP-13): only メール通知 is set here
         $account = $this->account($request);
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:64'],
-        ], [], ['name' => '氏名']);
-
-        $account->name = trim($data['name']);
         $account->email_notifications = $request->boolean('email_notifications');
         $account->save();
 

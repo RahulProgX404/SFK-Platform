@@ -7,7 +7,7 @@
         <section class="pp-auth-card">
             @include('partner-portal::auth.brand')
             <h1>パスワードの変更</h1>
-            <p class="pp-muted">{{ $account->name }} 様（{{ $account->email }}）</p>
+            <p class="pp-muted">{{ $account->partner?->name }} 様（{{ $account->email }}）</p>
 
             <form method="POST" action="{{ route('partner.password.change.update') }}" novalidate>
                 @csrf

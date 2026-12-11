@@ -18,13 +18,16 @@ use Modules\Core\Filament\Records\RecordTabs;
 use Modules\MasterData\Filament\Resources\Partners\Pages\ViewPartner;
 use Modules\MasterData\Models\Partner;
 use Modules\PartnerPortal\Application\PartnerAccounts;
+use Modules\PartnerPortal\Application\PartnerRegistration;
+use Modules\PartnerPortal\Http\Controllers\StaffSignupLetterController;
 use Modules\PartnerPortal\Models\PartnerAccount;
+use Modules\PartnerPortal\Models\PartnerSignupCode;
 
 /**
  * 取引先ポータル on a 01. 取引先マスタ record (user, 2026-12-09): the tab 取引先ポータル lists the 取引先's accounts with their
  * state (利用中 / 初回ログイン待ち / ロック中 / 停止中) and is where administrators manage them, as ユーザー管理 for the
  * staff — アカウントを追加 with a first password (typed, or generated and shown once), 編集, パスワード再設定, ロック解除,
- * 利用停止 / 再開 and 削除. Only administrators (ユーザー種別) see the tab, only for 得意先 / 仕入先.
+ * 利用停止 / 再開 and 削除 — and 初回ログインコードを発行 with its printable ご案内 (PP-14). Only administrators (ユーザー種別) see the tab, only for 得意先 / 仕入先.
  */
 final class PartnerAccountsTab
 {
@@ -44,12 +47,14 @@ final class PartnerAccountsTab
                 'viewData' => [
                     'accounts' => PartnerAccount::query()->where('partner_id', $partner->getKey())->orderBy('name')->get(),
                     'loginUrl' => route('partner.login'),
+                    'signupCode' => PartnerSignupCode::query()->where('partner_id', $partner->getKey())->latest('id')->first(),
                 ],
             ],
         );
 
         $actions->add(ViewPartner::TABS, fn (): array => [
             self::create(),
+            self::issueCode(),
             self::edit(),
             self::resetPassword(),
             self::unlock(),
@@ -74,6 +79,48 @@ final class PartnerAccountsTab
             ->action(function (array $data, Partner $record, Action $action): void {
                 $result = self::attempt($action, fn (): array => app(PartnerAccounts::class)->create(self::viewer(), [...$data, 'partner_id' => $record->getKey()]));
                 self::credentials('アカウントを追加しました', $result['password'])->send();
+            });
+    }
+
+    /**
+     * 初回ログインコードを発行 (PP-14): for a 取引先 with nothing to prove itself with yet (a new one) or for one more
+     * person. Shown once, with the printable ご案内; the one before stops working.
+     */
+    private static function issueCode(): Action
+    {
+        return self::base('partnerPortalIssueCode')
+            ->label('初回ログインコードを発行')
+            ->icon(Heroicon::OutlinedKey)
+            ->requiresConfirmation()
+            ->modalIcon(Heroicon::OutlinedKey)
+            ->modalHeading('初回ログインコードを発行しますか？')
+            ->modalDescription(fn (Partner $record): ?string => PartnerSignupCode::query()->usable()->where('partner_id', $record->getKey())->exists()
+                ? '発行済みのコードは使えなくなります。' : null)
+            ->modalSubmitActionLabel('発行する')
+            ->action(function (Partner $record, Action $action): void {
+                if (blank($record->code)) {
+                    Notification::make()->danger()->title('取引先コードが設定されていません。取引先コードを登録してから発行してください。')->send();
+                    $action->halt();
+
+                    return;
+                }
+                $issued = self::attempt($action, fn (): array => app(PartnerRegistration::class)->issueCode(self::viewer(), $record));
+                session()->put(StaffSignupLetterController::SESSION, [
+                    'partner_id' => $record->getKey(),
+                    'code' => $issued['code'],
+                    'expires_at' => $issued['expires_at']->format('Y年n月j日'),
+                    'until' => now()->addMinutes(StaffSignupLetterController::MINUTES)->timestamp,
+                ]);
+                Notification::make()->success()->persistent()
+                    ->title('初回ログインコードを発行しました')
+                    ->body('取引先コード：<strong>'.e((string) $record->code).'</strong><br>初回ログインコード：<strong>'.e($issued['code']).'</strong><br>有効期限：'.e($issued['expires_at']->format('Y年n月j日')))
+                    ->actions([
+                        Action::make('printSignupLetter')
+                            ->label('ご案内を印刷')
+                            ->icon(Heroicon::OutlinedPrinter)
+                            ->url(route('partner-portal.staff.signup-letter', $record->getKey()), shouldOpenInNewTab: true),
+                    ])
+                    ->send();
             });
     }
 

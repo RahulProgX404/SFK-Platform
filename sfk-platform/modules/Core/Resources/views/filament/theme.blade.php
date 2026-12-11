@@ -872,6 +872,53 @@
         content: '：';
     }
 
+    /* the records of a reviewed reference (RecordDeletion::reviewUnlinking(), e.g. the 売上 of a 受注) as links, opened in a new tab */
+    .sfk-delete-links {
+        display: block;
+        max-height: 12rem;
+        overflow-y: auto;
+        margin: .125rem 0 .25rem;
+        padding-left: .75rem;
+    }
+
+    .sfk-delete-links-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: .25rem .5rem;
+        padding: .125rem 0;
+    }
+
+    .sfk-delete-links-owner {
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .sfk-delete-links-owner::after {
+        content: '：';
+    }
+
+    .sfk-delete-links-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .25rem .625rem;
+    }
+
+    .sfk-delete-link {
+        color: var(--sfk-primary, var(--kt-blue));
+        text-decoration: underline;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .sfk-delete-link:hover {
+        text-decoration-thickness: 2px;
+    }
+
+    .sfk-delete-links-more {
+        display: block;
+        color: var(--kt-muted);
+    }
+
     /* ボタンの説明 (core::filament.app-menu-help): the legacy menu text as a collapsible list under the toolbar */
     .sfk-app-help {
         margin: 0 .875rem .625rem;

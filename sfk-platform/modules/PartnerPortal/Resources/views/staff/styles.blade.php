@@ -10,7 +10,8 @@
     .sfk-pp-tabs button:hover { color: var(--sfk-ink); }
     .sfk-pp-tabs button.is-active { border-bottom-color: var(--sfk-primary); color: var(--sfk-primary); }
     .sfk-pp-tabs b { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9999px; background: var(--sfk-danger); color: #fff; font-size: 11px; font-weight: var(--sfk-fw-bold); }
-    .sfk-pp-tools { display: flex; align-items: center; gap: var(--sfk-space-2); padding-bottom: 6px; }
+    .sfk-pp-tools { display: flex; align-items: center; gap: var(--sfk-space-2); flex-wrap: wrap; padding-bottom: 6px; }
+    .sfk-pp-code-state { display: inline-flex; align-items: center; gap: 6px; margin-right: var(--sfk-space-2); color: var(--sfk-muted); font-size: var(--sfk-fs-small); }
     .sfk-pp-card { border-radius: var(--sfk-radius-lg); background: var(--sfk-surface); box-shadow: var(--sfk-ring), var(--sfk-shadow); }
     .sfk-pp-card > .sfk-pp-bar { padding: var(--sfk-space-3) var(--sfk-space-4); }
     .sfk-pp-card > .sfk-pp-bar .sfk-pp-tools { padding-bottom: 0; }

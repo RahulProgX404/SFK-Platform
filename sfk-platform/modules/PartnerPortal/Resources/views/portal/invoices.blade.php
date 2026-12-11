@@ -3,15 +3,16 @@
 @php
     /** @var \Illuminate\Contracts\Pagination\LengthAwarePaginator<int, \Modules\Sales\Models\Invoice> $invoices */
     /** @var \Modules\PartnerPortal\Application\PortalData $data */
+    /** @var bool $payments the payment columns and tabs (hidden for now, PortalFeatures::invoicePaymentsShown()) */
 @endphp
 
-@section('title', '請求書・入金状況')
+@section('title', '請求書')
 
 @section('content')
     <div class="pp-page-head">
         <div class="pp-page-title">
-            @include('partner-portal::portal.partials.crumbs', ['crumbs' => [['請求書・入金状況', null]]])
-            <h1>請求書・入金状況</h1>
+            @include('partner-portal::portal.partials.crumbs', ['crumbs' => [['請求書', null]]])
+            <h1>請求書</h1>
         </div>
         <div class="pp-actions">
             <a href="{{ route('partner.export', 'invoices') }}" class="pp-button is-secondary">CSVダウンロード</a>
@@ -20,11 +21,13 @@
 
     <section class="pp-card">
         <div class="pp-toolbar">
-            <span class="pp-tabs">
-                @foreach (['all' => 'すべて', 'outstanding' => '未入金', 'paid' => '入金済'] as $key => $label)
-                    <a href="{{ route('partner.invoices', array_filter(['filter' => $key === 'all' ? null : $key, 'month' => $month])) }}" @class(['is-active' => $filter === $key])>{{ $label }}</a>
-                @endforeach
-            </span>
+            @if ($payments)
+                <span class="pp-tabs">
+                    @foreach (['all' => 'すべて', 'outstanding' => '未払い', 'paid' => '支払済'] as $key => $label)
+                        <a href="{{ route('partner.invoices', array_filter(['filter' => $key === 'all' ? null : $key, 'month' => $month])) }}" @class(['is-active' => $filter === $key])>{{ $label }}</a>
+                    @endforeach
+                </span>
+            @endif
             <span class="pp-spacer"></span>
             <form method="GET" action="{{ route('partner.invoices') }}">
                 @if ($filter !== 'all')
@@ -45,10 +48,12 @@
                             <th>請求日</th>
                             <th class="is-num">今回御買上額</th>
                             <th class="is-num">今回御請求額</th>
-                            <th class="is-num">入金済</th>
-                            <th class="is-num">残額</th>
-                            <th>支払期限</th>
-                            <th>入金状況</th>
+                            @if ($payments)
+                                <th class="is-num">お支払済額</th>
+                                <th class="is-num">残額</th>
+                                <th>支払期限</th>
+                                <th>お支払い状況</th>
+                            @endif
                             <th class="is-center">PDF</th>
                         </tr>
                     </thead>
@@ -60,10 +65,12 @@
                                 <td class="pp-num">{{ $invoice->invoiced_on?->format('Y/m/d') }}</td>
                                 <td class="is-num">¥{{ number_format($invoice->purchaseTotal()) }}</td>
                                 <td class="is-num">¥{{ number_format($payment['billed']) }}</td>
-                                <td class="is-num">¥{{ number_format($payment['settled']) }}</td>
-                                <td class="is-num">¥{{ number_format($payment['remaining']) }}</td>
-                                <td class="pp-num">{{ $payment['due']?->format('Y/m/d') ?? '-' }}</td>
-                                <td><span class="pp-badge is-{{ $payment['state']->tone() }}">{{ $payment['state']->label() }}</span></td>
+                                @if ($payments)
+                                    <td class="is-num">¥{{ number_format($payment['settled']) }}</td>
+                                    <td class="is-num">¥{{ number_format($payment['remaining']) }}</td>
+                                    <td class="pp-num">{{ $payment['due']?->format('Y/m/d') ?? '-' }}</td>
+                                    <td><span class="pp-badge is-{{ $payment['state']->tone() }}">{{ $payment['state']->label() }}</span></td>
+                                @endif
                                 <td class="is-center"><a href="{{ route('partner.invoices.pdf', $invoice->id) }}" target="_blank" rel="noopener" class="pp-button is-secondary is-small">PDF</a></td>
                             </tr>
                         @endforeach
