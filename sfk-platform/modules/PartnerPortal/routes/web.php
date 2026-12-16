@@ -12,7 +12,6 @@ use Modules\PartnerPortal\Http\Controllers\PortalPageController;
 use Modules\PartnerPortal\Http\Controllers\PortalPulseController;
 use Modules\PartnerPortal\Http\Controllers\PortalRegistrationController;
 use Modules\PartnerPortal\Http\Controllers\StaffFileController;
-use Modules\PartnerPortal\Http\Controllers\StaffSignupLetterController;
 use Modules\PartnerPortal\Http\Middleware\AuthenticatePartner;
 
 /*
@@ -37,13 +36,12 @@ Route::prefix('partner')->name('partner.')->group(function (): void {
 
         // はじめてご利用の方 (PP-14): 確認 → メールアドレス → パスワード
         Route::get('start', [PortalRegistrationController::class, 'start'])->name('signup');
+        Route::post('start', [PortalRegistrationController::class, 'proof'])->middleware('throttle:partner-login')->name('signup.proof');
         Route::get('start/email', [PortalRegistrationController::class, 'emailForm'])->name('signup.email');
         Route::post('start/email', [PortalRegistrationController::class, 'sendEmail'])->middleware('throttle:partner-login')->name('signup.email.send');
         Route::post('start/email/resend', [PortalRegistrationController::class, 'resend'])->middleware('throttle:partner-login')->name('signup.resend');
         Route::get('start/confirm', [PortalRegistrationController::class, 'confirmForm'])->name('signup.confirm');
         Route::post('start/confirm', [PortalRegistrationController::class, 'confirm'])->middleware('throttle:partner-login')->name('signup.confirm.store');
-        Route::get('start/{method}', [PortalRegistrationController::class, 'proofForm'])->whereIn('method', ['invoice', 'payment', 'code'])->name('signup.proof');
-        Route::post('start/{method}', [PortalRegistrationController::class, 'proof'])->whereIn('method', ['invoice', 'payment', 'code'])->middleware('throttle:partner-login')->name('signup.proof.store');
     });
     Route::post('logout', [PortalAuthController::class, 'destroy'])->name('logout');
 
@@ -95,12 +93,6 @@ Route::prefix('partner')->name('partner.')->group(function (): void {
         Route::put('account/password', [PortalAccountController::class, 'password'])->middleware('throttle:partner-login')->name('account.password');
     });
 });
-
-// The staff side: the printable ご案内 with a 初回ログインコード just issued (PP-14)
-Route::get('partner-portal/signup-letter/{partner}', StaffSignupLetterController::class)
-    ->middleware(['auth', EnsurePasswordIsChanged::class])
-    ->whereNumber('partner')
-    ->name('partner-portal.staff.signup-letter');
 
 // The staff side: a file of a 取引先's chat (administrators; the page is /erp/partner-portal)
 Route::get('partner-portal/files/{message}', StaffFileController::class)

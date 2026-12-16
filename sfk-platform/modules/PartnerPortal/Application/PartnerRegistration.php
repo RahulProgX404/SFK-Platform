@@ -5,43 +5,35 @@ declare(strict_types=1);
 namespace Modules\PartnerPortal\Application;
 
 use App\Models\User;
-use DateTimeImmutable;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Application\Notifications\Notice;
 use Modules\Core\Application\Notifications\Notifier;
 use Modules\MasterData\Models\Partner;
-use Modules\PartnerPortal\Domain\DocumentPublication;
 use Modules\PartnerPortal\Domain\RegistrationInput;
 use Modules\PartnerPortal\Domain\RegistrationMethod;
 use Modules\PartnerPortal\Models\PartnerAccount;
-use Modules\PartnerPortal\Models\PartnerSignupCode;
+use Modules\PartnerPortal\Models\PartnerRegistrationLock;
 use Modules\PartnerPortal\Notifications\RegistrationCodeMail;
-use Modules\Purchasing\Models\PaymentLine;
 use Modules\Sales\Models\Invoice;
 
 /**
  * はじめてご利用の方 (user 2026-12-11, rule PP-14): a 取引先 makes its own account of the 取引先ポータル — nothing has to be
- * sent to it for that. It proves who it is with its 取引先コード (printed on its documents) and
- *  - 得意先: the 請求書番号 and 今回御請求額 of a 請求書 it received in the last 6 months (published, PP-02),
- *  - 仕入先: the date and amount of a payment of the company to it in the last 6 months,
- *  - a new 取引先 (nothing of the above yet) or one more person: a 初回ログインコード an administrator issued.
- * The amount is the secret; 0 and round amounts prove nothing. 請求書 / payment open only the first account of a 取引先
- * (later people come by a code or an administrator). Then the e-mail address is confirmed with a 6-digit 確認番号 and
- * the person chooses the password; administrators get a 通知 of every registration. Wrong attempts are slowed down
- * (PortalRegistrationController), never locked, so nobody can lock a 取引先 out.
+ * sent to it for that. It proves who it is with its 取引先コード (printed on its documents), the 請求書番号 of any of
+ * its 請求書 dated from January 2026 on and that 請求書's 今回御買上額(税抜) (user 2026-12-12; 送付 does not matter — most
+ * 請求書 of 2026 are still 「未」 in the data; leading zeros of the number may be left out). The only way since
+ * 2026-12-12 (the お支払い and 初回ログインコード ways were removed). Three wrong entries in a row lock the 取引先's
+ * 新規登録 until an administrator unlocks it on the 取引先's page (`PartnerRegistrationLock`). It opens only the first
+ * account of a 取引先 (later people come by an administrator). Then the e-mail address is confirmed with a 6-digit 確認番号 and
+ * the person chooses the password; administrators get a 通知 of every registration and of every lock.
  */
 final class PartnerRegistration
 {
     public const NOTIFICATION = 'partner-portal.registered';
 
-    /** How far back a 請求書 / payment proves a 取引先. */
-    public const MONTHS = 6;
-
-    /** How long a 初回ログインコード is valid. */
-    public const CODE_DAYS = 30;
+    /** The first 請求日 of a 請求書 that proves a 取引先 (user 2026-12-12). */
+    public const INVOICES_FROM = '2026-01-01';
 
     /** How long a 確認番号 (e-mail) is valid, and how many wrong tries it takes. */
     public const EMAIL_CODE_MINUTES = 15;
@@ -50,65 +42,94 @@ final class PartnerRegistration
 
     public function __construct(private readonly Notifier $notifier) {}
 
-    public function byInvoice(string $partnerCode, string $number, string $amount): ?RegistrationProof
+    /** Wrong 確認 entries in a row that lock a 取引先's 新規登録 (user 2026-12-12). */
+    public const MAX_FAILURES = 3;
+
+    public const LOCKED = '入力内容を3回確認できなかったため、新規登録を停止しました。お手数ですが、当社の担当者までご連絡ください。';
+
+    public const LAST_TRY = 'あと1回確認できないと、新規登録が停止されます。';
+
+    /** The 得意先 a 取引先コード names (null: no such 得意先). */
+    public function customer(string $partnerCode): ?Partner
     {
-        $partner = self::partner($partnerCode, customer: true);
-        $number = RegistrationInput::documentNumber($number);
+        return self::partner($partnerCode);
+    }
+
+    public function isLocked(Partner $partner): bool
+    {
+        return PartnerRegistrationLock::query()->where('partner_id', $partner->id)->whereNotNull('locked_at')->exists();
+    }
+
+    /**
+     * A wrong 確認 for the 取引先: counted; the third in a row locks its 新規登録 and tells the administrators.
+     *
+     * @return int the tries left (0 = locked)
+     */
+    public function recordFailure(Partner $partner, ?string $staffUrl): int
+    {
+        $lock = PartnerRegistrationLock::query()->createOrFirst(['partner_id' => $partner->id]);
+        $query = PartnerRegistrationLock::query()->whereKey($lock->id);
+        $query->clone()->increment('failed_attempts');
+        $left = max(0, self::MAX_FAILURES - (int) $query->clone()->value('failed_attempts'));
+        if ($left > 0) {
+            return $left;
+        }
+
+        // one request locks it (two at once: the other finds it locked already)
+        if ($query->clone()->whereNull('locked_at')->update(['locked_at' => now()]) === 1) {
+            $this->notifier->send(
+                Notice::make(self::NOTIFICATION)
+                    ->title($partner->name.' の新規登録を停止しました')
+                    ->body('取引先ポータルの新規登録で、入力内容を3回確認できませんでした。取引先に確認のうえ、ロックを解除してください。')
+                    ->url($staffUrl)
+                    ->openLabel('ロックを解除する'),
+                $this->notifier->administrators(),
+            );
+        }
+
+        return 0;
+    }
+
+    /** A passed 確認: the count starts again. */
+    public function recordSuccess(Partner $partner): void
+    {
+        PartnerRegistrationLock::query()->where('partner_id', $partner->id)->whereNull('locked_at')->delete();
+    }
+
+    /** 新規登録のロックを解除 (administrators, on the 取引先's page). */
+    public function unlock(User $actor, Partner $partner): void
+    {
+        if (! PartnerAccounts::mayManage($actor)) {
+            throw ValidationException::withMessages(['partner' => '管理者のみが操作できます。']);
+        }
+        PartnerRegistrationLock::query()->where('partner_id', $partner->id)->delete();
+    }
+
+    /** @param  Partner|string  $partner  the 得意先 (from customer()) or its 取引先コード */
+    public function byInvoice(Partner|string $partner, string $number, string $amount): ?RegistrationProof
+    {
+        $partner = is_string($partner) ? self::partner($partner) : $partner;
+        $number = ltrim(RegistrationInput::documentNumber($number), '0');
         $yen = RegistrationInput::yen($amount);
-        if ($partner === null || $number === '' || $yen === null || ! RegistrationInput::provingAmount($yen)) {
+        if ($partner === null || $number === '' || $yen === null || $yen <= 0) {
             return null;
         }
 
+        // "1915" finds "0001915"; the amount is 今回御買上額(税抜)
         $invoice = Invoice::query()
             ->where('customer_id', $partner->id)
-            ->whereIn('send_status', DocumentPublication::PUBLISHED)
-            ->where('invoiced_on', '>=', self::since())
-            ->where('number', $number)
-            ->where('billed_total', $yen)
+            ->where('invoiced_on', '>=', self::INVOICES_FROM)
+            ->whereRaw("ltrim(number, '0') = ?", [$number])
+            ->where('subtotal', $yen)
             ->first(['id', 'number']);
 
         return $invoice === null ? null : new RegistrationProof($partner->id, RegistrationMethod::Invoice, '請求書 No.'.$invoice->number);
     }
 
-    public function byPayment(string $partnerCode, string $date, string $amount): ?RegistrationProof
-    {
-        $partner = self::partner($partnerCode, supplier: true);
-        $yen = RegistrationInput::yen($amount);
-        $day = DateTimeImmutable::createFromFormat('!Y-m-d', trim($date));
-        if ($partner === null || $yen === null || ! RegistrationInput::provingAmount($yen) || $day === false || $day < self::since()) {
-            return null;
-        }
-
-        $day = $day->format('Y-m-d');
-        $found = PaymentLine::query()
-            ->where('supplier_id', $partner->id)
-            ->where('amount', $yen)
-            ->where(fn ($query) => $query->whereDate('withdrawn_on', $day)
-                ->orWhere(fn ($open) => $open->whereNull('withdrawn_on')->whereHas('payment', fn ($payment) => $payment->whereDate('paid_on', $day))))
-            ->exists();
-
-        return $found ? new RegistrationProof($partner->id, RegistrationMethod::Payment, 'お支払い '.str_replace('-', '/', $day)) : null;
-    }
-
-    public function byCode(string $partnerCode, string $code): ?RegistrationProof
-    {
-        $partner = self::partner($partnerCode);
-        $code = RegistrationInput::code($code);
-        if ($partner === null || strlen($code) !== RegistrationInput::CODE_LENGTH) {
-            return null;
-        }
-
-        $hash = PartnerSignupCode::hashOf($code);
-        $signup = PartnerSignupCode::query()->usable()->where('partner_id', $partner->id)->get()
-            ->first(fn (PartnerSignupCode $candidate): bool => hash_equals($candidate->code_hash, $hash));
-
-        return $signup === null ? null : new RegistrationProof($partner->id, RegistrationMethod::Code, '初回ログインコード', $signup->id);
-    }
-
-    /** 請求書 / payment open only the first account of a 取引先 (PP-14). */
+    /** A 請求書 opens only the first account of a 取引先 (PP-14). */
     public function isOpen(RegistrationProof $proof): bool
     {
-        return ! $proof->method->onlyFirstAccount() || ! PartnerAccount::query()->where('partner_id', $proof->partnerId)->exists();
+        return ! PartnerAccount::query()->where('partner_id', $proof->partnerId)->exists();
     }
 
     public function partnerName(RegistrationProof $proof): string
@@ -127,7 +148,7 @@ final class PartnerRegistration
 
     /**
      * Makes the account (the e-mail address confirmed): checked again inside the transaction — the 取引先 has no account
-     * yet (請求書 / payment), the 初回ログインコード is still usable — and told to the administrators.
+     * yet — and told to the administrators.
      */
     public function complete(RegistrationProof $proof, string $email, string $password, ?string $staffUrl): PartnerAccount
     {
@@ -139,14 +160,6 @@ final class PartnerRegistration
             if (PartnerAccount::query()->where('email', mb_strtolower(trim($email)))->exists()) {
                 throw ValidationException::withMessages(['email' => self::TAKEN]);
             }
-            $signup = null;
-            if ($proof->method === RegistrationMethod::Code) {
-                $signup = PartnerSignupCode::query()->usable()->where('partner_id', $partner->id)->lockForUpdate()->find($proof->signupCodeId);
-                if ($signup === null) {
-                    throw ValidationException::withMessages(['email' => '初回ログインコードが使えなくなりました。当社の担当者にお問い合わせください。']);
-                }
-            }
-
             $account = new PartnerAccount([
                 'partner_id' => $partner->id,
                 // the portal shows no person's name (PP-13); the staff see the company until they name the person
@@ -162,8 +175,6 @@ final class PartnerRegistration
                 'registered_via' => $proof->method,
                 'registration_proof' => mb_substr($proof->proof, 0, 120),
             ])->save();
-
-            $signup?->forceFill(['used_at' => now(), 'used_by_account_id' => $account->id])->save();
 
             return $account;
         });
@@ -181,37 +192,11 @@ final class PartnerRegistration
         return $account;
     }
 
-    /**
-     * 初回ログインコードを発行 (administrators, on the 取引先's page): the one before stops working.
-     *
-     * @return array{code: string, expires_at: Carbon}
-     */
-    public function issueCode(User $actor, Partner $partner): array
-    {
-        if (! PartnerAccounts::mayManage($actor) || ! ($partner->is_customer || $partner->is_supplier)) {
-            throw ValidationException::withMessages(['code' => '管理者のみが操作できます。']);
-        }
-
-        $code = RegistrationInput::newCode();
-        $signup = DB::transaction(function () use ($actor, $partner, $code): PartnerSignupCode {
-            PartnerSignupCode::query()->usable()->where('partner_id', $partner->id)->update(['revoked_at' => now()]);
-
-            return PartnerSignupCode::query()->create([
-                'partner_id' => $partner->id,
-                'code_hash' => PartnerSignupCode::hashOf($code),
-                'expires_at' => now()->addDays(self::CODE_DAYS)->endOfDay(),
-                'created_by' => $actor->id,
-            ]);
-        });
-
-        return ['code' => RegistrationInput::formatCode($code), 'expires_at' => $signup->expires_at];
-    }
-
     public const CLOSED = 'この取引先はすでに登録されています。ログイン画面からログインするか、当社の担当者にお問い合わせください。';
 
     public const TAKEN = 'このメールアドレスはすでに登録されています。ログイン画面からログインしてください。';
 
-    private static function partner(string $code, bool $customer = false, bool $supplier = false): ?Partner
+    private static function partner(string $code): ?Partner
     {
         $code = RegistrationInput::partnerCode($code);
         if ($code === '') {
@@ -220,14 +205,7 @@ final class PartnerRegistration
 
         return Partner::query()
             ->whereRaw('upper(code) = ?', [$code])
-            ->when($customer, fn ($query) => $query->where('is_customer', true))
-            ->when($supplier, fn ($query) => $query->where('is_supplier', true))
-            ->when(! $customer && ! $supplier, fn ($query) => $query->where(fn ($roles) => $roles->where('is_customer', true)->orWhere('is_supplier', true)))
-            ->first(['id', 'name', 'is_customer', 'is_supplier']);
-    }
-
-    private static function since(): DateTimeImmutable
-    {
-        return new DateTimeImmutable('today -'.self::MONTHS.' months');
+            ->where('is_customer', true)
+            ->first(['id', 'name']);
     }
 }

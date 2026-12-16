@@ -43,7 +43,7 @@
                     </ol>
                 @endif
             @empty
-                <p class="sfk-dash-empty">この期間の売上はありません。</p>
+                <x-core::empty-state class="sfk-dash-empty" compact why="選択期間に売上がないため、売上先の順位を出せません。期間を広げるか、売上を入力すると表示されます。" action="売上を入力する" :href="\Modules\Sales\Filament\Resources\Sales\SaleResource::newRecordUrl()" />
             @endforelse
         </div>
     </section>

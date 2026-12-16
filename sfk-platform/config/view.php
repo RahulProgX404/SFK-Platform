@@ -4,6 +4,8 @@ return [
 
     'paths' => [
         resource_path('views'),
+        // the error pages of every status (errors::403 …, Core Failures; user 2026-12-16)
+        base_path('modules/Core/Resources/error-views'),
     ],
 
     'compiled' => env('VIEW_COMPILED_PATH', realpath(storage_path('framework/views'))),

@@ -31,7 +31,7 @@
     </form>
 
     @if ($comments->isEmpty())
-        <p class="sfk-history-empty">コメントはありません。</p>
+        <x-core::empty-state class="sfk-history-empty" compact title="コメントはまだありません" why="このレコードについての連絡や確認を書き込むと、関係する人に通知されます。" action="コメントを書く" js="const box = document.querySelector('.sfk-comment-form textarea, .sfk-comment-form [contenteditable=true]'); box?.scrollIntoView({ block: 'center' }); box?.focus()" />
     @else
         <ol class="sfk-comment-list">
             @foreach ($comments as $comment)

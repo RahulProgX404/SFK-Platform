@@ -27,12 +27,49 @@
         .sp-welcome h1 > span { white-space: nowrap; }
         .sp-welcome h1 small { font-size: 18px; font-weight: 700; }
         .sp-welcome-note { margin: 8px 0 0; font-size: 14px; color: #4b5563; }
-        .sp-open { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
-        .sp-open a { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px; border-radius: var(--sfk-radius); background: var(--kt-blue); color: #fff; font-size: 14px; font-weight: 600; }
-        .sp-open a:hover { background: var(--kt-blue-dark); text-decoration: none; }
+        .sp-open { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 22px; padding-bottom: 36px; }
+        .sp-open a { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: var(--sfk-radius); background: var(--kt-blue); color: #fff; font-size: 15px; font-weight: 600; transition: transform .15s ease, box-shadow .15s ease, background-color .15s ease; }
+        .sp-open a:hover { background: var(--kt-blue-dark); text-decoration: none; transform: translateY(-2px); }
         .sp-open a.is-secondary { background: #fff; color: var(--kt-blue); box-shadow: 0 0 0 1px #c9def7; }
-        .sp-open a.is-secondary:hover { background: #f3f7fb; }
+        .sp-open a.is-secondary:hover { background: #f3f7fb; box-shadow: 0 0 0 1px #9fc4ee, 0 6px 14px rgba(5, 70, 126, .12); }
         .sp-open svg { width: 16px; height: 16px; }
+
+        /* "press here" without words (user 2026-12-15): the main dashboard's button (the first) is larger, a ring spreads
+           from it, a light runs over it, its arrow nudges forward and a hand taps it; the other buttons' arrows nudge
+           gently. Only transform / opacity move (no layout, no repaint of the page); all of it stops once the pointer
+           or the keyboard is on the button, and for people who ask their system for less motion. */
+        .sp-open a.is-main { height: 48px; padding: 0 24px; font-size: 17px; box-shadow: 0 8px 20px rgba(5, 70, 126, .28); }
+        .sp-open a.is-main svg { width: 18px; height: 18px; }
+        .sp-ring { position: absolute; inset: 0; border: 2px solid #3b82f6; border-radius: inherit; opacity: 0; pointer-events: none; animation: sp-ring 2.4s ease-out infinite; }
+        .sp-ring.is-late { animation-delay: .8s; }
+        .sp-shine { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+        .sp-shine::after { content: ""; position: absolute; top: 0; bottom: 0; left: -40%; width: 30%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .45), transparent); transform: translateX(0) skewX(-18deg); animation: sp-shine 3.2s ease-in-out infinite; }
+        .sp-arrow { animation: sp-nudge 1.2s ease-in-out infinite; }
+        .sp-open a.is-secondary .sp-arrow { animation-duration: 2.4s; }
+        .sp-hand { position: absolute; right: -18px; bottom: -40px; width: 46px; height: 46px; pointer-events: none; transform-origin: 40% 10%; animation: sp-tap 2.4s ease-in-out infinite; }
+        .sp-open a.is-main .sp-hand svg { display: block; width: 46px; height: 46px; filter: drop-shadow(0 3px 4px rgba(5, 40, 80, .25)); }
+        .sp-hand-dot { position: absolute; left: 8px; top: -7px; width: 24px; height: 24px; border: 2px solid #3b82f6; border-radius: 9999px; opacity: 0; animation: sp-dot 2.4s ease-out infinite; }
+        .sp-open a.is-main:hover .sp-ring, .sp-open a.is-main:focus-visible .sp-ring,
+        .sp-open a.is-main:hover .sp-hand, .sp-open a.is-main:focus-visible .sp-hand { animation: none; opacity: 0; }
+        .sp-open a:hover .sp-arrow, .sp-open a:focus-visible .sp-arrow { animation: none; transform: translateX(4px); }
+        @keyframes sp-ring { 0% { opacity: .75; transform: scale(1); } 80%, 100% { opacity: 0; transform: scale(1.12, 1.6); } }
+        @keyframes sp-shine { 0%, 55% { transform: translateX(0) skewX(-18deg); } 100% { transform: translateX(560%) skewX(-18deg); } }
+        @keyframes sp-nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(5px); } }
+        /* the hand comes in, presses (smaller), lets go and leaves */
+        @keyframes sp-tap {
+            0% { opacity: 0; transform: translate(18px, 16px) rotate(-18deg); }
+            22% { opacity: 1; transform: translate(0, 0) rotate(-18deg); }
+            34% { opacity: 1; transform: translate(-1px, -2px) rotate(-18deg) scale(.86); }
+            46% { opacity: 1; transform: translate(0, 0) rotate(-18deg) scale(1); }
+            78% { opacity: 1; transform: translate(0, 0) rotate(-18deg); }
+            100% { opacity: 0; transform: translate(18px, 16px) rotate(-18deg); }
+        }
+        /* where the finger presses: a ring that spreads */
+        @keyframes sp-dot { 0%, 30% { opacity: 0; transform: scale(.4); } 36% { opacity: .9; transform: scale(.6); } 62%, 100% { opacity: 0; transform: scale(1.8); } }
+        @media (prefers-reduced-motion: reduce) {
+            .sp-ring, .sp-shine::after, .sp-arrow, .sp-hand-dot { animation: none; }
+            .sp-hand { animation: none; transform: rotate(-18deg); }
+        }
         .sp-welcome-art { position: absolute; right: 12px; bottom: 0; width: 270px; height: 170px; pointer-events: none; }
         @media (max-width: 640px) {
             .sp-welcome { min-height: 0; padding: 22px 20px 24px; }
@@ -67,6 +104,27 @@
         .sp-tag.is-pinned { background: #e7f0fb; color: #1d6fd8; }
         .sp-tag.is-new { background: #e7f6ec; color: #15803d; }
         .sp-chevron { width: 16px; height: 16px; flex: none; color: var(--kt-muted); transition: transform .15s; }
+        /* 重要 and NEW notices draw the eye (user 2026-12-15): 重要 always on a red ground with a red bar and a red beacon,
+           NEW on a green one; the megaphone sways while there is one — animation only, no hand (user 2026-12-15). Only
+           transform / opacity move; nothing moves for people who ask for less motion.
+           Literal colours as the rest of this page: the panel tokens are not loaded here. */
+        .sp-notice-item { position: relative; }
+        .sp-notice-item.is-important { background: #fff1f1; box-shadow: inset 4px 0 0 #dc2626; }
+        .sp-notice-item.is-new:not(.is-important) { background: #edf9f1; box-shadow: inset 4px 0 0 #16a34a; }
+        .sp-notice-item.is-important details > summary:hover, .sp-notice-item.is-new details > summary:hover { background: rgba(255, 255, 255, .45); }
+        .sp-notice-item.is-new strong { font-weight: 700; }
+        .sp-notice-item.is-important .sp-tag.is-important { background: #dc2626; color: #fff; }
+        .sp-notice-item.is-new .sp-tag.is-new { background: #16a34a; color: #fff; }
+        .sp-beacon { position: relative; flex: none; width: 10px; height: 10px; border-radius: 9999px; background: #16a34a; }
+        .sp-notice-item.is-important .sp-beacon { background: #dc2626; }
+        .sp-beacon::after { content: ""; position: absolute; inset: -5px; border: 2px solid currentColor; border-radius: 9999px; color: #16a34a; opacity: 0; animation: sp-beacon 2s ease-out infinite; }
+        .sp-notice-item.is-important .sp-beacon::after { color: #dc2626; }
+        .sp-notice.has-news .sp-notice-icon { transform-origin: 30% 60%; animation: sp-sway 3.2s ease-in-out infinite; }
+        @keyframes sp-beacon { 0% { opacity: .9; transform: scale(.6); } 80%, 100% { opacity: 0; transform: scale(1.6); } }
+        @keyframes sp-sway { 0%, 34%, 100% { transform: rotate(0); } 6%, 18% { transform: rotate(-10deg); } 12%, 24% { transform: rotate(8deg); } }
+        @media (prefers-reduced-motion: reduce) {
+            .sp-beacon::after, .sp-notice.has-news .sp-notice-icon { animation: none; }
+        }
         .sp-notice-item details[open] .sp-chevron { transform: rotate(180deg); }
         .sp-notice-body { padding: 0 20px 20px 20px; }
         @media (max-width: 640px) {
@@ -137,9 +195,21 @@
             @if ($dashboards !== [])
                 <nav class="sp-open" aria-label="ダッシュボード">
                     @foreach ($dashboards as $dashboard)
-                        <a href="{{ $dashboard->url }}" @class(['is-secondary' => ! $loop->first])>
+                        <a href="{{ $dashboard->url }}" @class(['is-main' => $loop->first, 'is-secondary' => ! $loop->first])>
+                            @if ($loop->first)
+                                {{-- the cue to press it (user 2026-12-15): rings, a light, a hand that taps --}}
+                                <span class="sp-ring" aria-hidden="true"></span>
+                                <span class="sp-ring is-late" aria-hidden="true"></span>
+                                <span class="sp-shine" aria-hidden="true"></span>
+                            @endif
                             {{ $dashboard->label }}
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" /></svg>
+                            <svg class="sp-arrow" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" /></svg>
+                            @if ($loop->first)
+                                <span class="sp-hand" aria-hidden="true">
+                                    <span class="sp-hand-dot"></span>
+                                    @include('core::partials.tap-hand')
+                                </span>
+                            @endif
                         </a>
                     @endforeach
                 </nav>
@@ -177,7 +247,7 @@
             </svg>
     </section>
 
-    <section class="sp-notice" aria-labelledby="sp-notice-title">
+    <section @class(['sp-notice', 'has-news' => collect($notices)->contains(fn (array $notice): bool => $notice['important'] || $notice['new'])]) aria-labelledby="sp-notice-title">
         <header class="sp-notice-head">
             <svg class="sp-notice-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.881 4.345A23.112 23.112 0 0 1 8.25 6H7.5a5.25 5.25 0 0 0-.88 10.427 21.593 21.593 0 0 0 1.378 3.94c.464 1.004 1.674 1.32 2.582.796l.657-.379c.88-.508 1.165-1.593.772-2.468a17.116 17.116 0 0 1-.628-1.607c1.918.258 3.76.75 5.5 1.446A21.727 21.727 0 0 0 18 11.25c0-2.414-.393-4.735-1.119-6.905ZM18.26 3.74a23.22 23.22 0 0 1 1.24 7.51 23.22 23.22 0 0 1-1.41 7.992.75.75 0 1 0 1.409.516 24.555 24.555 0 0 0 1.415-6.43 2.992 2.992 0 0 0 .836-2.078c0-.807-.319-1.54-.836-2.078a24.65 24.65 0 0 0-1.415-6.43.75.75 0 1 0-1.409.516c.059.16.116.321.17.483Z" /></svg>
             <h2 class="sp-notice-title" id="sp-notice-title">お知らせ</h2>
@@ -200,14 +270,23 @@
         </header>
 
         @if ($notices === [])
-            <p class="sp-notice-none">お知らせはありません。</p>
+            @if ($createUrl !== null)
+                <x-core::empty-state class="sp-notice-none" title="お知らせはありません" why="掲載中のお知らせがないため、表示するものがありません。社内に伝えたいことはここに掲載できます。" action="お知らせを追加" :href="$createUrl" />
+            @elseif ($dashboards !== [])
+                <x-core::empty-state class="sp-notice-none" title="お知らせはありません" why="会社からのお知らせが掲載されると、ここに表示されます。" action="{{ $dashboards[0]->label }}を開く" :href="$dashboards[0]->url" />
+            @else
+                <x-core::empty-state class="sp-notice-none" title="お知らせはありません" why="会社からのお知らせが掲載されると、ここに表示されます。" />
+            @endif
         @else
             <ul class="sp-notice-list">
                 @foreach ($notices as $notice)
-                    <li @class(['sp-notice-item', 'is-important' => $notice['important']])>
+                    <li @class(['sp-notice-item', 'is-important' => $notice['important'], 'is-new' => $notice['new']])>
                         {{-- 固定 / 重要 notices and the first one open by themselves; the others open on a click --}}
                         <details @if ($loop->first || $notice['pinned'] || $notice['important']) open @endif>
                             <summary>
+                                @if ($notice['important'] || $notice['new'])
+                                    <span class="sp-beacon" aria-hidden="true"></span>
+                                @endif
                                 <time>{{ $notice['date'] }}</time>
                                 @if ($notice['pinned'])
                                     <span class="sp-tag is-pinned">固定</span>

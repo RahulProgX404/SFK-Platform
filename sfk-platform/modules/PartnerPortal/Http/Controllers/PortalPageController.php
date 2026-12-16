@@ -4,15 +4,21 @@ declare(strict_types=1);
 
 namespace Modules\PartnerPortal\Http\Controllers;
 
+use Closure;
 use Filament\Forms\Components\RichEditor\RichContentRenderer;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Modules\Core\Domain\Search\SearchCorrection;
+use Modules\MasterData\Models\Partner;
 use Modules\PartnerPortal\Application\NoticeFeed;
 use Modules\PartnerPortal\Application\PartnerMessaging;
+use Modules\PartnerPortal\Application\PartnerNotifier;
 use Modules\PartnerPortal\Application\PortalData;
 use Modules\PartnerPortal\Application\PortalFeatures;
 use Modules\PartnerPortal\Domain\OrderStage;
+use Modules\PartnerPortal\Domain\PartnerNotificationKind;
 use Modules\PartnerPortal\Http\Controllers\Concerns\ReadsPortalRequest;
 use Modules\PartnerPortal\Models\PartnerNotice;
 use Modules\PartnerPortal\Models\PartnerThread;
@@ -30,7 +36,8 @@ final class PortalPageController
 
     /**
      * ホーム (user 2026-12-11, PP-13): simple enough to read at a glance at any age — the greeting with the company's
-     * name, the latest お知らせ (date + title, a link to each) and the button to the messages. No figures.
+     * name, the latest お知らせ (date + title, a link to each, 未読 ones highlighted) and a button per page, with the
+     * number of new messages, 納品書 and 請求書 on it (user 2026-12-15). No other figures.
      */
     public function home(Request $request): View
     {
@@ -41,6 +48,8 @@ final class PortalPageController
             'notices' => $this->notices->latest($account, $partner, self::HOME_NOTICES),
             // the メッセージ button's count; the layout's tab reuses it (one query)
             'unreadMessages' => PartnerMessaging::unreadByPartner(PartnerThread::query()->firstWhere('partner_id', $partner->id)),
+            // the 納品書 / 請求書 buttons' counts; the layout's bell reuses them (one query)
+            'unreadByKind' => PartnerNotifier::unreadByKind($account),
         ]);
     }
 
@@ -53,10 +62,13 @@ final class PortalPageController
         $partner = $this->customer($request);
         $filter = in_array($request->query('filter'), ['open', 'done', 'all'], true) ? (string) $request->query('filter') : 'open';
 
+        [$orders, $search, $typedAs] = $this->corrected($request, $partner, 'orders', fn (?string $search) => $this->data->orders($partner, $filter, $search));
+
         return view('partner-portal::portal.orders', [
-            'orders' => $this->data->orders($partner, $filter, self::search($request)),
+            'orders' => $orders,
             'filter' => $filter,
-            'search' => self::search($request),
+            'search' => $search,
+            'typedAs' => $typedAs,
         ]);
     }
 
@@ -76,10 +88,13 @@ final class PortalPageController
     public function deliveryNotes(Request $request): View
     {
         $partner = $this->customer($request);
+        [$notes, $search, $typedAs] = $this->corrected($request, $partner, 'delivery-notes', fn (?string $search) => $this->data->deliveryNotes($partner, $search, self::month($request)));
 
         return view('partner-portal::portal.delivery-notes', [
-            'notes' => $this->data->deliveryNotes($partner, self::search($request), self::month($request)),
-            'search' => self::search($request),
+            'notes' => $notes,
+            'unread' => PartnerNotifier::unreadDocuments($this->account($request), PartnerNotificationKind::DeliveryNote, array_map(fn ($item): int => (int) $item->id, $notes->items())),
+            'search' => $search,
+            'typedAs' => $typedAs,
             'month' => self::month($request),
         ]);
     }
@@ -87,8 +102,10 @@ final class PortalPageController
     public function deliveryNote(Request $request, int $note): View
     {
         $partner = $this->customer($request);
+        $record = $this->data->deliveryNote($partner, $note);
+        PartnerNotifier::markDocumentRead($this->account($request), PartnerNotificationKind::DeliveryNote, $record->id);
 
-        return view('partner-portal::portal.delivery-note', ['note' => $this->data->deliveryNote($partner, $note)]);
+        return view('partner-portal::portal.delivery-note', ['note' => $record]);
     }
 
     public function invoices(Request $request): View
@@ -98,9 +115,12 @@ final class PortalPageController
         // the 未払い / 支払済 tabs go with the hidden payment columns
         $filter = $payments && in_array($request->query('filter'), ['outstanding', 'paid', 'all'], true) ? (string) $request->query('filter') : 'all';
 
+        $invoices = $this->data->invoices($partner, $filter, self::month($request));
+
         return view('partner-portal::portal.invoices', [
             'payments' => $payments,
-            'invoices' => $this->data->invoices($partner, $filter, self::month($request)),
+            'invoices' => $invoices,
+            'unread' => PartnerNotifier::unreadDocuments($this->account($request), PartnerNotificationKind::Invoice, array_map(fn ($item): int => (int) $item->id, $invoices->items())),
             'filter' => $filter,
             'month' => self::month($request),
             'data' => $this->data,
@@ -112,6 +132,7 @@ final class PortalPageController
     {
         $partner = $this->customer($request, billing: true);
         $record = $this->data->invoice($partner, $invoice);
+        PartnerNotifier::markDocumentRead($this->account($request), PartnerNotificationKind::Invoice, $record->id);
 
         return view('partner-portal::portal.invoice', [
             'invoice' => $record,
@@ -123,9 +144,12 @@ final class PortalPageController
     {
         $partner = $this->supplier($request);
 
+        [$purchases, $search, $typedAs] = $this->corrected($request, $partner, 'purchases', fn (?string $search) => $this->data->purchases($partner, $search, self::month($request)));
+
         return view('partner-portal::portal.purchases', [
-            'purchases' => $this->data->purchases($partner, self::search($request), self::month($request)),
-            'search' => self::search($request),
+            'purchases' => $purchases,
+            'search' => $search,
+            'typedAs' => $typedAs,
             'month' => self::month($request),
         ]);
     }
@@ -179,5 +203,31 @@ final class PortalPageController
             'notice' => $record,
             'html' => filled($record->body) ? RichContentRenderer::make($record->body)->toHtml() : null,
         ]);
+    }
+
+    /**
+     * A search that found nothing is tried once more with its typo fixed (Core SearchCorrection, from the 取引先's own
+     * numbers and 品名; user 2026-12-16) — unless ?exact=1 asks for the search as typed.
+     *
+     * @template T of LengthAwarePaginator
+     *
+     * @param  'orders'|'delivery-notes'|'purchases'  $list
+     * @param  Closure(?string): T  $rows
+     * @return array{0: T, 1: ?string, 2: ?string} the rows, the search shown, the search as typed when it was corrected
+     */
+    private function corrected(Request $request, Partner $partner, string $list, Closure $rows): array
+    {
+        $search = self::search($request);
+        $result = $rows($search);
+        if ($search === null || $result->total() > 0 || $request->boolean('exact')) {
+            return [$result, $search, null];
+        }
+        $fixed = SearchCorrection::correct($search, $this->data->searchValues($partner, $list));
+        if ($fixed === null) {
+            return [$result, $search, null];
+        }
+        $again = $rows($fixed);
+
+        return $again->total() > 0 ? [$again, $fixed, $search] : [$result, $search, null];
     }
 }

@@ -34,6 +34,7 @@ use Modules\Core\Filament\Support\InitialAvatarProvider;
 use Modules\Core\Filament\Support\ThemeAssets;
 use Modules\Core\Http\Middleware\EnsureAccountIsActive;
 use Modules\Core\Http\Middleware\EnsurePasswordIsChanged;
+use Modules\Core\Http\StateAssets;
 
 /**
  * Common configuration for every Filament panel in the platform (ERP panel and extension panels):
@@ -90,7 +91,7 @@ abstract class BasePanelProvider extends PanelProvider
             ->defaultAvatarProvider(InitialAvatarProvider::class)
             // the look (core::filament.theme) and the Alpine components of the app lists (core::filament.app-filter-script),
             // as a stylesheet and a script the browser keeps
-            ->renderHook(PanelsRenderHook::HEAD_END, fn (): string => ThemeAssets::headTags())
+            ->renderHook(PanelsRenderHook::HEAD_END, fn (): string => ThemeAssets::headTags().StateAssets::headTags())
             // an app opens with the sidebar collapsed; other screens get back the state the user had before the apps
             ->renderHook(PanelsRenderHook::BODY_START, fn (array $scopes): string => AppSidebarState::script($scopes))
             // no top bar: the screens use the whole height; the sidebar hides completely and a floating button opens it

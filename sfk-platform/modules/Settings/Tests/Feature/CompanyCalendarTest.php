@@ -70,7 +70,7 @@ it('shows the year as 12 months and saves a clicked day at once', function () {
     $page->call('setDay', '2026-08-13', 'half_day')->assertReturned(null);
     $page->call('setDay', '2026-08-14', 'national_holiday')->assertReturned(null);
     $page->call('setDay', '2026-08-14', '')->assertReturned(null);
-    $page->call('setDay', '2026-02-30', 'half_day')->assertReturned('日付の形式が正しくありません。');
+    $page->call('setDay', '2026-02-30', 'half_day')->assertReturned('日付の形式が正しくありません。2026-01-31 のように年-月-日で指定してください。');
     $page->call('setDay', '2026-08-15', 'weekday')->assertReturned('無効な種別です。');
 
     expect(app(CompanyCalendar::class)->markedDays(2026))->toBe(['2026-08-13' => CalendarDayType::HalfDay]);

@@ -4,8 +4,9 @@
     すべての条件を満たす / いずれかの条件を満たす choice once there are two rows, ソート rows, and キャンセル | 保存 適用.
     Choice and user values are picked from a list box ("--" = blank), dates from the calendar (今日 / 選択を解除).
     Behaviour: the sfkAppFilter Alpine component (core::filament.app-filter-script). The fields and their choices
-    (AppListRecords::filterDialog(), large with many partners / users) are fetched when the dialog first opens, not
-    sent with every list page.
+    (AppListRecords::filterDialog(), large with many partners / users) are not sent with every list page: they are
+    fetched when the pointer reaches the 絞り込む button (or it gets the focus); the dialog opens on the click at once,
+    with placeholder rows until they are there (user 2026-12-16: the frame at once, the data after).
 --}}
 @php
     use Filament\Support\Icons\Heroicon;
@@ -15,6 +16,7 @@
     wire:ignore
     x-data="sfkAppFilter({ fields: [], sortable: [], canSave: false })"
     x-on:sfk-app-filter-open.window="open($event.detail)"
+    x-on:sfk-app-filter-prefetch.window="prefetch()"
     class="sfk-filter"
 >
     <template x-teleport="body">
@@ -28,17 +30,28 @@
                     </button>
                 </header>
 
-                <div class="sfk-filter-body">
-                    @include('core::filament.filter-editor', ['conditionsLabel' => '条件', 'idPrefix' => 'sfk-filter'])
+                <div class="sfk-filter-body" :aria-busy="loading">
+                    <div class="sfk-filter-loading" x-show="loading" aria-hidden="true">
+                        @foreach ([0, 1, 2] as $row)
+                            <div class="sfk-filter-loading-row">
+                                <span class="sfk-sk-o" style="width: 34%"></span>
+                                <span class="sfk-sk-o" style="width: 22%"></span>
+                                <span class="sfk-sk-o" style="width: 36%"></span>
+                            </div>
+                        @endforeach
+                    </div>
+                    <div x-show="! loading">
+                        @include('core::filament.filter-editor', ['conditionsLabel' => '条件', 'idPrefix' => 'sfk-filter'])
+                    </div>
                 </div>
 
                 <footer class="sfk-filter-foot">
                     <button type="button" class="sfk-filter-btn" x-on:click="close()">キャンセル</button>
                     <span class="sfk-filter-foot-end">
                         <template x-if="config.canSave">
-                            <button type="button" class="sfk-filter-btn" x-on:click="startSave()" :disabled="busy">保存</button>
+                            <button type="button" class="sfk-filter-btn" x-on:click="startSave()" :disabled="busy || loading">保存</button>
                         </template>
-                        <button type="button" class="sfk-filter-btn sfk-filter-btn-submit" x-on:click="apply()" :disabled="busy">適用</button>
+                        <button type="button" class="sfk-filter-btn sfk-filter-btn-submit" x-on:click="apply()" :disabled="busy || loading">適用</button>
                     </span>
                 </footer>
 

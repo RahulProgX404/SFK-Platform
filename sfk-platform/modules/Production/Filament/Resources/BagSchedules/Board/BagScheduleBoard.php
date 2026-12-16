@@ -204,7 +204,7 @@ final class BagScheduleBoard extends Component
         $end = CarbonImmutable::createFromFormat('!Y-m-d', $to);
         if (! $start instanceof CarbonImmutable || ! $end instanceof CarbonImmutable || $start->toDateString() !== $from || $end->toDateString() !== $to
             || $end->lt($start) || $start->diffInDays($end) > self::MAX_DAYS) {
-            throw new ScheduleRejected('日付の形式が正しくありません。');
+            throw new ScheduleRejected('日付の形式が正しくありません。2026-01-31 のように年-月-日で指定してください。');
         }
 
         return [$start, $end];

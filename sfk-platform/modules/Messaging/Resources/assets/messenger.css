@@ -193,8 +193,16 @@ body:has(.sfk-messenger) .fi-layout-sidebar-toggle-btn-ctn { display: none !impo
 }
 .sfk-m-date span { background: rgba(255, 255, 255, .85); box-shadow: var(--sfk-shadow); }
 .sfk-m-system { display: flex; justify-content: center; margin: var(--sfk-space-2) 0; text-align: center; }
-.sfk-m-unread-line { display: flex; align-items: center; gap: var(--sfk-space-3); margin: var(--sfk-space-3) 0; color: var(--sfk-primary); font-size: var(--sfk-fs-badge); font-weight: var(--sfk-fw-semibold); }
-.sfk-m-unread-line::before, .sfk-m-unread-line::after { content: ""; flex: 1; height: 1px; background: var(--sfk-primary-soft-strong); }
+/* 未読 (user 2026-12-15, as in a messenger): a line with a filled label where the unread part begins, and each unread
+   message of the others on a tinted ground with a bar and a dot, while the chat is open */
+.sfk-m-unread-line { display: flex; align-items: center; gap: var(--sfk-space-3); margin: var(--sfk-space-4) 0 var(--sfk-space-2); color: var(--sfk-primary); font-size: var(--sfk-fs-small); font-weight: var(--sfk-fw-bold); animation: sfk-m-unread-in .5s ease-out both; }
+.sfk-m-unread-line::before, .sfk-m-unread-line::after { content: ""; flex: 1; height: 2px; border-radius: 1px; background: var(--sfk-primary); opacity: .45; }
+.sfk-m-unread-line span { padding: 3px 14px; border-radius: 9999px; background: var(--sfk-primary); color: #fff; box-shadow: 0 2px 8px rgba(5, 70, 126, .25); }
+.sfk-m-row.is-unread { position: relative; padding: 2px 6px 2px 14px; background: var(--sfk-primary-soft); box-shadow: inset 3px 0 0 var(--sfk-primary); }
+.sfk-m-row.is-unread::before { content: ""; position: absolute; left: 5px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 9999px; background: var(--sfk-primary); animation: sfk-m-unread-dot 1.6s ease-in-out infinite; }
+@keyframes sfk-m-unread-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes sfk-m-unread-dot { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .sfk-m-unread-line, .sfk-m-row.is-unread::before { animation: none; } }
 .sfk-m-row { display: flex; align-items: flex-start; gap: var(--sfk-space-2); margin-top: 2px; border-radius: var(--sfk-radius-lg); transition: background .6s; }
 .sfk-m-row.is-start { margin-top: var(--sfk-space-3); }
 .sfk-m-row.is-mine { justify-content: flex-end; }

@@ -7,6 +7,7 @@ use Modules\Core\Access\DashboardAccess;
 use Modules\Core\Domain\Apps\AppStatus;
 use Modules\Core\Domain\People\EmploymentStatus;
 use Modules\Core\Models\BusinessApp;
+use Modules\Core\Models\PortalNotice;
 
 function superAdmin(): User
 {
@@ -29,6 +30,34 @@ it('shows the greeting with a button per dashboard and the お知らせ only (us
         ->assertDontSee('利用可能なシステム')
         ->assertDontSee('日々の業務を行います')
         ->assertDontSee('システム全体の設定を管理します');
+});
+
+it('shows a tapping hand on the first dashboard button only (user 2026-12-15)', function () {
+    $html = (string) $this->actingAs(superAdmin())->get('/portal')->assertOk()->getContent();
+
+    preg_match_all('/<a href="[^"]*" class="(is-main|is-secondary)">.*?<\/a>/s', $html, $buttons);
+    expect($buttons[1])->toBe(['is-main', 'is-secondary'])
+        ->and($buttons[0][0])->toContain('sp-hand')->toContain('sp-ring')
+        ->and($buttons[0][1])->not->toContain('sp-hand')->toContain('sp-arrow')
+        ->and($html)->toContain('prefers-reduced-motion: reduce');
+});
+
+it('always highlights 重要 お知らせ and NEW ones, by animation only (user 2026-12-15)', function () {
+    PortalNotice::query()->create(['title' => '古い通常', 'published_at' => now()->subDays(40)]);
+    PortalNotice::query()->create(['title' => '古い重要', 'is_important' => true, 'published_at' => now()->subDays(30)]);
+    PortalNotice::query()->create(['title' => '新しい通常', 'published_at' => now()->subDay()]);
+
+    $html = (string) $this->actingAs(superAdmin())->get('/portal')->assertOk()->getContent();
+    preg_match_all('/<li class="sp-notice-item[^"]*">.*?<\/li>/s', $html, $items);
+    $byTitle = collect($items[0])->keyBy(fn (string $item): string => preg_match('/<strong>([^<]+)<\/strong>/', $item, $m) ? $m[1] : '');
+
+    expect($byTitle['古い重要'])->toContain('sp-notice-item is-important')->toContain('sp-beacon')
+        ->and($byTitle['新しい通常'])->toContain('sp-notice-item is-new')->toContain('sp-beacon')
+        ->and($byTitle['古い通常'])->not->toContain('sp-beacon')->not->toContain('is-new')
+        // no hand in お知らせ (user 2026-12-15): the hand is the first dashboard button's only
+        ->and(substr_count($html, 'class="sp-hand"'))->toBe(1)
+        ->and(implode('', $items[0]))->not->toContain('tap-hand')->not->toContain('sp-hand')
+        ->and($html)->toContain('sp-notice has-news');
 });
 
 it('lets a super admin choose between the ERP and the settings dashboards', function () {

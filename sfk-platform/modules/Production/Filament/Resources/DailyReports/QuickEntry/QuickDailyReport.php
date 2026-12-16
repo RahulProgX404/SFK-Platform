@@ -7,7 +7,6 @@ namespace Modules\Production\Filament\Resources\DailyReports\QuickEntry;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Closure;
-use Filament\Notifications\Notification;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -20,6 +19,7 @@ use Modules\Core\Application\History\RecordHistory;
 use Modules\Core\Application\Search\SearchQuery;
 use Modules\Core\Domain\People\EmploymentStatus;
 use Modules\Core\Filament\QuickEntry\StepPanel;
+use Modules\Core\Filament\Support\Done;
 use Modules\Core\Filament\Support\VisibleChoice;
 use Modules\MasterData\Domain\Consumables\ConsumableKind;
 use Modules\MasterData\Models\Consumable;
@@ -207,7 +207,7 @@ final class QuickDailyReport extends StepPanel
             app(RecordHistory::class)->record($report, $user instanceof User ? $user->id : null);
         }
 
-        Notification::make()->success()->title('登録しました')->send();
+        Done::make('登録しました', '保存が完了し、一覧と集計に反映しました。')->send();
         $this->redirect(DailyReportResource::getUrl('index', ['created' => $report->getKey()]));
     }
 

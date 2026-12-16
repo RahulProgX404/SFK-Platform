@@ -26,7 +26,7 @@
         <div class="sfk-dash-stack">
             @include('analytics::widgets.partials.ghost', ['kind' => 'products', 'rows' => \Modules\Analytics\Filament\Widgets\TopProductsCard::ROWS])
             @if ($products === [])
-                <p class="sfk-dash-empty">この期間の売上はありません。</p>
+                <x-core::empty-state class="sfk-dash-empty" compact why="選択期間に売上がないため、売れ筋を出せません。期間を広げるか、売上を入力すると表示されます。" action="売上を入力する" :href="\Modules\Sales\Filament\Resources\Sales\SaleResource::newRecordUrl()" />
             @else
                 <ol class="sfk-products">
                     @foreach ($products as $index => $product)

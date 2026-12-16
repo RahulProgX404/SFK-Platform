@@ -15,13 +15,12 @@ final readonly class RegistrationProof
         public int $partnerId,
         public RegistrationMethod $method,
         public string $proof,
-        public ?int $signupCodeId = null,
     ) {}
 
-    /** @return array{partner_id: int, method: string, proof: string, signup_code_id: int|null} */
+    /** @return array{partner_id: int, method: string, proof: string} */
     public function toArray(): array
     {
-        return ['partner_id' => $this->partnerId, 'method' => $this->method->value, 'proof' => $this->proof, 'signup_code_id' => $this->signupCodeId];
+        return ['partner_id' => $this->partnerId, 'method' => $this->method->value, 'proof' => $this->proof];
     }
 
     /** @param  mixed  $data  the session's copy */
@@ -32,6 +31,7 @@ final readonly class RegistrationProof
         }
         $method = RegistrationMethod::tryFrom((string) $data['method']);
 
-        return $method === null ? null : new self((int) $data['partner_id'], $method, (string) $data['proof'], isset($data['signup_code_id']) ? (int) $data['signup_code_id'] : null);
+        // only a 請求書 proves a 取引先 now (user 2026-12-12)
+        return $method !== RegistrationMethod::Invoice ? null : new self((int) $data['partner_id'], $method, (string) $data['proof']);
     }
 }

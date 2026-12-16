@@ -10,9 +10,12 @@ use App\Models\User;
 use Filament\Facades\Filament;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\MessageBag;
+use Illuminate\Support\ViewErrorBag;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Modules\Core\Application\Auth\LoginLock;
@@ -186,20 +189,33 @@ it('lets only administrators manage accounts, only of the 取引先 they are on'
     expect($this->account->fresh())->not->toBeNull();
 });
 
-it('locks an account after 3 wrong passwords in a row until an administrator unlocks it', function () {
+it('locks an account after 5 wrong passwords in a row until an administrator unlocks it (user 2026-12-15)', function () {
+    config(['partner-portal.company.phone' => '03-1234-5678']);
     $wrong = fn () => $this->post('/partner/login', ['email' => $this->account->email, 'password' => 'wrong-pass1']);
 
-    $wrong()->assertSessionHasErrors(['email' => PortalAuthController::FAILED]);
-    $wrong()->assertSessionHasErrors(['email' => PortalAuthController::FAILED.LoginLock::LAST_TRY]);
-    $wrong()->assertSessionHasErrors(['email' => LoginLock::LOCKED]);
+    // each wrong try says how many are left
+    foreach ([4, 3, 2, 1] as $left) {
+        $wrong()->assertSessionHasErrors(['email' => PortalAuthController::FAILED.'あと'.$left.'回間違えるとログインできなくなります。']);
+        expect($this->account->fresh()->locked_at)->toBeNull();
+    }
+    $wrong()->assertSessionHasErrors(['email' => PortalAuthController::lockedMessage()]);
 
-    expect($this->account->fresh()->locked_at)->not->toBeNull()
+    expect(PortalAuthController::lockedMessage())->toContain('5回')->toContain('白石封筒までご連絡ください')
+        ->and($this->account->fresh()->locked_at)->not->toBeNull()
         ->and($this->account->fresh()->statusLabel())->toBe('ロック中')
-        ->and($this->admin->notifications->filter(fn ($notification): bool => ($notification->data['kind'] ?? null) === LoginLock::NOTIFICATION)->count())->toBe(1);
+        ->and($this->admin->notifications->filter(fn ($notification): bool => ($notification->data['kind'] ?? null) === LoginLock::NOTIFICATION)->count())->toBe(1)
+        ->and((string) $this->admin->notifications->first()->data['body'])->toContain('5回');
 
-    // not even the right password signs in
-    $this->post('/partner/login', ['email' => $this->account->email, 'password' => 'secret-123'])->assertSessionHasErrors(['email' => LoginLock::LOCKED]);
+    // not even the right password signs in; the page says to contact the company, with its number
+    $this->post('/partner/login', ['email' => $this->account->email, 'password' => 'secret-123'])->assertSessionHasErrors(['email' => PortalAuthController::lockedMessage()]);
     $this->assertGuest('partner');
+    // the page as the redirect draws it (the test client keeps the session in memory, without its error bag)
+    $login = fn (string $message): string => view('partner-portal::auth.login', ['errors' => (new ViewErrorBag)->put('default', new MessageBag(['email' => [$message]]))])->render();
+    expect($login(PortalAuthController::lockedMessage()))
+        ->toContain('pp-alert is-danger pp-auth-locked')->toContain(PortalAuthController::lockedMessage())->toContain('href="tel:0312345678"')
+        ->not->toContain('id="email-error"')
+        ->and($login(PortalAuthController::failedMessage(2)))
+        ->toContain('id="email-error"')->toContain(PortalAuthController::failedMessage(2))->not->toContain('pp-auth-locked');
 
     $this->actingAs($this->admin);
     Livewire::test(ViewPartner::class, ['record' => $this->alpha->getRouteKey()])
@@ -212,6 +228,25 @@ it('locks an account after 3 wrong passwords in a row until an administrator unl
         ->and($this->account->fresh()->failed_login_attempts)->toBe(0);
     auth('web')->logout();
     $this->post('/partner/login', ['email' => $this->account->email, 'password' => 'secret-123'])->assertRedirect('/partner');
+});
+
+it('answers an unknown or stopped address like an account: the same count and lock (user 2026-12-15)', function () {
+    $wrong = fn (string $email) => $this->post('/partner/login', ['email' => $email, 'password' => 'wrong-pass1']);
+
+    foreach ([4, 3, 2, 1] as $left) {
+        $wrong('nobody@example.test')->assertSessionHasErrors(['email' => PortalAuthController::failedMessage($left)]);
+    }
+    $wrong('nobody@example.test')->assertSessionHasErrors(['email' => PortalAuthController::lockedMessage()]);
+    $wrong('NOBODY@example.test')->assertSessionHasErrors(['email' => PortalAuthController::lockedMessage()]);
+
+    // a stopped account counts the same way and never tells the administrators
+    $this->account->forceFill(['is_active' => false])->save();
+    $wrong($this->account->email)->assertSessionHasErrors(['email' => PortalAuthController::failedMessage(4)]);
+    expect($this->account->fresh()->failed_login_attempts)->toBe(0)
+        ->and($this->admin->notifications()->count())->toBe(0);
+    // its right password: not allowed, as before
+    $this->post('/partner/login', ['email' => $this->account->email, 'password' => 'secret-123'])->assertSessionHasErrors(['email' => PortalAuthController::NOT_ALLOWED]);
+    $this->assertGuest('partner');
 });
 
 it('starts the count again after a successful sign-in', function () {
@@ -660,6 +695,234 @@ it('lists the 取引先\'s chats under the メッセージ icon of /erp for admi
     $this->getJson('/core/message-sources')->assertExactJson([]);
 });
 
+it('counts the new 納品書 and 請求書 on ホーム\'s buttons until each is opened (user 2026-12-15)', function () {
+    $first = portalDeliveryNote($this->alpha, '未');
+    $second = portalDeliveryNote($this->alpha, '未');
+    $first->update(['send_status' => '未送済']);
+    $second->update(['send_status' => '未送済']);
+    $invoice = Invoice::query()->create(['customer_id' => $this->alpha->id, 'invoiced_on' => '2026-11-30', 'send_status' => '未送済', 'billed_total' => 11000]);
+
+    $this->actingAs($this->account, 'partner');
+    $home = (string) $this->get('/partner')->assertOk()->getContent();
+    expect($home)->toMatch('/data-badge="delivery-notes" title="未読の納品書"\s*>2</')
+        ->toMatch('/data-badge="invoices" title="未読の請求書"\s*>1</')
+        // the bell counts them too, from the same query
+        ->toMatch('/class="pp-dot" data-badge="notifications"\s*>3</');
+    $this->getJson('/partner/badges')->assertJson(['delivery_notes' => 2, 'invoices' => 1, 'notifications' => 3]);
+
+    // the list marks them; opening one (its page or PDF) reads it
+    $this->get('/partner/delivery-notes')->assertOk()->assertSee('未読');
+    $this->get(route('partner.delivery-notes.show', $first->id))->assertOk();
+    $this->getJson('/partner/badges')->assertJson(['delivery_notes' => 1, 'invoices' => 1, 'notifications' => 2]);
+    $this->get(route('partner.delivery-notes.pdf', $second->id))->assertOk();
+    $this->get(route('partner.invoices.show', $invoice->id))->assertOk();
+    $this->getJson('/partner/badges')->assertJson(['delivery_notes' => 0, 'invoices' => 0, 'notifications' => 0]);
+    $this->get('/partner/delivery-notes')->assertOk()->assertDontSee('未読');
+    expect((string) $this->get('/partner')->getContent())->toMatch('/data-badge="delivery-notes" title="未読の納品書"\s*hidden\s*>0</');
+
+    // an account without 請求・支払情報を表示 gets no 請求書 count
+    $this->actingAs(portalAccount($this->alpha, ['can_view_billing' => false]), 'partner')->getJson('/partner/badges')->assertJson(['invoices' => 0]);
+});
+
+it('highlights the 未読 お知らせ on ホーム (user 2026-12-15)', function () {
+    $read = PartnerNotice::query()->create(['title' => '既読のお知らせ', 'audience' => NoticeAudience::All->value, 'published_at' => now()->subDays(2)]);
+    PartnerNotice::query()->create(['title' => '新しいお知らせ', 'audience' => NoticeAudience::All->value, 'published_at' => now()->subDay()]);
+
+    $this->actingAs($this->account, 'partner')->get(route('partner.notices.show', $read->id))->assertOk();
+    $html = (string) $this->get('/partner')->assertOk()->getContent();
+
+    expect($html)->toMatch('/<li class="is-unread">\s*<time[^>]*>[^<]*<\/time>\s*<span class="pp-home-title">\s*<a[^>]*>新しいお知らせ/')
+        ->not->toMatch('/<li class="is-unread">\s*<time[^>]*>[^<]*<\/time>\s*<span class="pp-home-title">\s*<a[^>]*>既読のお知らせ/');
+});
+
+it('shows ホーム in pictures that act out their page and always draws the eye to お知らせ (user 2026-12-15)', function () {
+    // the page as the 取引先 sees it; records made in between are made as staff (created_by is a user)
+    $page = function (): string {
+        $html = (string) $this->actingAs($this->account, 'partner')->get('/partner')->assertOk()->getContent();
+        auth()->shouldUse('web');
+
+        return $html;
+    };
+    $tiles = function (string $html): array {
+        preg_match_all('/<a href="[^"]*" class="pp-home-tile"[^>]*>.*?<\/a>/s', $html, $found);
+
+        return $found[0];
+    };
+    $rows = function (string $html): array {
+        preg_match_all('/<li class="(?:is-unread)?">\s*<time.*?<\/li>/s', $html, $found);
+
+        return $found[0];
+    };
+
+    // each picture moves in its turn; no hand on the buttons (user 2026-12-15) — the お知らせ card glows
+    $quiet = $page();
+    $buttons = $tiles($quiet);
+    expect($buttons)->toHaveCount(3)
+        ->and($buttons[0])->toContain('is-message')->toContain('pp-ti-dot')->toContain('data-news="0"')->toContain('--pp-i: 0')
+        ->and($buttons[1])->toContain('is-truck')->toContain('pp-ti-truck')->toContain('--pp-i: 1')
+        ->and($buttons[2])->toContain('is-invoice')->toContain('pp-ti-line')
+        ->and(implode('', $buttons))->not->toContain('pp-home-hand')
+        ->and($quiet)->toContain('pp-home-card is-notices');
+
+    // a read お知らせ and nothing new anywhere: the hand taps the newest (it leaves when a message or 通知 comes in)
+    $old = PartnerNotice::query()->create(['title' => '前のお知らせ', 'audience' => NoticeAudience::All->value, 'published_at' => now()->subDays(3)]);
+    $this->actingAs($this->account, 'partner')->get(route('partner.notices.show', $old->id))->assertOk();
+    auth()->shouldUse('web');
+    $calm = $rows($page());
+    expect($calm)->toHaveCount(1)->and($calm[0])->toContain('pp-home-hand')->toContain('data-hand-fallback');
+
+    // a new 納品書 but no new お知らせ (user 2026-12-15): its button is marked (live through data-news-for), no hand anywhere
+    $note = portalDeliveryNote($this->alpha, '未');
+    $note->update(['send_status' => '未送済']);
+    $busy = $page();
+    expect($tiles($busy)[1])->toContain('data-news-for="delivery-notes"')->toContain('data-news="1"')
+        ->and($busy)->not->toContain('pp-home-hand');
+
+    // a 未読 お知らせ: the hand taps it, whatever else is new
+    PartnerNotice::query()->create(['title' => '新しいお知らせ', 'audience' => NoticeAudience::All->value, 'published_at' => now()->subDay()]);
+    $html = $page();
+    $list = $rows($html);
+    expect($list[0])->toContain('新しいお知らせ')->toContain('pp-home-hand')->not->toContain('data-hand-fallback')
+        ->and($list[1])->not->toContain('pp-home-hand')
+        ->and(substr_count($html, 'class="pp-home-hand"'))->toBe(1)
+        ->and($html)->toContain('data-news-for="notices" data-news="1"')
+        ->toMatch('/class="pp-icon-button is-bell"[^>]*data-news="1"/')
+        ->toContain('<span class="pp-home-row-go" aria-hidden="true">');
+
+    // the motion stops for people who ask for less, and never restyles the page on use; お知らせ first when stacked
+    $css = (string) file_get_contents(base_path('modules/PartnerPortal/Resources/assets/portal.css'));
+    expect($css)->toContain('prefers-reduced-motion: reduce')->not->toContain(':has(')->not->toContain('order: -1');
+});
+
+it('highlights the 未読 通知 with a 未読 tag (user 2026-12-15)', function () {
+    portalDeliveryNote($this->alpha, '未')->update(['send_status' => '未送済']);
+    portalDeliveryNote($this->alpha, '未')->update(['send_status' => '未送済']);
+    $this->actingAs($this->account, 'partner');
+    $first = PartnerNotification::query()->where('partner_account_id', $this->account->id)->orderBy('id')->firstOrFail();
+    $this->get(route('partner.notifications.open', $first->id));
+
+    $html = (string) $this->get('/partner/notifications')->assertOk()->getContent();
+    expect(substr_count($html, 'class="pp-row is-unread"'))->toBe(1)
+        ->and(substr_count($html, '<span class="pp-row-new">未読</span>'))->toBe(1);
+});
+
+it('marks where the unread part of a chat begins and what the other side has read, as in a messenger (user 2026-12-15)', function () {
+    $admin = User::factory()->admin()->create();
+    $messaging = app(PartnerMessaging::class);
+    $thread = $messaging->threadFor($this->alpha->id);
+
+    Carbon::setTestNow(now()->subHour());
+    $question = $messaging->sendFromPartner($this->account, '納品日を教えてください。', null);
+    Carbon::setTestNow(now()->addMinutes(5));
+    $messaging->markReadByStaff($thread->fresh());
+    Carbon::setTestNow(now()->addMinutes(5));
+    $first = $messaging->sendFromStaff($admin, $thread->fresh(), '水曜日です。', null);
+    Carbon::setTestNow(now()->addMinutes(1));
+    $messaging->sendFromStaff($admin, $thread->fresh(), '午前中です。', null);
+    Carbon::setTestNow();
+
+    // the 取引先: 「ここから未読」 before the company's first unread message, both marked, 既読 under its own question
+    expect(PartnerMessaging::firstUnreadId($thread->fresh(), forStaff: false))->toBe($first->id);
+    $html = (string) $this->actingAs($this->account, 'partner')->get('/partner/messages')->assertOk()->getContent();
+    expect($html)->toMatch('/ここから未読メッセージ（<b data-unread-count>2<\/b>件）.*?data-message-id="'.$first->id.'"/s')
+        ->and(substr_count($html, 'class="pp-msg is-unread"'))->toBe(2)
+        ->and($html)->toMatch('/data-message-id="'.$question->id.'".*?<span class="pp-msg-read" data-read\s*>既読<\/span>/s');
+    // opened: read, so nothing is unread next time
+    expect(PartnerMessaging::firstUnreadId($thread->fresh(), forStaff: false))->toBeNull()
+        ->and((string) $this->get('/partner/messages')->getContent())->not->toContain('ここから未読');
+    $this->getJson('/partner/messages/feed?after=0')->assertOk()->assertJsonPath('messages.0.read', true);
+    auth()->shouldUse('web');
+
+    // the company: the 取引先's new message is unread for it, its own answers 既読
+    Carbon::setTestNow(now()->addMinutes(1));
+    $thanks = $messaging->sendFromPartner($this->account, 'ありがとうございます。', null);
+    Carbon::setTestNow();
+    $component = Livewire::actingAs($admin, 'web')->test(PartnerPortalPage::class, ['thread' => $thread->id]);
+    expect($component->get('unreadFrom'))->toBe($thanks->id);
+    $staffHtml = $component->html();
+    expect($staffHtml)->toContain('ここから未読メッセージ（1件）')
+        ->and(substr_count($staffHtml, 'sfk-pp-msg is-unread'))->toBe(1)
+        ->and(substr_count($staffHtml, '<span class="sfk-pp-msg-read">既読</span>'))->toBe(2);
+});
+
+it('lets the 取引先 write to its 自社担当者, who read and answer its chat — only theirs (user 2026-12-15)', function () {
+    $yamada = User::factory()->create(['name' => '山田 一郎']);
+    $sato = User::factory()->create(['name' => '佐藤 花子']);
+    $other = User::factory()->create(['name' => '鈴木 次郎']);
+    $this->alpha->staff()->sync([$yamada->id, $sato->id]);
+    $this->beta->staff()->sync([$other->id]);
+    portalAccount($this->beta);
+
+    // the chat offers 担当者全員 and each 担当者
+    $this->actingAs($this->account, 'partner')->get('/partner/messages')->assertOk()
+        ->assertSee(['宛先', '担当者全員', '山田 一郎', '佐藤 花子'])->assertDontSee('鈴木 次郎');
+
+    // to one 担当者: that person and the administrators are told, not the other 担当者
+    $this->postJson('/partner/messages', ['body' => '見積をお願いします。', 'to' => $sato->id])
+        ->assertOk()->assertJsonPath('messages.0.to', '佐藤 花子');
+    $message = PartnerMessage::query()->sole();
+    $thread = $message->thread;
+    expect($message->to_user_id)->toBe($sato->id)
+        ->and($sato->notifications()->count())->toBe(1)
+        ->and($sato->notifications()->first()->data['kind'])->toBe(PartnerMessaging::STAFF_NOTIFICATION)
+        ->and((string) $sato->notifications()->first()->data['title'])->toContain('佐藤 花子 宛')
+        ->and($yamada->notifications()->count())->toBe(0)
+        ->and($this->admin->notifications()->count())->toBe(1);
+
+    // another 取引先's 担当者, or nobody's, cannot be written to
+    $this->postJson('/partner/messages', ['body' => 'x', 'to' => $other->id])->assertUnprocessable()->assertJsonValidationErrors('to');
+
+    // the 担当者 sees 取引先メッセージ with its 返信待ち, the chat (with the 宛先), and answers
+    expect(PartnerMessaging::staffMayUseInbox($sato))->toBeTrue()
+        ->and(PartnerMessaging::awaitingFor($sato))->toBe(1)
+        ->and(PartnerMessaging::awaitingFor($other))->toBe(0)
+        ->and(PartnerMessaging::staffMayUseInbox(User::factory()->create()))->toBeFalse()
+        ->and(PartnerPortalPage::shouldRegisterNavigation())->toBeFalse();
+    $this->actingAs($sato, 'web');
+    $this->getJson('/core/message-sources')->assertExactJson(['partners' => 1]);
+    Livewire::test(PartnerPortalPage::class, ['thread' => $thread->id])
+        ->assertOk()
+        ->assertSee(['見積をお願いします。', '→ 佐藤 花子 宛', '担当 佐藤 花子、山田 一郎'])
+        // only the メッセージ tab
+        ->assertSee("wire:click=\"setTab('messages')\"", false)
+        ->assertDontSee(["setTab('accounts')", "setTab('notices')", "setTab('activity')", 'アクセス履歴'], false)
+        ->set('tab', 'accounts')->call('setTab', 'accounts')->assertSet('tab', 'messages')
+        ->set('reply', '本日お送りします。')
+        ->call('sendReply')
+        ->assertHasNoErrors();
+    expect($thread->fresh()->awaitsReply())->toBeFalse();
+    $this->actingAs($this->account, 'partner')->get('/partner/messages')->assertSee('本日お送りします。');
+
+    // to all of them: every 担当者 is told
+    $this->postJson('/partner/messages', ['body' => 'よろしくお願いします。'])->assertOk()->assertJsonPath('messages.0.to', null);
+    expect($yamada->notifications()->count())->toBe(1);
+
+    // a 担当者 of another 取引先 neither lists, opens nor answers this chat, nor reads its files
+    $this->actingAs($other, 'web');
+    Livewire::test(PartnerPortalPage::class, ['thread' => $thread->id])
+        ->assertOk()
+        ->assertSet('thread', null)
+        ->assertDontSee('見積をお願いします。')
+        ->assertDontSee('株式会社アルファ');
+    expect(fn () => app(PartnerMessaging::class)->sendFromStaff($other, $thread, '割り込み', null))->toThrow(ValidationException::class);
+    $this->actingAs($this->account, 'partner')
+        ->post('/partner/messages', ['file' => UploadedFile::fake()->create('図面.pdf', 20, 'application/pdf')], ['Accept' => 'application/json'])
+        ->assertOk();
+    $file = PartnerMessage::query()->whereNotNull('attachment_path')->sole();
+    $this->actingAs($other, 'web')->get('/partner-portal/files/'.$file->id)->assertNotFound();
+    $this->actingAs($yamada, 'web')->get('/partner-portal/files/'.$file->id)->assertOk();
+});
+
+it('shows one 担当者 as the fixed 宛先, and none without 担当者 (user 2026-12-15)', function () {
+    $this->actingAs($this->account, 'partner')->get('/partner/messages')->assertOk()->assertDontSee(['宛先', '担当者全員']);
+
+    $yamada = User::factory()->create(['name' => '山田 一郎']);
+    $this->alpha->staff()->sync([$yamada->id]);
+    $this->get('/partner/messages')->assertOk()
+        ->assertSee(['宛先', '山田 一郎', 'name="to" value="'.$yamada->id.'"'], false)
+        ->assertDontSee('担当者全員');
+});
+
 it('tells the customer when a 納品書 is published, once', function () {
     $note = portalDeliveryNote($this->alpha, '未');
     expect(PartnerNotification::query()->count())->toBe(0);
@@ -705,4 +968,34 @@ it('searches the lists while typing, without Enter (user 2026-12-09)', function 
     $this->actingAs($account, 'partner')->get('/partner/purchases')->assertOk()
         ->assertSee('data-live-search', false)
         ->assertSee('data-live-part="results"', false);
+});
+
+it('shows a misspelled search for its corrected words, with the search as typed one click away (user 2026-12-16)', function () {
+    $note = portalDeliveryNote($this->alpha, '済');
+    $other = portalDeliveryNote($this->beta, '済'); // another 取引先's 長3封筒: never a value of the correction
+    $this->actingAs($this->account, 'partner');
+
+    $this->get('/partner/delivery-notes?q='.urlencode('長3封簡'))->assertOk()
+        ->assertSee($note->number)
+        ->assertSee('「長3封簡」に一致するものがなかったため、近い言葉<strong>「長3封筒」</strong>の結果を表示しています。', false)
+        ->assertSee('「長3封簡」で検索し直す')
+        ->assertSee('検索をクリア')
+        ->assertSee('exact=1', false)
+        ->assertDontSee($other->number);
+
+    $this->get('/partner/delivery-notes?exact=1&q='.urlencode('長3封簡'))->assertOk()
+        ->assertDontSee($note->number)
+        ->assertSee('条件に合う納品書はありません')
+        ->assertSee('条件をクリア');
+});
+
+it('says why a portal list is empty and what to do next (user 2026-12-16)', function () {
+    $this->actingAs($this->account, 'partner');
+
+    $this->get('/partner/delivery-notes')->assertOk()
+        ->assertSee('納品書はまだありません')
+        ->assertSee('PDFで保存・印刷できます')
+        ->assertSee('メッセージで問い合わせる');
+    $this->get('/partner/notices')->assertOk()->assertSee('お知らせはまだありません')->assertSee('ホームへ戻る');
+    $this->get('/partner/messages')->assertOk()->assertSee('メッセージはまだありません')->assertSee('href="#pp-chat-body"', false);
 });

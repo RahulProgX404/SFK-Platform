@@ -1,6 +1,6 @@
 @extends('partner-portal::layout')
 
-{{-- はじめてご利用の方, step 3 (PP-14): the 確認番号 from the e-mail and the password; then the portal opens. --}}
+{{-- 新規登録, step 3 (PP-14): the 確認番号 from the e-mail and the password; then the portal opens. --}}
 
 @section('title', 'パスワードの設定')
 
@@ -16,6 +16,10 @@
             @endif
             <p class="pp-auth-partner">{{ $partner }} 様</p>
             <p class="pp-auth-sent"><strong>{{ $email }}</strong> に確認番号を送りました。</p>
+            <form method="POST" action="{{ route('partner.signup.resend') }}" class="pp-auth-resend">
+                @csrf
+                <button type="submit" class="pp-link-button">確認番号をもう一度送る</button>
+            </form>
 
             <form method="POST" action="{{ route('partner.signup.confirm.store') }}" novalidate class="pp-auth-form">
                 @csrf
@@ -38,10 +42,7 @@
             </form>
 
             <div class="pp-auth-links pp-auth-row">
-                <form method="POST" action="{{ route('partner.signup.resend') }}">
-                    @csrf
-                    <button type="submit" class="pp-link-button">確認番号をもう一度送る</button>
-                </form>
+                <a href="{{ route('partner.signup') }}">会社を変更する</a>
                 <a href="{{ route('partner.signup.email') }}">メールアドレスを変更する</a>
             </div>
         </section>

@@ -8,7 +8,6 @@ use App\Models\User;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
-use Filament\Notifications\Notification;
 use Filament\Pages\Dashboard;
 use Filament\Pages\Dashboard\Concerns\HasFilters;
 use Filament\Support\Enums\Width;
@@ -27,6 +26,7 @@ use Modules\Core\Application\Apps\AppUsageLog;
 use Modules\Core\Application\Cache\ReferenceCache;
 use Modules\Core\Filament\AppResource;
 use Modules\Core\Filament\DashboardSettings\Resources\Spaces\SpaceResource;
+use Modules\Core\Filament\Support\Done;
 use Modules\Core\Models\BusinessApp;
 use Modules\Core\Models\Space;
 
@@ -365,7 +365,7 @@ final class PortalPage extends Dashboard
         abort_unless($user !== null, 403);
 
         $user->forceFill(['app_order' => null])->save();
-        Notification::make()->success()->title('既定の並びに戻しました')->send();
+        Done::make('既定の並びに戻しました', 'アプリの並びを、管理者が決めた既定の順に戻しました。', 'ドラッグすると、いつでも自分の並びにできます。')->send();
     }
 
     /**

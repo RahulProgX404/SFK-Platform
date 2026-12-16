@@ -22,7 +22,7 @@
         <section class="pp-card">
             <header class="pp-card-head"><h2>入金履歴</h2></header>
             @if ($payments->isEmpty())
-                <p class="pp-empty">ご入金はまだありません。</p>
+                <x-core::empty-state class="pp-empty" compact title="ご入金はまだありません" why="当社からのお支払いがあると、入金日と金額がここに表示されます。" action="納品実績を見る" :href="route('partner.purchases')" />
             @else
                 <div class="pp-table-wrap">
                     <table class="pp-table">
@@ -47,7 +47,7 @@
         <section class="pp-card">
             <header class="pp-card-head"><h2>月別の売掛残高</h2></header>
             @if ($months->isEmpty())
-                <p class="pp-empty">データはまだありません。</p>
+                <x-core::empty-state class="pp-empty" compact title="月別の売掛残高はまだありません" why="納品やご入金が記録されると、月ごとの残高をここに表示します。" action="納品実績を見る" :href="route('partner.purchases')" />
             @else
                 <div class="pp-table-wrap">
                     <table class="pp-table">

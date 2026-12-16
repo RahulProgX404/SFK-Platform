@@ -15,15 +15,14 @@ use Modules\PartnerPortal\Application\PartnerAccounts;
 use Modules\PartnerPortal\Application\PartnerRegistration;
 use Modules\PartnerPortal\Application\RegistrationProof;
 use Modules\PartnerPortal\Domain\RegistrationInput;
-use Modules\PartnerPortal\Domain\RegistrationMethod;
 use Modules\PartnerPortal\Models\PartnerAccessLog;
 
 /**
- * はじめてご利用の方 (user 2026-12-11, rule PP-14), three short steps for anyone: 1 確認 — 取引先コード with what the 取引先
- * has in hand (a 請求書, a payment of the company, or a 初回ログインコード), 2 メールアドレス — a 確認番号 goes there,
+ * 新規登録 (user 2026-12-11, rule PP-14), three short steps for anyone: 1 確認 — 取引先コード, the 請求書番号 of one of
+ * its 請求書 since January 2026 and its 今回御買上額(税抜) (user 2026-12-12; the お支払い / 初回ログインコード forms are gone), 2 メールアドレス — a 確認番号 goes there,
  * 3 パスワード — the 確認番号 and the password, then the portal opens. A failed 確認 never says which entry was wrong;
- * attempts are slowed down per 取引先コード and per IP (never a lock: nobody can lock a 取引先 out). The state between
- * the steps lives in the session for 30 minutes.
+ * the third in a row for a 取引先 locks its 新規登録 until an administrator unlocks it (user 2026-12-12), and attempts
+ * are slowed down per IP. The state between the steps lives in the session for 30 minutes; step 1 starts it again.
  */
 final class PortalRegistrationController
 {
@@ -33,65 +32,64 @@ final class PortalRegistrationController
 
     public const SLOW_DOWN = '入力の回数が多すぎます。しばらく時間をおいてから、もう一度お試しください。';
 
-    /** Wrong 確認 per 取引先コード (15 minutes) and per IP (an hour). */
-    private const TRIES_PER_CODE = 5;
-
+    /** Wrong 確認 per IP (an hour); per 取引先 the lock counts (PartnerRegistration::MAX_FAILURES). */
     private const TRIES_PER_IP = 20;
 
     public function __construct(private readonly PartnerRegistration $registration) {}
 
-    /** Step 1: what do you have in hand? */
+    /** Step 1: 取引先コード, the 請求書番号 of one of its 請求書 and its 今回御買上額(税抜) — also 会社を変更する of step 3. */
     public function start(Request $request): View|RedirectResponse
     {
         if (Auth::guard('partner')->check()) {
             return redirect()->route('partner.home');
         }
+        // back at step 1: the 取引先 proved before no longer counts
+        $request->session()->forget(self::SESSION);
 
         return view('partner-portal::auth.start');
     }
 
-    public function proofForm(string $method): View|RedirectResponse
+    public function proof(Request $request): RedirectResponse
     {
-        if (Auth::guard('partner')->check()) {
-            return redirect()->route('partner.home');
+        $data = $request->validate([
+            'partner_code' => ['required', 'string', 'max:64'], 'number' => ['required', 'string', 'max:64'], 'amount' => ['required', 'string', 'max:32'],
+        ], [], ['partner_code' => '取引先コード', 'number' => '請求書番号', 'amount' => '今回御買上額（税抜）']);
+        // a new 確認 replaces the one before, whatever its result
+        $request->session()->forget(self::SESSION);
+
+        $ipKey = 'pp-signup:ip:'.$request->ip();
+        if (RateLimiter::tooManyAttempts($ipKey, self::TRIES_PER_IP)) {
+            return back()->withInput()->withErrors(['partner_code' => self::SLOW_DOWN]);
         }
 
-        return view('partner-portal::auth.start-proof', ['method' => RegistrationMethod::from($method)]);
-    }
+        // no such 得意先: the same answer as a wrong entry (nothing to count a lock on)
+        $partner = $this->registration->customer($data['partner_code']);
+        if ($partner === null) {
+            RateLimiter::hit($ipKey, 60 * 60);
 
-    public function proof(Request $request, string $method): RedirectResponse
-    {
-        $method = RegistrationMethod::from($method);
-        $data = $request->validate(match ($method) {
-            RegistrationMethod::Invoice => ['partner_code' => ['required', 'string', 'max:64'], 'number' => ['required', 'string', 'max:64'], 'amount' => ['required', 'string', 'max:32']],
-            RegistrationMethod::Payment => ['partner_code' => ['required', 'string', 'max:64'], 'paid_on' => ['required', 'date_format:Y-m-d'], 'amount' => ['required', 'string', 'max:32']],
-            RegistrationMethod::Code => ['partner_code' => ['required', 'string', 'max:64'], 'signup_code' => ['required', 'string', 'max:32']],
-        }, [], [
-            'partner_code' => '取引先コード', 'number' => '請求書番号', 'amount' => $method === RegistrationMethod::Payment ? 'お支払額' : '今回御請求額',
-            'paid_on' => 'お支払日', 'signup_code' => '初回ログインコード',
-        ]);
-
-        $keys = ['pp-signup:code:'.RegistrationInput::partnerCode($data['partner_code']), 'pp-signup:ip:'.$request->ip()];
-        if (RateLimiter::tooManyAttempts($keys[0], self::TRIES_PER_CODE) || RateLimiter::tooManyAttempts($keys[1], self::TRIES_PER_IP)) {
-            return back()->withInput($request->except('signup_code'))->withErrors(['partner_code' => self::SLOW_DOWN]);
+            return back()->withInput()->withErrors(['partner_code' => self::FAILED]);
         }
 
-        $proof = match ($method) {
-            RegistrationMethod::Invoice => $this->registration->byInvoice($data['partner_code'], $data['number'], $data['amount']),
-            RegistrationMethod::Payment => $this->registration->byPayment($data['partner_code'], $data['paid_on'], $data['amount']),
-            RegistrationMethod::Code => $this->registration->byCode($data['partner_code'], $data['signup_code']),
-        };
+        // a locked 取引先 stays locked, even with the right entries, until an administrator unlocks it
+        if ($this->registration->isLocked($partner)) {
+            return back()->withInput()->withErrors(['partner_code' => PartnerRegistration::LOCKED]);
+        }
 
+        $proof = $this->registration->byInvoice($partner, $data['number'], $data['amount']);
         if ($proof === null) {
-            RateLimiter::hit($keys[0], 15 * 60);
-            RateLimiter::hit($keys[1], 60 * 60);
+            RateLimiter::hit($ipKey, 60 * 60);
+            $message = match ($this->registration->recordFailure($partner, PortalAuthController::partnerUrl($partner->id))) {
+                0 => PartnerRegistration::LOCKED,
+                1 => self::FAILED.PartnerRegistration::LAST_TRY,
+                default => self::FAILED,
+            };
 
-            return back()->withInput($request->except('signup_code'))->withErrors(['partner_code' => self::FAILED]);
+            return back()->withInput()->withErrors(['partner_code' => $message]);
         }
 
-        RateLimiter::clear($keys[0]);
+        $this->registration->recordSuccess($partner);
         if (! $this->registration->isOpen($proof)) {
-            return back()->withInput($request->except('signup_code'))->withErrors(['partner_code' => PartnerRegistration::CLOSED]);
+            return back()->withInput()->withErrors(['partner_code' => PartnerRegistration::CLOSED]);
         }
 
         $request->session()->regenerate();

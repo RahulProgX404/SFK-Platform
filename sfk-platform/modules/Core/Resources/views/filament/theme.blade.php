@@ -1237,6 +1237,18 @@
         height: 14px;
     }
 
+    .sfk-filter-loading {
+        display: flex;
+        flex-direction: column;
+        gap: var(--sfk-space-3, 12px);
+        padding: var(--sfk-space-5, 20px) var(--sfk-space-6, 24px);
+    }
+
+    .sfk-filter-loading-row {
+        display: flex;
+        gap: var(--sfk-space-2, 8px);
+    }
+
     .sfk-filter-body {
         flex: 1;
         overflow-x: hidden;

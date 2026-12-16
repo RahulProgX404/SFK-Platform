@@ -12,7 +12,6 @@ use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
-use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Utilities\Get;
@@ -23,12 +22,14 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Url;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
+use Modules\Core\Filament\Support\Done;
 use Modules\Core\Filament\Support\RichEditorTools;
 use Modules\MasterData\Filament\Resources\Partners\PartnerResource;
 use Modules\MasterData\Models\Partner;
 use Modules\PartnerPortal\Application\NoticePublisher;
 use Modules\PartnerPortal\Application\PartnerAccounts;
 use Modules\PartnerPortal\Application\PartnerMessaging;
+use Modules\PartnerPortal\Application\PartnerStaff;
 use Modules\PartnerPortal\Application\PortalPulse;
 use Modules\PartnerPortal\Domain\NoticeAudience;
 use Modules\PartnerPortal\Filament\PartnerAccountsTab;
@@ -48,6 +49,9 @@ use UnitEnum;
  *   on its 取引先's page (01. 取引先マスタ → 取引先ポータル, PartnerAccountsTab; user 2026-12-09), which a row opens.
  * - お知らせ: notices for 全取引先 / 得意先 / 仕入先 / one 取引先, with 重要 and 掲載期間 (PP-06); a 通知 at 掲載開始.
  * - アクセス履歴: sign-ins and downloads (PP-08).
+ *
+ * The 自社担当者 of a 取引先 (user 2026-12-15) open the page too, from 取引先メッセージ of the メッセージ menu or a 通知:
+ * only メッセージ, with the chats of their own 取引先 — every other tab and action is for administrators.
  */
 final class PartnerPortalPage extends Page
 {
@@ -82,10 +86,22 @@ final class PartnerPortalPage extends Page
     /** @var TemporaryUploadedFile|null */
     public $replyFile = null;
 
+    /**
+     * The first of the open chat's messages the company had not read when it opened (or that came in while it was open):
+     * 「ここから未読」 and the marks of a messenger (user 2026-12-15); kept until another chat opens.
+     */
+    public ?int $unreadFrom = null;
+
     /** The staff pulse this page was drawn at (the poll redraws only when it moved). */
     public string $pulse = '';
 
     public static function canAccess(): bool
+    {
+        return PartnerMessaging::staffMayUseInbox(auth()->user());
+    }
+
+    /** システム → 取引先ポータル: administrators; 担当者 come through the メッセージ menu. */
+    public static function shouldRegisterNavigation(): bool
     {
         return PartnerMessaging::staffMayRead(auth()->user());
     }
@@ -109,9 +125,7 @@ final class PartnerPortalPage extends Page
 
     public function mount(): void
     {
-        if (! in_array($this->tab, ['messages', 'accounts', 'notices', 'activity'], true)) {
-            $this->tab = 'messages';
-        }
+        $this->setTab($this->tab);
         $this->pulse = PortalPulse::staffVersion();
         $this->openThread($this->thread);
     }
@@ -123,7 +137,30 @@ final class PartnerPortalPage extends Page
 
     public function setTab(string $tab): void
     {
-        $this->tab = in_array($tab, ['messages', 'accounts', 'notices', 'activity'], true) ? $tab : 'messages';
+        $this->tab = in_array($tab, $this->tabs(), true) ? $tab : 'messages';
+    }
+
+    /** The tab set from the browser (?tab=, a property update) is checked like setTab(). */
+    public function updatedTab(): void
+    {
+        $this->setTab($this->tab);
+    }
+
+    /** @return list<string> the tabs the viewer opens: a 担当者 only メッセージ */
+    public function tabs(): array
+    {
+        return $this->isAdministrator() ? ['messages', 'accounts', 'notices', 'activity'] : ['messages'];
+    }
+
+    public function isAdministrator(): bool
+    {
+        return PartnerMessaging::staffMayRead(auth()->user());
+    }
+
+    /** 返信待ち of the chats the viewer answers. */
+    public function awaiting(): int
+    {
+        return PartnerMessaging::awaitingFor($this->viewer());
     }
 
     /** wire:poll: redraws only when a 取引先 wrote, read or was answered (one cache read otherwise). */
@@ -137,8 +174,9 @@ final class PartnerPortalPage extends Page
         }
         $this->pulse = $version;
         if ($this->tab === 'messages' && $this->thread !== null) {
-            $open = PartnerThread::query()->find($this->thread);
+            $open = $this->openRecord();
             if ($open !== null) {
+                $this->unreadFrom ??= PartnerMessaging::firstUnreadId($open, forStaff: true);
                 app(PartnerMessaging::class)->markReadByStaff($open);
                 $this->pulse = PortalPulse::staffVersion();
             }
@@ -148,6 +186,7 @@ final class PartnerPortalPage extends Page
     public function openThread(?int $threadId): void
     {
         $this->thread = null;
+        $this->unreadFrom = null;
         $this->reply = '';
         $this->replyFile = null;
         $this->resetErrorBag();
@@ -155,10 +194,12 @@ final class PartnerPortalPage extends Page
             return;
         }
         $record = PartnerThread::query()->find($threadId);
-        if ($record === null) {
+        // a chat of a 取引先 the viewer is not 担当 of stays closed (administrators open all)
+        if ($record === null || ! PartnerMessaging::staffMayAnswer($this->viewer(), $record->partner_id)) {
             return;
         }
         $this->thread = $record->id;
+        $this->unreadFrom = PartnerMessaging::firstUnreadId($record, forStaff: true);
         app(PartnerMessaging::class)->markReadByStaff($record);
         $this->pulse = PortalPulse::staffVersion();
     }
@@ -166,6 +207,7 @@ final class PartnerPortalPage extends Page
     /** A chat with a 取引先 that has none yet (from アカウント: メッセージ). */
     public function startThread(int $partnerId): void
     {
+        abort_unless(PartnerMessaging::staffMayAnswer($this->viewer(), $partnerId), 403);
         $thread = app(PartnerMessaging::class)->threadFor($partnerId);
         $this->tab = 'messages';
         $this->openThread($thread->id);
@@ -202,7 +244,7 @@ final class PartnerPortalPage extends Page
         if ($thread !== null) {
             app(PartnerMessaging::class)->markHandled($this->viewer(), $thread);
             $this->pulse = PortalPulse::staffVersion();
-            Notification::make()->success()->title('対応済にしました')->send();
+            Done::make('対応済にしました', '取引先から新しいメッセージが届くと、また未対応に戻ります。')->send();
         }
     }
 
@@ -224,6 +266,7 @@ final class PartnerPortalPage extends Page
     public function createNoticeAction(): Action
     {
         return Action::make('createNotice')
+            ->visible(fn (): bool => $this->isAdministrator())
             ->label('お知らせを追加')
             ->icon(Heroicon::OutlinedPlus)
             ->modalHeading('お知らせを追加')
@@ -235,13 +278,14 @@ final class PartnerPortalPage extends Page
             ->action(function (array $data): void {
                 $notice = new PartnerNotice;
                 $this->saveNotice($notice, $data);
-                Notification::make()->success()->title('保存しました')->send();
+                Done::make('保存しました', '保存が完了しました。')->send();
             });
     }
 
     public function editNoticeAction(): Action
     {
         return Action::make('editNotice')
+            ->visible(fn (): bool => $this->isAdministrator())
             ->label('編集')
             ->iconButton()
             ->icon(Heroicon::OutlinedPencilSquare)
@@ -258,13 +302,14 @@ final class PartnerPortalPage extends Page
             })
             ->action(function (array $data, array $arguments): void {
                 $this->saveNotice($this->notice($arguments), $data);
-                Notification::make()->success()->title('保存しました')->send();
+                Done::make('保存しました', '保存が完了しました。')->send();
             });
     }
 
     public function deleteNoticeAction(): Action
     {
         return Action::make('deleteNotice')
+            ->visible(fn (): bool => $this->isAdministrator())
             ->label('削除')
             ->iconButton()
             ->icon(Heroicon::OutlinedTrash)
@@ -278,13 +323,16 @@ final class PartnerPortalPage extends Page
             ->modalCancelActionLabel('キャンセル')
             ->action(function (array $arguments): void {
                 $this->notice($arguments)->delete();
-                Notification::make()->success()->title('削除しました')->send();
+                Done::make('削除しました', '削除が完了しました。')->send();
             });
     }
 
     /** @return array<string, mixed> */
     protected function getViewData(): array
     {
+        // drawn only as a tab the viewer may open (the view branches on it too)
+        $this->setTab($this->tab);
+
         return match ($this->tab) {
             'accounts' => ['accounts' => $this->accounts()],
             'notices' => ['notices' => PartnerNotice::query()->with('partner:id,name')->orderByDesc('published_at')->limit(200)->get()],
@@ -300,6 +348,8 @@ final class PartnerPortalPage extends Page
         $threads = PartnerThread::query()
             ->with('partner:id,name')
             ->whereNotNull('last_message_at')
+            // a 担当者: the chats of their own 取引先
+            ->when(! $this->isAdministrator(), fn ($query) => $query->whereIn('partner_id', PartnerStaff::partnerIdsOf($this->viewer())))
             ->when($search !== '', fn ($query) => $query->whereHas('partner', fn ($q) => $q->where('name', 'like', '%'.$search.'%')))
             // 返信待ち first, then the latest
             ->orderByRaw('CASE WHEN last_sender = ? THEN 0 ELSE 1 END', [PartnerThread::FROM_PARTNER])
@@ -322,6 +372,8 @@ final class PartnerPortalPage extends Page
             'openPartner' => $open?->partner,
             'messages' => $messages,
             'accountCount' => $open === null ? 0 : PartnerAccount::query()->where('partner_id', $open->partner_id)->count(),
+            // the 取引先's 自社担当者, whom it writes to
+            'openStaff' => $open === null ? collect() : PartnerStaff::forPartner($open->partner_id),
             'extensions' => PartnerMessaging::extensions(),
         ];
     }
@@ -388,6 +440,7 @@ final class PartnerPortalPage extends Page
     /** @param  array<string, mixed>  $data */
     private function saveNotice(PartnerNotice $notice, array $data): void
     {
+        abort_unless($this->isAdministrator(), 403);
         $audience = NoticeAudience::from((string) $data['audience']);
         $notice->fill([
             'title' => $data['title'],
@@ -410,12 +463,16 @@ final class PartnerPortalPage extends Page
 
     private function openRecord(): ?PartnerThread
     {
-        return $this->thread === null ? null : PartnerThread::query()->with('partner:id,name,is_customer,is_supplier')->find($this->thread);
+        $thread = $this->thread === null ? null : PartnerThread::query()->with('partner:id,name,is_customer,is_supplier')->find($this->thread);
+
+        return $thread !== null && PartnerMessaging::staffMayAnswer($this->viewer(), $thread->partner_id) ? $thread : null;
     }
 
     /** @param  array<string, mixed>  $arguments */
     private function notice(array $arguments): PartnerNotice
     {
+        abort_unless($this->isAdministrator(), 403);
+
         return PartnerNotice::query()->findOrFail((int) ($arguments['notice'] ?? 0));
     }
 

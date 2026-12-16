@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Modules\Core\Filament\AppResource;
+use Throwable;
 
 /**
  * Deleting a record from any screen. The parts of a record (its rows, 変更履歴, コメント, sub-tables) go with it — their
@@ -31,6 +32,9 @@ final class RecordDeletion
 
     /** Links to the records of a reviewed reference shown in one delete confirmation (reviewUnlinking()). */
     public const LINK_LIMIT = 30;
+
+    /** How long the migration state (the key of the cached foreign keys) is trusted before it is read again. */
+    private const MIGRATION_STATE_MINUTES = 5;
 
     /** @var array<class-string<Model>, class-string<DeletionGuard>> the modules' business rules about deleting */
     private static array $guards = [];
@@ -137,6 +141,7 @@ final class RecordDeletion
         $apps = $this->apps();
         $deletesWith = self::deletesWith($model);
         $impact = [];
+        $references = [];
 
         foreach ($keys === [] ? [] : $this->referencesTo($model->getTable()) as $key) {
             $isApp = isset($apps[$key['table']]);
@@ -147,8 +152,12 @@ final class RecordDeletion
             if (! $isApp && ! $blocks && ($parent === null || $key['on_delete'] === 'cascade')) {
                 continue;
             }
+            $references[] = ['key' => $key, 'isApp' => $isApp, 'deleted' => $deleted, 'blocks' => $blocks, 'parent' => $parent];
+        }
 
-            $count = $this->count($key['table'], $key['column'], $keys, $parent['column'] ?? null);
+        $counts = $this->counts($references, $keys);
+        foreach ($references as $index => ['key' => $key, 'isApp' => $isApp, 'deleted' => $deleted, 'blocks' => $blocks, 'parent' => $parent]) {
+            $count = $counts[$index];
             if ($count === 0) {
                 continue;
             }
@@ -276,6 +285,34 @@ final class RecordDeletion
     }
 
     /**
+     * The count of every reference, in one query (one round trip — the 削除 dialog asked one per table, 2026-12-16);
+     * keys beyond one IN list are counted table by table.
+     *
+     * @param  list<array{key: array{table: string, column: string, foreign_table: string, on_delete: string}, parent: array{table: string, column: string, foreign_table: string, on_delete: string}|null}>  $references
+     * @param  list<int|string>  $keys
+     * @return list<int>
+     */
+    private function counts(array $references, array $keys): array
+    {
+        if ($references === []) {
+            return [];
+        }
+        if (count($keys) > 1000) {
+            return array_map(fn (array $reference): int => $this->count($reference['key']['table'], $reference['key']['column'], $keys, $reference['parent']['column'] ?? null), $references);
+        }
+
+        $query = DB::query();
+        foreach ($references as $index => $reference) {
+            $rows = DB::table($reference['key']['table'])->whereIn($reference['key']['column'], $keys);
+            $distinct = $reference['parent']['column'] ?? null;
+            $query->selectSub($distinct === null ? $rows->selectRaw('count(*)') : $rows->selectRaw('count(distinct '.$rows->getGrammar()->wrap($distinct).')'), 'c'.$index);
+        }
+        $row = (array) $query->first();
+
+        return array_map(fn (int $index): int => (int) ($row['c'.$index] ?? 0), array_keys($references));
+    }
+
+    /**
      * Rows referring to the keys; with $distinct, the number of records they belong to.
      *
      * @param  list<int|string>  $keys
@@ -327,7 +364,10 @@ final class RecordDeletion
 
     /**
      * The single-column foreign keys of the schema, on_delete as cascade / set null / restrict (restrict and no action
-     * block the delete); read from the schema once per migration state.
+     * block the delete); read from the schema once per migration state and kept in the cache store.
+     * Speed (2026-12-16): the schema was read table by table (~100 queries, 9 s against the remote database each time
+     * the day's cache had run out) when a 削除 dialog opened — now one catalog query on PostgreSQL, kept until the
+     * next migration; the migration state itself is looked up at most every few minutes.
      *
      * @return list<array{table: string, column: string, foreign_table: string, on_delete: string}>
      */
@@ -337,28 +377,67 @@ final class RecordDeletion
             return $this->keys;
         }
 
-        $state = Schema::hasTable('migrations') ? (string) DB::table('migrations')->max('id') : '0';
-
-        return $this->keys = Cache::remember('core:foreign-keys:'.DB::getDefaultConnection().':'.$state, now()->addDay(), function (): array {
-            $keys = [];
-            foreach (array_column(Schema::getTables(), 'name') as $table) {
-                foreach (Schema::getForeignKeys($table) as $key) {
-                    if (count($key['columns']) !== 1) {
-                        continue;
-                    }
-
-                    $onDelete = strtolower((string) $key['on_delete']);
-                    $keys[] = [
-                        'table' => (string) $table,
-                        'column' => (string) $key['columns'][0],
-                        'foreign_table' => (string) $key['foreign_table'],
-                        'on_delete' => in_array($onDelete, ['cascade', 'set null'], true) ? $onDelete : 'restrict',
-                    ];
-                }
+        $connection = DB::getDefaultConnection();
+        $state = Cache::remember('core:migration-state:'.$connection, now()->addMinutes(self::MIGRATION_STATE_MINUTES), function (): string {
+            try {
+                return (string) DB::table('migrations')->max('id');
+            } catch (Throwable) {
+                return '0';
             }
-
-            return $keys;
         });
+
+        return $this->keys = Cache::rememberForever('core:foreign-keys:'.$connection.':'.$state, fn (): array => DB::connection()->getDriverName() === 'pgsql'
+            ? $this->foreignKeysOfPostgres()
+            : $this->foreignKeysOfSchema());
+    }
+
+    /** @return list<array{table: string, column: string, foreign_table: string, on_delete: string}> one catalog query */
+    private function foreignKeysOfPostgres(): array
+    {
+        $rows = DB::select(<<<'SQL'
+            select c.relname as "table", a.attname as "column", f.relname as foreign_table, k.confdeltype as on_delete
+            from pg_constraint k
+            join pg_class c on c.oid = k.conrelid
+            join pg_namespace n on n.oid = c.relnamespace
+            join pg_class f on f.oid = k.confrelid
+            join pg_attribute a on a.attrelid = k.conrelid and a.attnum = k.conkey[1]
+            where k.contype = 'f' and n.nspname = current_schema() and cardinality(k.conkey) = 1
+            order by c.relname, a.attname
+            SQL);
+
+        return array_map(fn (object $row): array => [
+            'table' => (string) $row->table,
+            'column' => (string) $row->column,
+            'foreign_table' => (string) $row->foreign_table,
+            'on_delete' => match ((string) $row->on_delete) {
+                'c' => 'cascade',
+                'n' => 'set null',
+                default => 'restrict',
+            },
+        ], $rows);
+    }
+
+    /** @return list<array{table: string, column: string, foreign_table: string, on_delete: string}> other databases (SQLite in tests) */
+    private function foreignKeysOfSchema(): array
+    {
+        $keys = [];
+        foreach (array_column(Schema::getTables(), 'name') as $table) {
+            foreach (Schema::getForeignKeys($table) as $key) {
+                if (count($key['columns']) !== 1) {
+                    continue;
+                }
+
+                $onDelete = strtolower((string) $key['on_delete']);
+                $keys[] = [
+                    'table' => (string) $table,
+                    'column' => (string) $key['columns'][0],
+                    'foreign_table' => (string) $key['foreign_table'],
+                    'on_delete' => in_array($onDelete, ['cascade', 'set null'], true) ? $onDelete : 'restrict',
+                ];
+            }
+        }
+
+        return $keys;
     }
 
     /** The app a table belongs to (its records, or the rows of its records), else 関連データ. */

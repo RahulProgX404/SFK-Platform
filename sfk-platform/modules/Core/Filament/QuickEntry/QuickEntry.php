@@ -5,13 +5,15 @@ declare(strict_types=1);
 namespace Modules\Core\Filament\QuickEntry;
 
 use App\Models\User;
-use Filament\Notifications\Notification;
+use Filament\Actions\Action;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Application\History\HasRecordHistory;
 use Modules\Core\Application\History\RecordHistory;
 use Modules\Core\Domain\Search\SearchText;
+use Modules\Core\Filament\AppPages\AppCreateRecord;
+use Modules\Core\Filament\Support\Done;
 
 /**
  * 新規 of an app as a quick entry (user, 2026-11-09; the design of 08. 日報入力's QuickDailyReport): a panel over the whole
@@ -242,8 +244,15 @@ abstract class QuickEntry extends StepPanel
         }
         $this->afterCreate($record);
 
-        Notification::make()->success()->title('登録しました')->send();
-        $this->redirect($resource::hasPage('view') && $resource::canView($record)
+        $opensRecord = $resource::hasPage('view') && $resource::canView($record);
+        $history = $record instanceof HasRecordHistory && ($app === null || $app->record_history_enabled);
+        Done::make(
+            $resource::displayName().AppCreateRecord::quotedTitle($resource, $record).'を登録しました',
+            '保存が完了しました。'.($history ? '変更履歴にも記録しています。' : ''),
+            $opensRecord ? '登録した内容をこのあと表示します。' : '一覧の中で、登録したレコードに印を付けて表示します。',
+            ($another = $resource::newRecordUrl()) !== null ? [Action::make('createAnother')->label('続けて登録')->url($another)->button()] : [],
+        )->send();
+        $this->redirect($opensRecord
             ? $resource::getUrl('view', ['record' => $record])
             : $resource::getUrl('index', ['created' => $record->getKey()]));
     }

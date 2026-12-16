@@ -123,11 +123,20 @@
     const every = Math.max(4, Number(body.dataset.pulseSeconds) || 8) * 1000;
     let version = null;
 
+    const news = {};
     const drawBadge = (key, count) => {
         document.querySelectorAll('[data-badge="' + key + '"]').forEach((badge) => {
             badge.textContent = count > 99 ? '99+' : String(count);
             badge.hidden = count <= 0;
         });
+        // what moves while there is news (the bell, a ホーム button, the megaphone): an attribute, never :has()
+        document.querySelectorAll('[data-news-for="' + key + '"]').forEach((host) => {
+            host.dataset.news = count > 0 ? '1' : '0';
+        });
+        // ホーム's hand on the newest お知らせ (nothing was new) leaves once a message or 通知 comes in (user 2026-12-15)
+        news[key] = count;
+        const otherNews = (news.messages || 0) + (news.notifications || 0) > 0;
+        document.querySelectorAll('[data-hand-fallback]').forEach((hand) => { hand.hidden = otherNews; });
     };
 
     const badges = async () => {
@@ -139,6 +148,8 @@
             drawBadge('notifications', Number(data.notifications) || 0);
             drawBadge('messages', Number(data.messages) || 0);
             drawBadge('notices', Number(data.notices) || 0);
+            drawBadge('delivery-notes', Number(data.delivery_notes) || 0);
+            drawBadge('invoices', Number(data.invoices) || 0);
         } catch (error) {
             /* offline: the next change tries again */
         }
@@ -190,6 +201,30 @@
 
     const icon = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m18.375 12.739-7.693 7.693a4.5 4.5 0 0 1-6.364-6.364l10.94-10.94A3 3 0 1 1 19.5 7.372L8.552 18.32m.009-.01-.01.01m5.699-9.941-7.81 7.81a1.5 1.5 0 0 0 2.112 2.13" /></svg>';
 
+    /* 未読 (user 2026-12-15, as in a messenger): 「ここから未読」 before the first new message of the company, its count */
+    let arriving = false;
+    const unreadLine = () => {
+        let line = log.querySelector('[data-unread-line]');
+        if (!line) {
+            line = document.createElement('div');
+            line.className = 'pp-unread-line';
+            line.dataset.unreadLine = '';
+            line.innerHTML = '<span>ここから未読メッセージ（<b data-unread-count>0</b>件）</span>';
+            log.appendChild(line);
+        }
+        const count = line.querySelector('[data-unread-count]');
+        count.textContent = String((Number(count.textContent) || 0) + 1);
+    };
+    /* 既読 under the 取引先's own messages the company has read */
+    const markRead = (readAt) => {
+        if (!readAt) return;
+        const upTo = Date.parse(readAt);
+        log.querySelectorAll('.pp-msg.is-mine').forEach((item) => {
+            const flag = item.querySelector('[data-read]');
+            if (flag && Date.parse(item.dataset.at || '') <= upTo) flag.hidden = false;
+        });
+    };
+
     const draw = (message) => {
         if (log.querySelector('[data-message-id="' + message.id + '"]')) return;
         const empty = log.querySelector('[data-chat-empty]');
@@ -198,6 +233,12 @@
         const item = document.createElement('div');
         item.className = 'pp-msg' + (message.mine ? ' is-mine' : '');
         item.dataset.messageId = String(message.id);
+        item.dataset.at = message.at || '';
+        // the company's messages that arrive while the chat is open are new to the reader: marked, after the line
+        if (arriving && !message.mine) {
+            item.classList.add('is-unread');
+            unreadLine();
+        }
 
         const author = document.createElement('p');
         author.className = 'pp-msg-author';
@@ -242,7 +283,21 @@
 
         const meta = document.createElement('p');
         meta.className = 'pp-msg-meta';
-        meta.textContent = message.time;
+        if (message.mine) {
+            const read = document.createElement('span');
+            read.className = 'pp-msg-read';
+            read.dataset.read = '';
+            read.textContent = '既読';
+            read.hidden = !message.read;
+            meta.append(read, ' ');
+        }
+        meta.append(message.time);
+        if (message.to) {
+            const to = document.createElement('span');
+            to.className = 'pp-msg-to';
+            to.textContent = '宛先：' + message.to;
+            meta.append(' ', to);
+        }
         item.appendChild(meta);
 
         log.appendChild(item);
@@ -255,7 +310,10 @@
             const response = await fetch(feedUrl + '?after=' + lastId, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } });
             if (!response.ok) return;
             const data = await response.json();
+            arriving = true;
             (data.messages || []).forEach(draw);
+            arriving = false;
+            markRead(data.staff_read_at);
             if (keep && (data.messages || []).length) toBottom();
         } catch (error) {
             /* offline */
@@ -263,7 +321,13 @@
     };
 
     document.addEventListener('pp:pulse', fetchNew);
-    toBottom();
+    // open at the unread part when there is one, else at the end
+    const firstLine = log.querySelector('[data-unread-line]');
+    if (firstLine) {
+        log.scrollTop += firstLine.getBoundingClientRect().top - log.getBoundingClientRect().top - 12;
+    } else {
+        toBottom();
+    }
 
     const showError = (text) => {
         errorBox.textContent = text || '';

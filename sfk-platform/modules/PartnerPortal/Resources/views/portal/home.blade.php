@@ -4,13 +4,23 @@
     ホーム of the 取引先ポータル (user 2026-12-11, PP-13): readable at a glance at any age. The greeting names the company
     (never a person); お知らせ take two thirds (date + title, the title opens the notice); the other third holds one big
     button per page the 取引先 comes for — メッセージ (with the number of new ones, kept current by the pulse), 納品書,
-    請求書 (suppliers: 納品実績, 入金状況) — icon, the menu's own words and ›. No figures. On tablets and phones the
+    請求書 (suppliers: 納品実績, 入金状況) — icon, the menu's own words and ›. 納品書 / 請求書 carry the number published since
+    the account last looked, 未読 お知らせ are highlighted (user 2026-12-15); no other figures. On tablets and phones the
     buttons come first.
+
+    Seen, not read (user 2026-12-15: understood at a glance at 70): each button's picture acts out what is behind it —
+    the speech bubble types, the truck drives, lines are written on the 請求書, a coin drops into the box — the buttons
+    taking turns from the top (`--pp-i`), counts pulse. The eye is always drawn to お知らせ (user 2026-12-15): its frame
+    glows, its megaphone sways and a pointing hand taps the first 未読 one (with nothing new anywhere the newest; while
+    only messages / 通知 / documents are new, no hand at all); every row is one big link
+    with a › that nudges; on tablets and phones it comes first. Styles and timing: portal.css (「ホーム: seen, not
+    read」), stopped on hover and for reduced motion.
 --}}
 
 @php
     /** @var list<\Modules\PartnerPortal\Application\NoticeEntry> $notices */
     /** @var int $unreadMessages */
+    /** @var array<string, int> $unreadByKind */
     $hour = (int) now()->format('G');
     $greeting = match (true) {
         $hour >= 4 && $hour < 11 => 'おはようございます',
@@ -18,18 +28,13 @@
         default => 'こんばんは',
     };
     $billing = $portalAccount->can_view_billing;
-    $icons = [
-        'message' => 'M8.625 9.75a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0H8.25m4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0H12m4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0h-.375m-13.5 3.01c0 1.6 1.123 2.994 2.707 3.227 1.087.16 2.185.283 3.293.369V21l4.184-4.183a1.14 1.14 0 0 1 .778-.332 48.294 48.294 0 0 0 5.83-.498c1.585-.233 2.708-1.626 2.708-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018Z',
-        'truck' => 'M8.25 18.75a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 0 1-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 0 0-3.213-9.193 2.056 2.056 0 0 0-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 0 0-10.026 0 1.106 1.106 0 0 0-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12',
-        'invoice' => 'M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z',
-        'money' => 'M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 0 0-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 0 1-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 0 0 3 15h-.75M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm3 0h.008v.008H18V10.5Zm-12 0h.008v.008H6V10.5Z',
-    ];
-    // the pages, in the menu's words: route, label, icon, live count
-    $tiles = [['partner.messages', 'メッセージ', 'message', 'messages']];
+    $hasUnreadNotice = collect($notices)->contains(fn ($notice): bool => $notice->isUnread);
+    // the pages, in the menu's words: route, label, icon, live count (badge key, count, its tooltip)
+    $tiles = [['partner.messages', 'メッセージ', 'message', ['messages', $unreadMessages, '新着メッセージ']]];
     if ($portalPartner->is_customer) {
-        $tiles[] = ['partner.delivery-notes', '納品書', 'truck', null];
+        $tiles[] = ['partner.delivery-notes', '納品書', 'truck', ['delivery-notes', $unreadByKind[\Modules\PartnerPortal\Domain\PartnerNotificationKind::DeliveryNote->value] ?? 0, '未読の納品書']];
         if ($billing) {
-            $tiles[] = ['partner.invoices', '請求書', 'invoice', null];
+            $tiles[] = ['partner.invoices', '請求書', 'invoice', ['invoices', $unreadByKind[\Modules\PartnerPortal\Domain\PartnerNotificationKind::Invoice->value] ?? 0, '未読の請求書']];
         }
     }
     if ($portalPartner->is_supplier) {
@@ -37,6 +42,20 @@
         if ($billing) {
             $tiles[] = ['partner.payments', '入金状況', 'money', null];
         }
+    }
+    // the hand taps the first 未読 お知らせ; with nothing new anywhere, the newest; never while only other things are new
+    // (messages, 通知, documents — user 2026-12-15): then no hand at all
+    $pointAt = null;
+    foreach ($notices as $index => $notice) {
+        if ($notice->isUnread) {
+            $pointAt = $index;
+            break;
+        }
+    }
+    $otherNews = $unreadMessages > 0 || array_sum($unreadByKind) > 0;
+    $fallback = $pointAt === null && ! $otherNews && $notices !== [];
+    if ($fallback) {
+        $pointAt = 0;
     }
 @endphp
 
@@ -52,26 +71,39 @@
         </section>
 
         <div class="pp-home-grid">
-            <section class="pp-card pp-home-card" aria-labelledby="pp-home-notices">
+            <section class="pp-card pp-home-card is-notices" aria-labelledby="pp-home-notices">
                 <header class="pp-home-head">
+                    {{-- a megaphone that sways (stronger while a notice is 未読) --}}
+                    <span class="pp-home-head-icon" data-news-for="notices" data-news="{{ $hasUnreadNotice ? '1' : '0' }}" aria-hidden="true">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10v4a1 1 0 0 0 1 1H7l7 4.5v-15L7 9H4.5a1 1 0 0 0-1 1Z" /><path d="M8 15.2l1.2 4.3a1 1 0 0 0 1 .7h1.3" /><path class="pp-home-wave" d="M17.5 9a4.5 4.5 0 0 1 0 6" /><path class="pp-home-wave is-far" d="M19.8 6.6a8 8 0 0 1 0 10.8" /></svg>
+                    </span>
                     <h2 id="pp-home-notices">お知らせ</h2>
                 </header>
                 @if ($notices === [])
-                    <p class="pp-home-empty">お知らせはありません。</p>
+                    <x-core::empty-state class="pp-home-empty" title="お知らせはありません" why="当社からのお知らせが掲載されると、ここに表示されます。" action="メッセージを送る" :href="route('partner.messages')" />
                 @else
                     <ul class="pp-home-notices">
                         @foreach ($notices as $notice)
-                            <li>
+                            <li @class(['is-unread' => $notice->isUnread])>
                                 <time class="pp-home-date" datetime="{{ $notice->publishedAt->format('Y-m-d') }}">{{ $notice->publishedAt->format('Y年n月j日') }}</time>
                                 <span class="pp-home-title">
                                     @if ($notice->isImportant)
                                         <span class="pp-home-tag is-important">重要</span>
                                     @endif
+                                    {{-- the link covers the whole row (::after), a big target --}}
                                     <a href="{{ $notice->url() }}" class="pp-home-link">{{ $notice->title }}</a>
                                     @if ($notice->isUnread)
                                         <span class="pp-home-tag is-new">未読</span>
                                     @endif
                                 </span>
+                                <span class="pp-home-row-go" aria-hidden="true">›</span>
+                                @if ($loop->index === $pointAt)
+                                    {{-- "look here, press here", without words --}}
+                                    <span class="pp-home-hand" aria-hidden="true" @if ($fallback) data-hand-fallback @endif>
+                                        <span class="pp-home-hand-dot"></span>
+                                        @include('core::partials.tap-hand')
+                                    </span>
+                                @endif
                             </li>
                         @endforeach
                     </ul>
@@ -83,11 +115,54 @@
 
             <nav class="pp-home-tiles" aria-label="ページ">
                 @foreach ($tiles as [$route, $label, $icon, $badge])
-                    <a href="{{ route($route) }}" class="pp-home-tile">
-                        <span class="pp-home-tile-icon">
-                            <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $icons[$icon] }}" /></svg>
-                            @if ($badge === 'messages')
-                                <span class="pp-home-tile-count" data-badge="messages" title="新着メッセージ" @if ($unreadMessages === 0) hidden @endif>{{ $unreadMessages > 99 ? '99+' : $unreadMessages }}</span>
+                    @php($count = $badge === null ? 0 : $badge[1])
+                    <a href="{{ route($route) }}" class="pp-home-tile" style="--pp-i: {{ $loop->index }}" @if ($badge !== null) data-news-for="{{ $badge[0] }}" @endif data-news="{{ $count > 0 ? '1' : '0' }}">
+                        <span class="pp-home-tile-icon is-{{ $icon }}">
+                            {{-- each picture acts out its page (portal.css): parts with pp-ti-* move --}}
+                            @switch($icon)
+                                @case('message')
+                                    <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                                        <path class="pp-ti-bubble" d="M4.5 4.5h15A2 2 0 0 1 21.5 6.5v9a2 2 0 0 1-2 2H11l-4.5 3.5v-3.5h-2a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z" />
+                                        <circle class="pp-ti-dot" cx="8" cy="11" r="1.3" fill="currentColor" stroke="none" />
+                                        <circle class="pp-ti-dot is-2" cx="12" cy="11" r="1.3" fill="currentColor" stroke="none" />
+                                        <circle class="pp-ti-dot is-3" cx="16" cy="11" r="1.3" fill="currentColor" stroke="none" />
+                                    </svg>
+                                    @break
+                                @case('truck')
+                                    <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                                        <path class="pp-ti-speed" d="M.8 9.5h2.4M.3 12.5h2.9M.8 15.5h2.4" />
+                                        <g class="pp-ti-truck">
+                                            <rect x="4.5" y="6.5" width="10" height="9.5" rx="1" />
+                                            <path d="M14.5 9.5h3.6l3.4 3.8V16h-7Z" />
+                                            <path d="M16.6 9.5v3.8h4.9" />
+                                            <circle cx="8" cy="17.3" r="1.9" fill="#ffffff" />
+                                            <circle cx="18" cy="17.3" r="1.9" fill="#ffffff" />
+                                        </g>
+                                        <path d="M3 20.5h19" stroke-dasharray="2.5 2" class="pp-ti-road" />
+                                    </svg>
+                                    @break
+                                @case('invoice')
+                                    <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M6.5 2.5h8l4.5 4.5v13a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20V4a1.5 1.5 0 0 1 1.5-1.5Z" />
+                                        <path d="M14.5 2.5V7H19" />
+                                        <path class="pp-ti-line" pathLength="1" d="M8 11h8" />
+                                        <path class="pp-ti-line is-2" pathLength="1" d="M8 14h8" />
+                                        <path class="pp-ti-line is-3" pathLength="1" d="M8 17h5" />
+                                    </svg>
+                                    @break
+                                @default
+                                    <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                                        <g class="pp-ti-coin">
+                                            <circle cx="12" cy="6.8" r="4.8" fill="#ffffff" />
+                                            <text x="12" y="9.3" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor" stroke="none">¥</text>
+                                        </g>
+                                        <path d="M3 13.5h18v5.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" fill="#ffffff" />
+                                        <path d="M8.5 13.5h7" stroke-width="2.4" />
+                                    </svg>
+                            @endswitch
+                            @if ($badge !== null)
+                                @php([$key, , $tip] = $badge)
+                                <span class="pp-home-tile-count" data-badge="{{ $key }}" title="{{ $tip }}" @if ($count === 0) hidden @endif>{{ $count > 99 ? '99+' : $count }}</span>
                             @endif
                         </span>
                         <span class="pp-home-tile-label">{{ $label }}</span>

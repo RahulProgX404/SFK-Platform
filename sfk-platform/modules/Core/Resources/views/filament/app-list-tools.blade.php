@@ -32,6 +32,8 @@
                 type="button"
                 @class(['sfk-list-tool', 'sfk-app-filter-button', 'is-active' => $page->activeFilter()->hasConditions()])
                 x-on:click="$dispatch('sfk-app-filter-open', @js($page->appFilterState()))"
+                x-on:pointerenter.once="$dispatch('sfk-app-filter-prefetch')"
+                x-on:focus.once="$dispatch('sfk-app-filter-prefetch')"
                 aria-haspopup="dialog"
             >
                 <x-filament::icon :icon="Heroicon::OutlinedFunnel" class="sfk-list-tool-icon" />

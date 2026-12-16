@@ -201,7 +201,7 @@
                             </tr>
                         @empty
                             <tr class="sfk-board-empty">
-                                <td colspan="5">予定はありません。</td>
+                                <td colspan="5"><x-core::empty-state compact title="この期間の休暇・勤怠の予定はありません" why="申請管理で申請・承認された休暇や遅刻・早退があると、ここに表示されます。" :action="($leaveUrl = \Modules\HumanResources\Filament\Resources\LeaveRequests\LeaveRequestResource::newRecordUrl()) !== null ? '休暇を申請する' : null" :href="$leaveUrl" /></td>
                             </tr>
                         @endforelse
                     </tbody>

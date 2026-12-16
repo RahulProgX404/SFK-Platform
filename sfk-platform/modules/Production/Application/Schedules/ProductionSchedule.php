@@ -261,7 +261,7 @@ final class ProductionSchedule
     {
         $day = preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1 ? CarbonImmutable::createFromFormat('!Y-m-d', $value) : null;
         if (! $day instanceof CarbonImmutable || $day->toDateString() !== $value) {
-            throw new ScheduleRejected('日付の形式が正しくありません。');
+            throw new ScheduleRejected('日付の形式が正しくありません。2026-01-31 のように年-月-日で指定してください。');
         }
 
         return $day;

@@ -6,9 +6,9 @@ namespace Modules\Settings\Filament\Resources\Users\Actions;
 
 use App\Models\User;
 use Filament\Actions\Action;
-use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Modules\Core\Application\Auth\LoginLock;
+use Modules\Core\Filament\Support\Done;
 use Modules\Settings\Filament\Resources\Users\UserResource;
 
 /**
@@ -32,7 +32,7 @@ final class UnlockLoginAction
             ->action(function (User $record): void {
                 abort_unless(UserResource::canEdit($record), 403);
                 LoginLock::unlock($record);
-                Notification::make()->success()->title('ロックを解除しました')->send();
+                Done::make('ロックを解除しました', 'このアカウントは、すぐにログインできます。', '必要なら、本人にパスワードの確認を伝えてください。')->send();
             });
     }
 }

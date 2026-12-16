@@ -83,7 +83,7 @@ it('shows every space to administrators and filters apps by space', function () 
         ->assertSee('画面準備中') // published, screens not built yet
         ->assertDontSee('06. 売上入力')
         ->set('spaceScope', 'joined')
-        ->assertSee('参加中のスペースはありません。');
+        ->assertSee('参加中のスペースはありません');
 });
 
 it('keeps employees on their joined spaces', function () {

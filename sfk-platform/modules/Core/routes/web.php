@@ -9,6 +9,7 @@ use Modules\Core\Http\Controllers\MessageSourceController;
 use Modules\Core\Http\Controllers\NotificationPulseController;
 use Modules\Core\Http\Controllers\PasswordController;
 use Modules\Core\Http\Controllers\PortalController;
+use Modules\Core\Http\Controllers\SessionStateController;
 use Modules\Core\Http\Controllers\ThemeAssetController;
 use Modules\Core\Http\Middleware\EnsurePasswordIsChanged;
 use Modules\Core\Http\Middleware\SignedOutElsewhere;
@@ -19,6 +20,10 @@ Route::withoutMiddleware('web')->group(function (): void {
     Route::get('core/theme.css', [ThemeAssetController::class, 'css'])->name('core.theme.css');
     Route::get('core/theme.js', [ThemeAssetController::class, 'js'])->name('core.theme.js');
     Route::get('core/filament.css', [ThemeAssetController::class, 'filament'])->name('core.filament.css');
+    // the states of every screen (StateAssets): error box, offline, slow network, skeletons, session, drafts
+    Route::get('core/{file}', [ThemeAssetController::class, 'states'])
+        ->where('file', 'states\.(js|css)')
+        ->name('core.states.asset');
 });
 
 // 通知 in real time: a user's pulse (NotificationPulse), asked by their pages every few seconds — without the web
@@ -52,6 +57,15 @@ Route::post('logout', [LoginController::class, 'destroy'])->name('logout');
 Route::get('core/message-sources', MessageSourceController::class)
     ->middleware(['auth', 'throttle:60,1'])
     ->name('core.message-sources');
+
+// the session and access (Core states.js, user 2026-12-16): 延長する before the session ends (both sides; renews the
+// session, nothing else) and 権限を依頼する of a 403 (a 通知 to the administrators)
+Route::post('core/session/keep-alive', [SessionStateController::class, 'keepAlive'])
+    ->middleware('throttle:30,1')
+    ->name('core.session.keep-alive');
+Route::post('core/access-request', [SessionStateController::class, 'accessRequest'])
+    ->middleware(['auth', 'throttle:5,1'])
+    ->name('core.access-request');
 
 // アカウントの切り替え (user menu): another account, proved with its own password
 Route::middleware('auth')->group(function (): void {

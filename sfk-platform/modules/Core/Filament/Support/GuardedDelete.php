@@ -25,9 +25,18 @@ final class GuardedDelete
             ->before(function (DeleteAction $action, Model $record): void {
                 $reason = app(RecordDeletion::class)->blocker($record);
                 if ($reason !== null) {
-                    Notification::make()->danger()->title('削除できません')->body($reason)->persistent()->send();
+                    // what failed, why (the records using it) and what to do — the record is unchanged
+                    Notification::make()->danger()->title('削除できません')
+                        ->body(e($reason).'<br>'.e('レコードはそのまま残っています。使っているレコードの参照を外してから、もう一度削除してください。'))
+                        ->persistent()->send();
                     $action->cancel();
                 }
-            });
+            })
+            // the success toast (user 2026-12-16): done, safe, what happens next
+            ->successNotification(fn (): Notification => Done::make(
+                '削除しました',
+                '削除は完了し、一覧から取り除きました。',
+                '関連する集計（売掛・買掛・原価など）は、残ったレコードから計算し直されます。',
+            ));
     }
 }

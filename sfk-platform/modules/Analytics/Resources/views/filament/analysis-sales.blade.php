@@ -147,7 +147,7 @@
                             </table>
                         </div>
                     @empty
-                        <p class="sfk-an-empty">この月の売上はありません。</p>
+                        <x-core::empty-state class="sfk-an-empty" title="この月の売上はありません" why="この月を売上日とする売上がないため、集計できません。ほかの月を選ぶか、売上を入力すると表示されます。" action="売上を入力する" :href="\Modules\Sales\Filament\Resources\Sales\SaleResource::newRecordUrl()" />
                     @endforelse
                 </div>
             </aside>

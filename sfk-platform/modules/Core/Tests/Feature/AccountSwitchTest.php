@@ -12,6 +12,7 @@ use Modules\Core\Application\Auth\LoginHint;
 use Modules\Core\Application\Auth\LoginLock;
 use Modules\Core\Domain\People\EmploymentStatus;
 use Modules\Core\Filament\Support\ThemeAssets;
+use Modules\Core\Http\Controllers\LoginController;
 
 beforeEach(function () {
     $this->first = grantDashboards(User::factory()->admin()->create(['email' => 'first@s-f-k.co.jp', 'password' => 'First-1234']), 'erp');
@@ -88,7 +89,7 @@ it('keeps the user signed in as before after a wrong password', function () {
 
     $this->post('/account/switch', ['login' => 'second', 'password' => 'wrong', 'embed' => '1'])
         ->assertRedirect(route('core.account.switch', ['embed' => 1]))
-        ->assertSessionHasErrors(['login' => 'ログインIDまたはパスワードが正しくありません。'])
+        ->assertSessionHasErrors(['login' => LoginController::EMPLOYEE_FAILED])
         ->assertCookieMissing(LoginHint::COOKIE);
 
     $this->assertAuthenticatedAs($this->first);
@@ -113,7 +114,7 @@ it('does not switch to スーパー管理者 or to people who left', function ()
     $this->actingAs($this->first);
 
     $this->post('/account/switch', ['login' => 'root', 'password' => 'Root-1234'])
-        ->assertSessionHasErrors(['login' => 'ログインIDまたはパスワードが正しくありません。']);
+        ->assertSessionHasErrors(['login' => LoginController::EMPLOYEE_FAILED]);
     $this->post('/account/switch', ['login' => 'left', 'password' => 'Left-1234'])
         ->assertSessionHasErrors(['login' => 'このアカウントではログインできません。']);
 

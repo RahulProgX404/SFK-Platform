@@ -222,3 +222,10 @@ Details: [sfk-platform/docs/roadmap.md](sfk-platform/docs/roadmap.md).
 | [sfk-platform/docs/adr/](sfk-platform/docs/adr/)             | Architecture decision records                                                   |
 | [sfk-platform/AGENTS.md](sfk-platform/AGENTS.md)             | Coding rules for developers and AI assistants                                   |
 | `SYSTEM_BRAIN/` (local)                                      | Old-system knowledge base; start with `00_README.md` or `18_BEGINNER_GUIDE.pdf` |
+
+<!--
+
+
+
+
+ -->

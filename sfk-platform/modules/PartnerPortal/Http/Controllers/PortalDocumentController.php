@@ -8,7 +8,9 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Modules\PartnerPortal\Application\AccessLog;
 use Modules\PartnerPortal\Application\DocumentPdf;
+use Modules\PartnerPortal\Application\PartnerNotifier;
 use Modules\PartnerPortal\Application\PortalData;
+use Modules\PartnerPortal\Domain\PartnerNotificationKind;
 use Modules\PartnerPortal\Http\Controllers\Concerns\ReadsPortalRequest;
 use Modules\PartnerPortal\Models\PartnerAccessLog;
 use Symfony\Component\HttpFoundation\HeaderUtils;
@@ -27,8 +29,10 @@ final class PortalDocumentController
     public function deliveryNote(Request $request, int $note): Response
     {
         $partner = $this->customer($request);
-        $file = $this->pdf->deliveryNote($partner, $this->data->deliveryNote($partner, $note));
+        $record = $this->data->deliveryNote($partner, $note);
+        $file = $this->pdf->deliveryNote($partner, $record);
         AccessLog::record($this->account($request), PartnerAccessLog::DOWNLOAD, $file['name']);
+        PartnerNotifier::markDocumentRead($this->account($request), PartnerNotificationKind::DeliveryNote, $record->id);
 
         return self::pdf($file);
     }
@@ -39,6 +43,7 @@ final class PortalDocumentController
         $record = $this->data->invoice($partner, $invoice);
         $file = $this->pdf->invoice($partner, $record, $this->data->payment($partner, $record));
         AccessLog::record($this->account($request), PartnerAccessLog::DOWNLOAD, $file['name']);
+        PartnerNotifier::markDocumentRead($this->account($request), PartnerNotificationKind::Invoice, $record->id);
 
         return self::pdf($file);
     }

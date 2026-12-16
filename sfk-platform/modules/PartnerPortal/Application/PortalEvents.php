@@ -44,7 +44,7 @@ final class PortalEvents
                 '納品書 No.'.$note->number.' を発行しました',
                 trim(($note->sold_on !== null ? '納品日 '.$note->sold_on->format('Y/m/d').'　' : '').($total > 0 ? '合計 ¥'.number_format($total) : '')),
                 route('partner.delivery-notes.show', $note->id),
-                'delivery_note:'.$note->id,
+                PartnerNotificationKind::DeliveryNote->documentKey($note->id),
             );
         });
     }
@@ -63,7 +63,7 @@ final class PortalEvents
                 '請求書 No.'.$invoice->number.' を発行しました',
                 trim(($invoice->invoiced_on !== null ? '請求日 '.$invoice->invoiced_on->format('Y/m/d').'　' : '').'今回御請求額 ¥'.number_format((int) $invoice->billed_total)),
                 route('partner.invoices.show', $invoice->id),
-                'invoice:'.$invoice->id,
+                PartnerNotificationKind::Invoice->documentKey($invoice->id),
             );
         });
     }

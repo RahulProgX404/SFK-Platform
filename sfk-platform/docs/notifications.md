@@ -44,8 +44,9 @@ the commit (`SystemNotificationMail`, to the 連絡用メールアドレス, els
 | `production.accident-report.created` | 14: 事故報告 | a new 事故報告 | administrators + 営業関係者 | APP_14 (legacy review switched off) |
 | `hr.alcohol-check.detected` | 18: 酒気帯び運転の有無: 有 | a check saved with 有 for 運転前 / 運転後 that was not 有 before | administrators | BR-HR-04 |
 | `orders.order.due` | 04: 納期が近い受注 | every morning: 納期 today or on the next weekday, ステータス not 発送完了 — once per job and 納期 | 担当者, else 作成者 | APP_04 (new) |
-| `core.login.locked` | ログインのロック | an account (管理者 / 従業員 or 取引先ポータル) is locked after 3 wrong passwords in a row | administrators | docs/login.md |
-| `partner-portal.message` | 取引先ポータル: メッセージ | a 取引先 writes in its chat on the 取引先ポータル — once until an administrator reads the chat | administrators | PP-05 (docs/partner-portal.md) |
+| `core.login.locked` | ログインのロック | an account (管理者 / 従業員 or 取引先ポータル) is locked after 3 (取引先ポータル: 5) wrong passwords in a row | administrators | docs/login.md |
+| `partner-portal.message` | 取引先ポータル: メッセージ | a 取引先 writes in its chat on the 取引先ポータル — once until someone of the company reads the chat | administrators (not the 担当者 written to) | PP-05 (docs/partner-portal.md) |
+| `partner-portal.message.staff` | 取引先ポータル: 担当取引先からのメッセージ | a 取引先 writes to its 自社担当者 (one by name, or all of them) — once until someone of the company reads the chat | the 担当者 written to | PP-05, user 2026-12-15 |
 
 The last three kinds and the daily 納期 reminder are new (the legacy system had no notification for them).
 

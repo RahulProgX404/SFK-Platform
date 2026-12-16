@@ -1,6 +1,7 @@
 @extends('partner-portal::layout')
 
 @php
+    /** @var array<int, true> $unread published since the account last looked (user 2026-12-15) */
     /** @var \Illuminate\Contracts\Pagination\LengthAwarePaginator<int, \Modules\Sales\Models\Invoice> $invoices */
     /** @var \Modules\PartnerPortal\Application\PortalData $data */
     /** @var bool $payments the payment columns and tabs (hidden for now, PortalFeatures::invoicePaymentsShown()) */
@@ -38,7 +39,11 @@
         </div>
 
         @if ($invoices->isEmpty())
-            <p class="pp-empty">該当する請求書はありません。</p>
+            @if (filled($month ?? null) || ($filter ?? 'all') !== 'all')
+            <x-core::empty-state class="pp-empty" title="条件に合う請求書はありません" why="選んだ月・区分に当てはまる請求書が見つかりませんでした。" action="すべての請求書を表示" :href="route('partner.invoices')" />
+        @else
+            <x-core::empty-state class="pp-empty" title="請求書はまだありません" why="請求書が発行されると、ここに表示され、PDFで保存・印刷できます。" action="メッセージで問い合わせる" :href="route('partner.messages')" />
+        @endif
         @else
             <div class="pp-table-wrap">
                 <table class="pp-table">
@@ -61,7 +66,7 @@
                         @foreach ($invoices as $invoice)
                             @php($payment = $data->payment($partner, $invoice))
                             <tr class="is-link" data-href="{{ route('partner.invoices.show', $invoice->id) }}">
-                                <td class="pp-num"><a href="{{ route('partner.invoices.show', $invoice->id) }}">{{ $invoice->number }}</a></td>
+                                <td class="pp-num"><a href="{{ route('partner.invoices.show', $invoice->id) }}">{{ $invoice->number }}</a>@if (isset($unread[$invoice->id])) <span class="pp-badge is-info">未読</span>@endif</td>
                                 <td class="pp-num">{{ $invoice->invoiced_on?->format('Y/m/d') }}</td>
                                 <td class="is-num">¥{{ number_format($invoice->purchaseTotal()) }}</td>
                                 <td class="is-num">¥{{ number_format($payment['billed']) }}</td>

@@ -515,7 +515,7 @@ final class Conversations
             'archived' => $me->archived_at = $on ? now() : null,
             'favorite' => $me->favorite_at = $on ? now() : null,
             'muted' => $me->muted_until = self::muteUntil($value),
-            'level' => $me->notification_level = NotificationLevel::tryFrom((string) $value) ?? throw ValidationException::withMessages(['value' => '通知の設定が正しくありません。']),
+            'level' => $me->notification_level = NotificationLevel::tryFrom((string) $value) ?? throw ValidationException::withMessages(['value' => '通知の設定を選べませんでした。一覧から選び直してください。']),
             'hidden' => $this->hide($me, $conversation),
             default => throw ValidationException::withMessages(['state' => '不明な操作です。']),
         };

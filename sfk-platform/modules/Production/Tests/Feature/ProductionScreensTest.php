@@ -779,7 +779,7 @@ it('adds, edits, moves, copies and deletes schedules on the board, a 注番 fill
         '注番が未入力の場合は部数を入力してください' => ['quantity' => ''],
         '部数は数字で入力してください' => ['quantity' => '千枚'],
         'そのラインは存在しません。' => ['line' => 'K99999'],
-        '日付の形式が正しくありません。' => ['date' => '2026-02-30'],
+        '日付の形式が正しくありません。2026-01-31 のように年-月-日で指定してください。' => ['date' => '2026-02-30'],
         '注番は数字のみ、7桁以内で入力してください' => ['orderNumber' => '12345678'],
         '注番「sfk-0009999」に一致するレコードが06. 売上入力に見つかりません。' => ['orderNumber' => 'sfk-0009999'],
         '備考は10件までです' => ['notes' => array_fill(0, 11, '注')],
@@ -795,7 +795,7 @@ it('adds, edits, moves, copies and deletes schedules on the board, a 注番 fill
     expect(array_column($week['items'], 'productName'))->toBe(['長3封筒 クラフト', 'テスト封筒', '試作封筒'])
         ->and($week['items'][2])->toMatchArray(['id' => (string) $legacy->id, 'date' => '2026-10-23', 'line' => 'K00002', 'quantity' => '300', 'notes' => ['X6767　トッパン']])
         ->and($board->scheduleItems('2026-10-26', '2026-10-31')['items'])->toBe([])
-        ->and($board->scheduleItems('2026-01-01', '2026-12-31'))->toBe(['ok' => false, 'error' => '日付の形式が正しくありません。'])
+        ->and($board->scheduleItems('2026-01-01', '2026-12-31'))->toBe(['ok' => false, 'error' => '日付の形式が正しくありません。2026-01-31 のように年-月-日で指定してください。'])
         // the 会社カレンダー's marked days (the board closes Sundays itself)
         ->and($board->scheduleCalendar('2026-10-01', '2026-10-31'))->toBe(['ok' => true, 'days' => ['2026-10-12' => 'NATIONAL_HOLIDAY']]);
 

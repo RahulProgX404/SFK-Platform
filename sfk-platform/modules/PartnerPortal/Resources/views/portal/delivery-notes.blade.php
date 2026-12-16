@@ -1,6 +1,7 @@
 @extends('partner-portal::layout')
 
 @php
+    /** @var array<int, true> $unread published since the account last looked (user 2026-12-15) */
     /** @var \Illuminate\Contracts\Pagination\LengthAwarePaginator<int, \Modules\Sales\Models\DeliveryNote> $notes */
 @endphp
 
@@ -29,8 +30,13 @@
         </form>
 
         <div data-live-part="results">
+        @include('partner-portal::portal.partials.search-fix')
         @if ($notes->isEmpty())
-            <p class="pp-empty">該当する納品書はありません。</p>
+            @if (filled($search ?? null) || filled($month ?? null))
+                <x-core::empty-state class="pp-empty" title="条件に合う納品書はありません" why="{{ filled($search ?? null) ? '「'.$search.'」' : '' }}{{ filled($month ?? null) ? $month.'の' : '' }}納品書が見つかりませんでした。検索の言葉を短くするか（品名の一部など）、月の指定を外してください。" action="条件をクリア" :href="route('partner.delivery-notes')" />
+            @else
+                <x-core::empty-state class="pp-empty" title="納品書はまだありません" why="納品書が発行されると、ここに表示され、PDFで保存・印刷できます。" action="メッセージで問い合わせる" :href="route('partner.messages')" />
+            @endif
         @else
             <div class="pp-table-wrap">
                 <table class="pp-table">
@@ -48,7 +54,7 @@
                     <tbody>
                         @foreach ($notes as $note)
                             <tr class="is-link" data-href="{{ route('partner.delivery-notes.show', $note->id) }}">
-                                <td class="pp-num"><a href="{{ route('partner.delivery-notes.show', $note->id) }}">{{ $note->number }}</a></td>
+                                <td class="pp-num"><a href="{{ route('partner.delivery-notes.show', $note->id) }}">{{ $note->number }}</a>@if (isset($unread[$note->id])) <span class="pp-badge is-info">未読</span>@endif</td>
                                 <td class="pp-num">{{ $note->sold_on?->format('Y/m/d') }}</td>
                                 <td class="is-num">{{ number_format((int) $note->getAttribute('lines_count')) }}</td>
                                 <td class="is-num">¥{{ number_format((int) $note->subtotal) }}</td>

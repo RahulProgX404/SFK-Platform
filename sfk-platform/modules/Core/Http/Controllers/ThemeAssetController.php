@@ -7,6 +7,7 @@ namespace Modules\Core\Http\Controllers;
 use Illuminate\Http\Response;
 use Modules\Core\Filament\Support\FilamentStylesheet;
 use Modules\Core\Filament\Support\ThemeAssets;
+use Modules\Core\Http\StateAssets;
 
 /**
  * The panels' stylesheet and script (ThemeAssets) and Filament's stylesheet (FilamentStylesheet): the URL carries the
@@ -28,6 +29,12 @@ final class ThemeAssetController
     public function filament(): Response
     {
         return self::asset(FilamentStylesheet::bundle()['css'], 'text/css');
+    }
+
+    /** The states of every screen (StateAssets): states.js / states.css. */
+    public function states(string $file): Response
+    {
+        return self::asset((string) file_get_contents(StateAssets::path($file)), str_ends_with($file, '.css') ? 'text/css' : 'application/javascript');
     }
 
     private static function asset(string $body, string $type): Response

@@ -31,6 +31,15 @@ enum PartnerNotificationKind: string
         };
     }
 
+    /**
+     * The once key of the 通知 that a document was published (納品書 / 請求書): the document stays 未読 for the account
+     * while that 通知 is unread (user 2026-12-15, PartnerNotifier::unreadByKind()).
+     */
+    public function documentKey(int $id): string
+    {
+        return $this->value.':'.$id;
+    }
+
     /** Only for accounts that see 請求・支払 (PartnerAccount::can_view_billing). */
     public function isBilling(): bool
     {

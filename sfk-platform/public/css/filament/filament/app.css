@@ -486,6 +486,7 @@
         padding: 5px 9px;
         position: relative;
     }
+
     .tippy-box[data-theme~="light"] {
         color: #26323d;
         background-color: #fff;

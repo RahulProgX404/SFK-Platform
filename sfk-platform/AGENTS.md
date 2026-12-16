@@ -95,8 +95,11 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
   the apps (Core `AppPages\AppSidebarState`, a body-start script before Alpine reads Filament's stored state). The sidebar
   follows `../sidebar.png` (bug.md 2026-11-07): a grey column (`--sfk-sidebar`), the dashboard name with ≡ (closes it) at
   the right, quiet section names (⌄ only on hover / when closed) with a hairline between sections, dark icon + label
-  rows, the open screen a white raised card with a blue bar on its left edge and dark text. While the
-  server works, three dots move over a transparent blur (no text). Style new parts only with the `--sfk-*` tokens at the
+  rows, the open screen a white raised card with a blue bar on its left edge and dark text. While the server works (user 2026-12-16, the 10 states, `docs/ux-states.md`): the frame at once, only the data after the
+  answer — a page change draws the next screen's frame on the click (as last seen in the tab, data as bars; the drawn skeleton
+  the first time), a list / dashboard update keeps its frame with the data as bars, a server dialog opens its window at once,
+  a pressed button shows its busy label (保存中…); never a full-screen overlay. Closing a dialog never draws the page again
+  (`Core\Livewire\QuietModalClose`); mark texts that are data but not figures with `data-sfk-data` if Core's rule misses them. Style new parts only with the `--sfk-*` tokens at the
   top of `core::filament.design` (ui-refine.md, 2026-11; sizes of `../index-ref.png`): type (`--sfk-fs-title` 18px,
   `-heading` 16, `-body` 14, `-label` 14 for labels / table headers / buttons / tabs / navigation, `-small` 13, `-badge` 12,
   `-figure` 18; nothing above 22px;
@@ -249,8 +252,8 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
     (override for related data, e.g. users of a ユーザー選択); versions are written by the App create/edit pages;
   - the create page lists `duplicateExcludedFields()` (auto-numbered codes, attachments, legacy ids) and adds related
     data in `mutateDuplicateData()` for レコードを再利用する; the view page may give `historyLabels()`;
-  - related-record sections of a record (e.g. 見積履歴 / 納品履歴 / 請求履歴) stay empty when there are no records —
-    never a message such as 「関連するレコードはありません。」;
+  - related-record sections of a record (e.g. 見積履歴 / 納品履歴 / 請求履歴) without records say why in one quiet line
+    with one next step (user 2026-12-16, Core `<x-core::empty-state compact>`; replaces the earlier blank rule);
   - user names in lists and records use `Modules\Core\Filament\Support\UserPopup` (`->html()`, list cells
     `->disabledClick()`; the user of a belongs-to relation: `->state(UserPopup::of('creator'))`) for the ユーザー情報
     popup; 印刷する (print view) needs nothing per app;
@@ -307,9 +310,10 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
   never impersonation; an account this device keeps signed in (ログインしたままにする) switches with one tap, proved by
   its own remember token + password digest from the encrypted `DeviceAccounts` cookie (cleared at ログアウト), never by
   an id the page sends. ユーザー管理 keeps ログインIDs unique among 管理者 / 従業員.
-  3 wrong passwords in a row lock an account (Core `LoginLock`, user 2026-12-09) — the employee login, the
-  /partner login and the password check of アカウントの切り替え count; only an administrator unlocks it on its page (ユーザー管理 / the 取引先's
-  取引先ポータル tab); スーパー管理者 are never locked.
+  3 wrong passwords in a row lock an account (Core `LoginLock`, user 2026-12-09) — the employee login and the
+  password check of アカウントの切り替え count; the /partner login allows 5 (user 2026-12-15, `PortalAuthController::MAX_FAILURES`:
+  each wrong try says how many are left, the lock says to contact the company, unknown / stopped addresses answer the
+  same); only an administrator unlocks it on its page (ユーザー管理 / the 取引先's 取引先ポータル tab); スーパー管理者 are never locked.
 - 行先掲示板 (HumanResources `ActivityBoardPage`, /erp/schedule, user 2026-12-03): the whiteboard of who is out of
   the company — 外出予定 (氏名, 理由, 外出時刻, 戻り予定 + 戻り日付 — both required, 状況 `OutingStatus`, 帰社), always entered for today
   (no 日付 / 直帰 in the form; a trip shows every day until 戻り日付) — and below it 休暇・勤怠予定 of 今日 / 明日 / 今後の予定
@@ -328,26 +332,33 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
   利用可能なダッシュボード are for administrators (user's decision, 2026-11).
 - /portal (user 2026-12-08): only the greeting (with a button per dashboard) and ONE お知らせ section — a list of
   `Core\Models\PortalNotice` (重要 / 固定 / 掲載開始・終了, read through `PortalNotices::visible()`, ReferenceCache),
-  edited by administrators in 共通管理 → 会社設定 → お知らせ (`PortalNoticeResource`). No other cards there. 公開先 (user
+  edited by administrators in 共通管理 → 会社設定 → お知らせ (`PortalNoticeResource`). No other cards there. Seen, not read
+  (user 2026-12-15): a pointing hand (`core::partials.tap-hand`) taps the first dashboard's button; 重要 お知らせ are
+  always highlighted (red ground, bar, beacon), NEW ones green — by animation only, no hand in お知らせ. 公開先 (user
   2026-12-10, `PortalNoticeAudience`): 社内 = /portal only, 取引先 = the 取引先ポータル's お知らせ only, 全員 = both; at
   掲載開始 `PortalNoticePublisher` tells its 公開先 once (staff 通知 `core.portal-notice`; 取引先 via `alsoTell()`).
 - 取引先ポータル (PartnerPortal module, `docs/partner-portal.md`, user 2026-12-08): customers / suppliers sign in at
   `/partner` with `partner_accounts` (guard `partner`) — never `users`, never a Filament panel. Every portal read is
   narrowed to the signed-in 取引先 (`PortalData`; another 取引先's id = 404), shows only published 納品書 / 請求書
   (送付 未送済 / 済, PP-02) and money only to accounts with 請求・支払情報を表示 (PP-07). One chat per 取引先, answered by
-  any administrator from /erp → 取引先ポータル (PP-05). Portal 通知 go through `PartnerNotifier` with once-keys; staff
+  any administrator from /erp → 取引先ポータル and by the 取引先's 自社担当者 (`partner_staff`, user 2026-12-15): the 取引先
+  writes to one 担当者 or to all of them (宛先), a 担当者 sees only the chats of their own 取引先 (`PartnerStaff`,
+  `PartnerMessaging::staffMayAnswer()` on every open / reply / file) through 取引先メッセージ (PP-05). Portal 通知 go through `PartnerNotifier` with once-keys; staff
   通知 through Core `Notifier`. Real time = `PortalPulse` (session-less, signed, cache only). Accounts are added by administrators on the 取引先's page
   (tab 取引先ポータル, Core `RecordActions` + `RecordTabs`) with a first password the person must replace at the first
-  sign-in, or by the 取引先 itself at はじめてご利用の方 (PP-14, user 2026-12-11: 取引先コード + a recent 請求書 /
-  payment of the company — the first account only — or a 初回ログインコード issued on the 取引先's page; then a 6-digit
-  確認番号 to the e-mail address and the password; failures slowed down, never locked, never saying which entry was
+  sign-in, or by the 取引先 itself at 新規登録 (PP-14, user 2026-12-11/12: 取引先コード + the 請求書番号 of any of its 請求書 since 2026-01 + its 今回御買上額（税抜）; 3 wrong in a row lock the 取引先's 新規登録 until an administrator unlocks it on the 取引先's page —
+  the first account only; since 2026-12-12 /partner/start opens that 請求書 form at once, no お支払い / 初回ログインコード (removed, also on the staff side; later people get an account from an administrator); then a 6-digit
+  確認番号 to the e-mail address and the password; never saying which entry was
   wrong; administrators told) — no invitations or e-mailed resets. A browser is signed in to one side at a time (user 2026-12-10): /login
   and /partner/login are closed while the other side is signed in (Core `SignInSides`, `SignedOutElsewhere`); the
   portal's return address is its own session key, never `url.intended`. お知らせ are 未読 per account until opened
   (`NoticeFeed`, `partner_notice_reads`): the tab shows the count (メッセージ too, `PartnerMessaging::unreadByPartner`) and a
   sign-in with one opens /partner/notices. ホーム is kept simple for every age (PP-13, user 2026-12-11): the company's
-  name, the latest 10 お知らせ as links (2/3) and big buttons メッセージ / 納品書 / 請求書 (1/3) — no figures; 取引明細 is gone, 注文状況 hidden
-  (`PortalFeatures::ordersShown()`), and no person's name of the 取引先 is shown anywhere. Its pages use their own
+  name, the latest 10 お知らせ as links (2/3, 未読 ones highlighted) and big buttons メッセージ / 納品書 / 請求書 (1/3) with the
+  number of new messages / documents (a document is 未読 while its 通知 is, user 2026-12-15) — no other figures; 取引明細 is gone, 注文状況 hidden
+  (`PortalFeatures::ordersShown()`), and no person's name of the 取引先 is shown anywhere. Understood by looking (user
+  2026-12-15): the buttons' pictures act out their pages, the eye is always drawn to お知らせ (glow, megaphone, the hand on
+  the first 未読 — none while only messages / 通知 / documents are new; first on tablets and phones); chats on both sides show 「ここから未読」 and 既読 as a messenger. Its pages use their own
   static stylesheet / script (`Resources/assets`), not the Filament theme.
 - The home of a dashboard (/erp, Core `PortalPage`; bug.md 2026-11-05, `../design_ref/Dashboard.png`) is the dashboard:
   ダッシュボード with 全体 | 個人 (page filter `scope`), the period (date button → page filters `from` / `to`) and
@@ -411,6 +422,13 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
   アプリ → check; ⚙ of a space in the アプリ panel opens it with `?space=<id>`), アクセス権 in its own dialog. Members are
   employees by name and the employees of the space's 従業員カテゴリ, now and later (`SpaceMembership` — call `syncUser()`
   after changing a user's categories or type outside `UserAccountService`).
+- The 10 states of every screen (user 2026-12-16, `docs/ux-states.md`) are Core, one shared part each — use them, never a
+  copy: empty = `<x-core::empty-state>` (why + one action; app lists get it from `ListEmptyState`); errors = Core
+  `Failures` / `FailureKind` (Japanese error pages in `Resources/error-views`, Livewire failures as `sfkError` JSON with
+  the 参照番号 of `X-Sfk-Ref`, never a stack trace); no results = `SearchCorrection` (lists, 取引先ポータル, アプリ panel);
+  success = `Filament\Support\Done` (done · safe · next); loading, offline (saves held until the user resends them),
+  slow network, session warning / drafts (localStorage per user, cleared at ログアウト) and validation focus = Core
+  `states.js` / `states.css` (`StateAssets::headTags()`, on every panel, the login and the portal).
 - Never write the word for the old product anywhere; call it 旧システム in the UI and "legacy system" in English.
 - Cite the SYSTEM_BRAIN rule id in tests/docblocks when implementing a rule.
 

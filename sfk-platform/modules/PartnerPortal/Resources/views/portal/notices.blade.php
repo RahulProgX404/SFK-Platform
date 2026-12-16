@@ -23,15 +23,14 @@
 
     <section class="pp-card">
         @if ($notices->isEmpty())
-            <p class="pp-empty">お知らせはありません。</p>
+            <x-core::empty-state class="pp-empty" title="お知らせはまだありません" why="当社からのお知らせが掲載されると、ここに表示されます。" action="ホームへ戻る" :href="route('partner.home')" />
         @else
             <ul class="pp-list">
                 @foreach ($notices as $notice)
                     <li>
                         <a href="{{ $notice->url() }}" @class(['pp-row', 'is-important' => $notice->isImportant, 'is-unread' => $notice->isUnread])>
                             <span class="pp-row-main">
-                                <strong>@if ($notice->isImportant)【重要】@endif{{ $notice->title }}</strong>
-                                @if ($notice->isUnread)<span class="pp-badge is-info">未読</span>@endif
+                                <strong>@if ($notice->isUnread)<span class="pp-row-new">未読</span>@endif @if ($notice->isImportant)【重要】@endif{{ $notice->title }}</strong>
                             </span>
                             <span class="pp-row-side">{{ $notice->publishedAt->format('Y/m/d') }}</span>
                         </a>

@@ -6,7 +6,6 @@ namespace Modules\Core\Filament\AppPages\Concerns\Lists;
 
 use App\Models\User;
 use Carbon\CarbonImmutable;
-use Filament\Notifications\Notification;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -17,6 +16,7 @@ use Modules\Core\Application\Filters\RecordFilterQuery;
 use Modules\Core\Application\Views\ListViewInvalid;
 use Modules\Core\Application\Views\ListViewService;
 use Modules\Core\Domain\Filters\RecordFilter;
+use Modules\Core\Filament\Support\Done;
 
 /**
  * 絞り込む of an app list (core::filament.app-filter): 適用 filters for the session, 保存 (administrators) stores a
@@ -126,7 +126,7 @@ trait ListFilters
         $this->appFilter = null;
         $this->resetTable();
 
-        Notification::make()->title('一覧を保存しました')->success()->send();
+        Done::make('一覧を保存しました', '保存が完了し、この一覧を開く全員に反映されます。', '一覧のタブから切り替えて確認できます。')->send();
 
         return null;
     }

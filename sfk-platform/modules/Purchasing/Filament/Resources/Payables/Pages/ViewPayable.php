@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Modules\Purchasing\Filament\Resources\Payables\Pages;
 
 use Filament\Actions\Action;
-use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Modules\Core\Filament\AppPages\AppViewRecord;
+use Modules\Core\Filament\Support\Done;
 use Modules\Purchasing\Application\Payables\PayableLedger;
 use Modules\Purchasing\Domain\PurchasingFields;
 use Modules\Purchasing\Filament\Resources\Payables\PayableResource;
@@ -48,7 +48,7 @@ final class ViewPayable extends AppViewRecord
             ->visible(fn (): bool => PayableResource::canEdit($this->record) && $this->isAppAdministrator())
             ->action(function (): void {
                 app(PayableLedger::class)->refresh($this->record->supplier_id);
-                Notification::make()->success()->title('再集計しました')->send();
+                Done::make('再集計しました', '元のレコードから計算し直し、最新の金額にしました。')->send();
 
                 $fresh = PayableMonth::query()->find($this->record->getKey());
                 $this->redirect($fresh !== null ? PayableResource::getUrl('view', ['record' => $fresh]) : PayableResource::getUrl('index'));

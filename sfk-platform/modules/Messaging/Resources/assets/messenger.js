@@ -100,6 +100,7 @@
             loadingChat: false,
             loadingOlder: false,
             unreadMarker: null,
+            unreadCount: 0,
             atBottom: true,
             newBelow: 0,
             flashId: null,
@@ -472,6 +473,7 @@
                 this.showChatScreen();
                 const item = this.conversations.find((c) => c.id === id);
                 this.unreadMarker = null;
+                this.unreadCount = 0;
                 const firstUnread = item && item.unread > 0 ? item.unread : 0;
                 try {
                     const data = await this.api('GET', `/conversations/${id}` + (around ? `?around=${around}` : ''));
@@ -486,6 +488,7 @@
                     if (firstUnread > 0 && !around) {
                         const others = this.messages.filter((m) => m.user !== this.me.id && m.type !== 'system');
                         this.unreadMarker = others.length >= firstUnread ? others[others.length - firstUnread].id : null;
+                        this.unreadCount = this.unreadMarker ? firstUnread : 0;
                     }
                     if (item) { item.unread = 0; item.mention = false; }
                     this.badge();
@@ -552,7 +555,9 @@
                     if (this.unreadMarker && m.id === this.unreadMarker) { out.push({ key: 'unread', kind: 'unread' }); prev = null; }
                     const system = m.type === 'system';
                     const start = !prev || prev.user !== m.user || prev.type === 'system' || (d - new Date(prev.at)) > 5 * 60000;
-                    out.push({ key: m.cid ? 'c' + m.cid : 'm' + m.id, kind: system ? 'system' : 'msg', m, mine: m.user === this.me.id, start });
+                    // 未読 (user 2026-12-15, as in a messenger): the others' messages from the marker on stay marked while the chat is open
+                    const unread = !!this.unreadMarker && !!m.id && m.id >= this.unreadMarker && m.user !== this.me.id && !system;
+                    out.push({ key: m.cid ? 'c' + m.cid : 'm' + m.id, kind: system ? 'system' : 'msg', m, mine: m.user === this.me.id, start, unread });
                     prev = m;
                 }
                 return out;
@@ -789,6 +794,12 @@
                     const fromOthers = data.messages.filter((m) => m.user !== this.me.id).length;
                     if (added > 0) {
                         if (wasBottom) { this.scrollToBottom(); this.markReadSoon(); } else { this.newBelow += fromOthers; }
+                        // arrived while reading further up: they are 未読 until seen — the line goes before the first of them
+                        if (!wasBottom && fromOthers > 0) {
+                            const first = data.messages.filter((m) => m.user !== this.me.id && m.type !== 'system' && m.id).map((m) => m.id);
+                            if (!this.unreadMarker && first.length) { this.unreadMarker = Math.min(...first); }
+                            this.unreadCount += fromOthers;
+                        }
                         if (fromOthers > 0 && this.prefs.sound && document.visibilityState !== 'visible') { window.sfkMessagingSound?.(); }
                     }
                 } catch (e) {

@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\HtmlString;
 use Modules\Core\Application\Records\RecordDeletion;
 use Modules\Core\Filament\Support\DeleteImpact;
+use Modules\Core\Filament\Support\Done;
 
 /**
  * 「…」 → 一括削除 / 選択したレコードを削除 of an app list: asked twice (what goes with the records, then that it
@@ -205,9 +206,11 @@ trait BulkDeletion
         $this->cancelInlineEdit();
         $this->resetPage($this->getTablePaginationPageName());
 
-        Notification::make()->title($deleted.'件のレコードを削除しました')
-            ->body($skipped > 0 ? $skipped.'件のレコードは削除しませんでした' : null)
-            ->success()->send();
+        Done::make(
+            $deleted.'件のレコードを削除しました',
+            '削除は完了し、一覧から取り除きました。'.($skipped > 0 ? 'ほかの'.$skipped.'件は削除せずに残しています。' : ''),
+            $kept !== [] ? '削除できなかったレコードは、下のお知らせで理由を確認してください。' : null,
+        )->send();
         if ($kept !== []) {
             Notification::make()->danger()->persistent()
                 ->title(count($kept).'件のレコードは他のレコードで使われているため削除できませんでした')

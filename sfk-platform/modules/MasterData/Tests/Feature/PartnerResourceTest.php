@@ -1162,7 +1162,7 @@ it('takes コメント with 宛先 on the record and notifies them, 作成者 an
     Livewire::test(ViewPartner::class, ['record' => $partner->getRouteKey()])
         ->assertSeeInOrder(['コメント', '変更履歴'])
         ->assertSee('書き込む')
-        ->assertSee('コメントはありません。')
+        ->assertSee('コメントはまだありません')
         ->call('postComment')
         ->assertHasErrors(['commentData.body' => 'required'])
         ->set('commentData.mentions', [(string) $addressee->id])
@@ -1204,7 +1204,7 @@ it('takes コメント with 宛先 on the record and notifies them, 作成者 an
     Livewire::test(ViewPartner::class, ['record' => $partner->getRouteKey()])
         ->assertActionVisible('deleteComment', ['comment' => $comment->id])
         ->callAction('deleteComment', arguments: ['comment' => $comment->id])
-        ->assertSee('コメントはありません。');
+        ->assertSee('コメントはまだありません');
     expect(RecordComment::query()->count())->toBe(0);
 });
 

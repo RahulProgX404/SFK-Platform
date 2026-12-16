@@ -30,8 +30,13 @@
         </form>
 
         <div data-live-part="results">
+        @include('partner-portal::portal.partials.search-fix')
         @if ($purchases->isEmpty())
-            <p class="pp-empty">該当する納品実績はありません。</p>
+            @if (filled($search ?? null) || filled($month ?? null))
+                <x-core::empty-state class="pp-empty" title="条件に合う納品実績はありません" why="{{ filled($search ?? null) ? '「'.$search.'」' : '' }}{{ filled($month ?? null) ? $month.'の' : '' }}納品実績が見つかりませんでした。検索の言葉を短くするか（品名の一部など）、月の指定を外してください。" action="条件をクリア" :href="route('partner.purchases')" />
+            @else
+                <x-core::empty-state class="pp-empty" title="納品実績はまだありません" why="当社への納品が記録されると、ここに表示されます。" action="メッセージで問い合わせる" :href="route('partner.messages')" />
+            @endif
         @else
             <div class="pp-table-wrap">
                 <table class="pp-table">

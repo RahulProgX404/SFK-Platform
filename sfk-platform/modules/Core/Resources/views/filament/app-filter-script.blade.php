@@ -7,69 +7,8 @@
     - sfkListScrollbar: the list's horizontal scroll bar at the bottom of the screen (core::filament.app-list-scrollbar).
 --}}
 <script>
-    /*
-     * Loading, shown once the server takes longer than a moment so quick updates do not flicker:
-     * - on an app list with no dialog open (search, 並び替え, paging, tabs, 絞り込む …): the table shows placeholder rows
-     *   (.sfk-table-loading, core::filament.design) — its first load does too, in place of Filament's spinner;
-     * - everywhere else (saving, dialogs, the next page loading): three dots moving in a wave over a transparent blur.
-     */
-    (() => {
-        let bar = null
-        let running = 0
-        let timer = null
-        let tables = []
-        const listTables = () => document.querySelector('.fi-modal.fi-modal-open')
-            ? []
-            : [...document.querySelectorAll('.sfk-app-page-list .fi-ta-content-ctn')].filter((table) => table.querySelector('thead'))
-        const element = () => {
-            // SPA navigation replaces the body: a bar of an earlier page is gone from the document
-            if (bar === null || ! bar.isConnected) {
-                bar = document.createElement('div')
-                bar.className = 'sfk-loading'
-                bar.setAttribute('role', 'progressbar')
-                bar.setAttribute('aria-label', '読み込み中')
-                bar.innerHTML = '<span></span><span></span><span></span>'
-                document.body.appendChild(bar)
-            }
-            return bar
-        }
-        const start = (inTable = false) => {
-            running++
-            if (timer !== null) return
-            const found = inTable ? listTables() : []
-            timer = setTimeout(() => {
-                if (found.length > 0) {
-                    tables = found
-                    for (const table of tables) {
-                        // the placeholder rows start under the header row
-                        const head = table.querySelector('thead')
-                        table.style.setProperty('--sfk-thead', (head ? head.offsetHeight : 0) + 'px')
-                        table.classList.add('sfk-table-loading')
-                    }
-                } else {
-                    element().classList.add('is-active')
-                }
-            }, 350)
-        }
-        const done = () => {
-            running = Math.max(0, running - 1)
-            if (running > 0) return
-            clearTimeout(timer)
-            timer = null
-            bar?.classList.remove('is-active')
-            tables.forEach((table) => table.classList.remove('sfk-table-loading'))
-            tables = []
-        }
-        document.addEventListener('livewire:init', () => {
-            Livewire.hook('request', ({ succeed, fail }) => {
-                start(true)
-                succeed(() => done())
-                fail(() => done())
-            })
-        })
-        window.addEventListener('beforeunload', () => { running = 0; start() })
-        window.addEventListener('pageshow', () => { running = 1; done() })
-    })()
+    /* Loading inside an app list (search, 並び替え, paging, 一覧 tabs, 絞り込む): Core states.js keeps the table and draws its
+       data as bars until the answer arrives (user 2026-12-16, "loading: the frame at once"). */
 
     /* App lists: a value cut off with 「…」 shows its whole text on hover (title of the cell). */
     document.addEventListener('mouseover', (event) => {
@@ -436,20 +375,37 @@
             saveError: null,
             wire: null,
             loaded: false,
+            loading: false,
+            pending: null,
 
             init() {
                 this.wire = this.$wire
             },
 
+            /** The fields and choices of the list page, asked once (on hover / focus of 絞り込む, else on opening). */
+            prefetch() {
+                if (! this.loaded && this.pending === null) {
+                    this.pending = this.wire.filterDialog()
+                        .then((config) => { this.config = config; this.loaded = true })
+                        .finally(() => { this.pending = null })
+                }
+
+                return this.pending ?? Promise.resolve()
+            },
+
             async open(state) {
-                // the fields and choices come from the list page on the first opening
+                // the window at once; its rows once the fields are there
+                this.isOpen = true
                 if (! this.loaded) {
-                    this.config = await this.wire.filterDialog()
-                    this.loaded = true
+                    this.loading = true
+                    try {
+                        await this.prefetch()
+                    } finally {
+                        this.loading = false
+                    }
                 }
 
                 this.load(state || {})
-                this.isOpen = true
                 this.$nextTick(() => document.querySelector('.sfk-filter-dialog .sfk-filter-field')?.focus())
             },
 

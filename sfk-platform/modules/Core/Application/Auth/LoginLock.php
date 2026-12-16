@@ -20,6 +20,9 @@ use Modules\Core\Application\Notifications\Notifier;
  * single UPDATE statements without model events: a wrong password changes no cache (the reference cache is bumped only
  * when a user is locked or unlocked, so ユーザー管理 sees it). スーパー管理者 are not locked (their e-mail login keeps the
  * waiting time of the rate limit), so the system always has someone who can unlock.
+ *
+ * The 取引先ポータル allows 5 wrong passwords (user 2026-12-15, PortalAuthController::MAX_FAILURES): the counting methods
+ * take the limit of their login; without it, MAX_FAILURES.
  */
 final class LoginLock
 {
@@ -46,17 +49,17 @@ final class LoginLock
     }
 
     /** Wrong passwords still allowed before the lock (after this failure). */
-    public static function remaining(Model $account): int
+    public static function remaining(Model $account, int $max = self::MAX_FAILURES): int
     {
-        return max(0, self::MAX_FAILURES - (int) $account->getAttribute('failed_login_attempts'));
+        return max(0, $max - (int) $account->getAttribute('failed_login_attempts'));
     }
 
     /**
-     * A wrong password for the account: counts it and locks the account at the third in a row.
+     * A wrong password for the account: counts it and locks the account at the $max-th in a row (the third by default).
      *
      * @return bool whether this failure locked the account
      */
-    public static function recordFailure(Model $account): bool
+    public static function recordFailure(Model $account, int $max = self::MAX_FAILURES): bool
     {
         $query = $account->newQuery()->whereKey($account->getKey());
         $query->clone()->increment('failed_login_attempts');
@@ -64,7 +67,7 @@ final class LoginLock
         $account->setAttribute('failed_login_attempts', $count);
         $account->syncOriginalAttribute('failed_login_attempts');
 
-        if ($count < self::MAX_FAILURES) {
+        if ($count < $max) {
             return false;
         }
 
@@ -104,19 +107,19 @@ final class LoginLock
     }
 
     /** The message after a wrong password: the plain one, with a warning before the last try. */
-    public static function failedMessage(string $message, Model $account): string
+    public static function failedMessage(string $message, Model $account, int $max = self::MAX_FAILURES): string
     {
-        return self::remaining($account) === 1 ? $message.self::LAST_TRY : $message;
+        return self::remaining($account, $max) === 1 ? $message.self::LAST_TRY : $message;
     }
 
     /** Tells the administrators that an account was locked (bell + e-mail per 通知設定), with a link to unlock it. */
-    public static function tellAdministrators(string $who, ?string $url): void
+    public static function tellAdministrators(string $who, ?string $url, int $max = self::MAX_FAILURES): void
     {
         $notifier = app(Notifier::class);
         $notifier->send(
             Notice::make(self::NOTIFICATION)
                 ->title($who.' のログインがロックされました')
-                ->body('パスワードを3回続けて間違えました。本人に確認のうえ、ロックを解除してください。')
+                ->body('パスワードを'.$max.'回続けて間違えました。本人に確認のうえ、ロックを解除してください。')
                 ->url($url)
                 ->openLabel('ロックを解除する'),
             $notifier->administrators(),

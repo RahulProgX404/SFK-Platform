@@ -88,7 +88,7 @@
                             </div>
                         </article>
                     @empty
-                        <p class="sfk-empty">アプリはありません</p>
+                        <x-core::empty-state compact title="この状態のアプリはありません" why="アプリの状態を変えると、ここに移ります。カードをドラッグして移すこともできます。" />
                     @endforelse
                 </div>
             </section>

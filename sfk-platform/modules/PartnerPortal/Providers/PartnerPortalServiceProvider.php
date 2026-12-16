@@ -70,6 +70,14 @@ final class PartnerPortalServiceProvider extends ModuleServiceProvider
             color: 'info',
         ));
 
+        // the 担当者 a 取引先 wrote to (user 2026-12-15): every employee may be one, so not for administrators only
+        $this->app->make(NotificationKinds::class)->register(new NotificationKind(
+            key: PartnerMessaging::STAFF_NOTIFICATION,
+            label: '取引先ポータル: 担当取引先からのメッセージ',
+            icon: Heroicon::OutlinedChatBubbleLeftRight,
+            color: 'info',
+        ));
+
         // はじめてご利用の方: administrators hear of every registration (PP-14)
         $this->app->make(NotificationKinds::class)->register(new NotificationKind(
             key: PartnerRegistration::NOTIFICATION,
@@ -82,15 +90,16 @@ final class PartnerPortalServiceProvider extends ModuleServiceProvider
         ThemeAssets::extend('partner-portal::staff.styles');
 
         // the 取引先's chats under the メッセージ icon of /erp, next to 社内メッセージ (user 2026-12-10): 返信待ち counted
-        // (one cache read), asked again when the staff pulse moves
+        // (one cache read), asked again when the staff pulse moves — administrators every chat, a 担当者 the chats of
+        // their own 取引先 (user 2026-12-15)
         PulseChannels::register('pp', fn (int $userId): string => PortalPulse::staffVersion());
         MessageSources::register(new MessageSource(
             key: 'partners',
             label: '取引先メッセージ',
             icon: Heroicon::OutlinedBuildingStorefront,
-            visibleTo: fn (User $user): bool => PartnerMessaging::staffMayRead($user),
+            visibleTo: fn (User $user): bool => PartnerMessaging::staffMayUseInbox($user),
             url: fn (): string => PartnerPortalPage::getUrl(['tab' => 'messages'], panel: 'erp'),
-            count: fn (User $user): int => PartnerMessaging::awaitingCount(),
+            count: fn (User $user): int => PartnerMessaging::awaitingFor($user),
             pulse: 'pp',
         ));
 

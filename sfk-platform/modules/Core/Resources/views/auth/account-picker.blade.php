@@ -429,7 +429,7 @@
                     .filter((account) => account.id !== current && !shown.has(account.id));
                 matches.forEach((account) => list.append(row(account, false)));
                 if (matches.length === 0) {
-                    status(list, state.query ? '該当するアカウントはありません' : 'アカウントはありません');
+                    status(list, state.query ? '「' + state.query + '」に該当するアカウントはありません。氏名・フリガナ・社員番号の一部で検索してください。' : 'このブラウザで使ったアカウントはまだありません。上の欄に氏名・ログインID・社員番号を入力して探してください。');
                 }
                 more.hidden = state.next === null;
             };

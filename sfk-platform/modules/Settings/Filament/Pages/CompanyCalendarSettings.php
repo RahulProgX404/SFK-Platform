@@ -8,7 +8,6 @@ use App\Models\User;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
-use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Livewire\Attributes\Renderless;
@@ -16,6 +15,7 @@ use Modules\Core\Application\Calendar\CompanyCalendar;
 use Modules\Core\Domain\Calendar\CalendarDayType;
 use Modules\Core\Domain\Calendar\SeedCalendars;
 use Modules\Core\Filament\Calendar\Concerns\ShowsCompanyCalendar;
+use Modules\Core\Filament\Support\Done;
 use Modules\Settings\Filament\Concerns\HasCommonChrome;
 use Modules\Settings\Filament\NavigationGroup;
 use Throwable;
@@ -61,7 +61,7 @@ final class CompanyCalendarSettings extends Page
 
         $day = preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) === 1 ? CarbonImmutable::createFromFormat('!Y-m-d', $date) : null;
         if (! $day instanceof CarbonImmutable || $day->toDateString() !== $date || $day->year < CompanyCalendar::FIRST_YEAR || $day->year > CompanyCalendar::LAST_YEAR) {
-            return '日付の形式が正しくありません。';
+            return '日付の形式が正しくありません。2026-01-31 のように年-月-日で指定してください。';
         }
         $dayType = $type === '' ? null : CalendarDayType::tryFrom($type);
         if ($type !== '' && $dayType === null) {
@@ -94,7 +94,7 @@ final class CompanyCalendarSettings extends Page
                 abort_unless(self::canAccess(), 403);
                 app(CompanyCalendar::class)->importSeed($this->selectedYear());
                 $this->version++;
-                Notification::make()->success()->title('初期データを読み込みました')->send();
+                Done::make('初期データを読み込みました', '既存の休日はそのまま残っています。', 'カレンダーで休日を確認・修正できます。')->send();
             });
     }
 

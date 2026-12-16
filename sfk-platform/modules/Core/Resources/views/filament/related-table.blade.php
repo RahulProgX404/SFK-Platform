@@ -1,7 +1,8 @@
 {{--
     A related-record list on a record page (e.g. 入出庫履歴, 仕入履歴), used as a schema View with the view data
-    title (optional, shown like a field label), columns (key: label), numeric (keys aligned right), rows (key: value) and urls (record link per row, or null).
-    Nothing is shown while there are no rows (no message). The title and the table are one element (`sfk-related`), so
+    title (optional, shown like a field label), columns (key: label), numeric (keys aligned right), rows (key: value) and urls (record link per row, or null),
+    and optionally empty (why / action / href: the empty state of the list). Without rows, a titled list says why it is
+    empty and the next step (user 2026-12-16, the 10 states — replacing the earlier "no message" rule); not in print. The title and the table are one element (`sfk-related`), so
     the record page and the entry form put both on a row of their own, the title over the table.
 --}}
 @once
@@ -57,6 +58,10 @@
             </tbody>
         </table>
     </div>
+@elseif (filled($title ?? null) && ! (isset($this) && ($this->printMode ?? false)))
+    <x-core::empty-state compact
+        :why="$empty['why'] ?? $title.'はまだありません。関連するレコードが登録されると、ここに一覧で表示されます。'"
+        :action="$empty['action'] ?? null" :href="$empty['href'] ?? null" />
 @endif
 </div>
 @endif

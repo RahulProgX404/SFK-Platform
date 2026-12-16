@@ -370,7 +370,7 @@ it('lets 全体 users switch the money to their own; 個人のみ users always s
         ->assertSet('filters.scope', 'overall');
     // the cards follow the page filter
     $personal = [...$period, 'scope' => 'personal'];
-    Livewire::test(StaffSalesCard::class, ['pageFilters' => $personal])->assertSee(['担当した売上', 'この期間の売上はありません。'])->assertDontSee('担当者別売上');
+    Livewire::test(StaffSalesCard::class, ['pageFilters' => $personal])->assertSee(['担当した売上', 'この期間の売上はありません'])->assertDontSee('担当者別売上');
     Livewire::test(RevenueCard::class, ['pageFilters' => $personal])->assertSee(['売上予想', '¥0'])->assertDontSee('¥200,000');
     Livewire::test(RevenueCard::class, ['pageFilters' => [...$period, 'scope' => 'overall']])->assertSee(['売上目標', '¥200,000']);
 
@@ -990,7 +990,7 @@ it('shows the user\'s 50 latest activities on a page of its own, opened from the
     $this->get('/erp')->assertOk()->assertSeeInOrder(['プロフィール', 'アクティビティ', 'ダッシュボード選択'])->assertSee(ActivityPage::getUrl(), false);
 
     // every signed-in user; nothing yet
-    $this->actingAs($this->employee)->get('/erp/activity')->assertOk()->assertSee('まだアクティビティはありません。');
+    $this->actingAs($this->employee)->get('/erp/activity')->assertOk()->assertSee('まだアクティビティはありません');
     auth()->logout();
     $this->get('/erp/activity')->assertRedirect();
 });

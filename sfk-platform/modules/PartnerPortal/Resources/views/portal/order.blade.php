@@ -49,7 +49,7 @@
     <section class="pp-card">
         <header class="pp-card-head"><h2>納品</h2></header>
         @if ($deliveries->isEmpty())
-            <p class="pp-empty">まだ納品はありません。</p>
+            <x-core::empty-state class="pp-empty" compact title="まだ納品はありません" why="このご注文の品物が納品されると、納品日と数量がここに表示されます。" action="ご注文の一覧へ戻る" :href="route('partner.orders')" />
         @else
             <div class="pp-table-wrap">
                 <table class="pp-table">

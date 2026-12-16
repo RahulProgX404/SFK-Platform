@@ -16,6 +16,7 @@ use Modules\Core\Application\Apps\AppActionNotAllowed;
 use Modules\Core\Application\Apps\AppDiscovery;
 use Modules\Core\Application\Apps\AppLifecycle;
 use Modules\Core\Domain\Apps\AppStatus;
+use Modules\Core\Filament\Support\Done;
 use Modules\Core\Models\BusinessApp;
 use Modules\Settings\Filament\Concerns\HasCommonChrome;
 use Modules\Settings\Filament\NavigationGroup;
@@ -117,7 +118,7 @@ final class AppsSettings extends Page
                     self::actorOrFail(),
                 );
 
-                Notification::make()->success()->title('アプリを保存しました')->send();
+                Done::make('アプリを保存しました', '保存が完了し、サイドバーとアプリ一覧に反映しました。')->send();
             });
     }
 

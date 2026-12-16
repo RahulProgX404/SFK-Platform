@@ -10,6 +10,8 @@
     <meta name="color-scheme" content="light">
     <title>{{ $title }} | {{ config('core.system_name') }}</title>
     <link rel="stylesheet" href="{{ \App\Modules\Filament\BasePanelProvider::FONT_STYLESHEET }}">
+    {{-- the states of every screen: offline, errors, slow network, session (Core StateAssets) --}}
+    {!! \Modules\Core\Http\StateAssets::headTags() !!}
     <style>
         :root {
             --sfk-radius: 6px;

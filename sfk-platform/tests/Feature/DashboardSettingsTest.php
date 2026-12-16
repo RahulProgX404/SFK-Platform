@@ -72,7 +72,7 @@ it('creates a space with member employees and apps in the quick-entry wizard (us
         ->assertSet('screen', 'name')
         ->call('next')
         ->assertHasErrors('name')
-        ->assertSee('スペース名は必須です。')
+        ->assertSee('スペース名を入力してください（必須）。')
         ->assertSet('screen', 'name')
         ->set('name', '営業スペース')
         ->call('next')

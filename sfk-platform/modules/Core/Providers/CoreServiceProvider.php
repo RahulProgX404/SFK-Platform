@@ -37,6 +37,7 @@ use Illuminate\Support\Facades\Event;
 use Livewire\ComponentHookRegistry;
 use Livewire\Livewire;
 use Modules\Core\Access\DashboardAccess;
+use Modules\Core\Application\Access\AccessRequests;
 use Modules\Core\Application\Apps\AppDiscovery;
 use Modules\Core\Application\Auth\LoginLock;
 use Modules\Core\Application\Auth\SignInSides;
@@ -76,6 +77,7 @@ use Modules\Core\Http\Middleware\ServerTiming;
 use Modules\Core\Http\Portal\DashboardDirectory;
 use Modules\Core\Http\Portal\DashboardEntry;
 use Modules\Core\Http\Responses\LoginPageLogoutResponse;
+use Modules\Core\Livewire\QuietModalClose;
 use Modules\Core\Livewire\StripsIndentation;
 use Modules\Core\Models\AppFieldPermission;
 use Modules\Core\Models\AppListView;
@@ -110,6 +112,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
         // every Livewire component without the indentation of its HTML (speed; Http\HtmlIndentation). Here, not in
         // boot: Livewire wires the component hooks known when it boots
         ComponentHookRegistry::register(StripsIndentation::class);
+        ComponentHookRegistry::register(QuietModalClose::class);
 
         $this->app->singleton(DocumentNumberGenerator::class);
         $this->app->singleton(RelatedLists::class);
@@ -142,6 +145,9 @@ final class CoreServiceProvider extends ModuleServiceProvider
         }
         // table cells link to their record without a wire:navigate.hover each (RecordLink, docs/performance.md)
         RecordLink::register();
+        // no made-up progress: Livewire's bar under the window creeps on its own; a screen being opened shows its
+        // skeleton and, when slow, its real steps instead (Core states.js, user 2026-12-16)
+        config(['livewire.navigate.show_progress_bar' => false]);
         // the signed-in user through the reference cache, not one query on every request (config/auth.php)
         Auth::provider('sfk-eloquent', fn (Application $app, array $config): CachedUserProvider => new CachedUserProvider($app['hash'], $config['model']));
         // one side signed in at a time: the staff's, else the modules' own (SignInSides)
@@ -262,6 +268,14 @@ final class CoreServiceProvider extends ModuleServiceProvider
             forAdministrators: true,
             icon: Heroicon::OutlinedLockClosed,
             color: 'danger',
+        ));
+        // 権限の依頼 (user 2026-12-16): 権限を依頼する of a 403 — the user, the screen and their reason
+        $this->app->make(NotificationKinds::class)->register(new NotificationKind(
+            key: AccessRequests::NOTIFICATION,
+            label: '権限の依頼',
+            forAdministrators: true,
+            icon: Heroicon::OutlinedKey,
+            color: 'warning',
         ));
         // お知らせ (user 2026-12-10): told to its 公開先 at 掲載開始 — on save, or by core:portal-notices for a later date
         $this->app->make(NotificationKinds::class)->register(new NotificationKind(

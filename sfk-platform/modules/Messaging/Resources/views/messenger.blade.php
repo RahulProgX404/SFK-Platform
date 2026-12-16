@@ -269,10 +269,10 @@
                 <template x-for="row in rows" :key="row.key">
                     <div class="sfk-m-row-wrap">
                         <template x-if="row.kind === 'date'"><div class="sfk-m-date"><span x-text="row.label"></span></div></template>
-                        <template x-if="row.kind === 'unread'"><div class="sfk-m-unread-line" data-unread-marker><span>ここから未読</span></div></template>
+                        <template x-if="row.kind === 'unread'"><div class="sfk-m-unread-line" data-unread-marker><span x-text="'ここから未読メッセージ' + (unreadCount > 0 ? '（' + unreadCount + '件）' : '')">ここから未読メッセージ</span></div></template>
                         <template x-if="row.kind === 'system'"><div class="sfk-m-system" :data-id="row.m.id"><span x-text="row.m.body"></span></div></template>
                         <template x-if="row.kind === 'msg'">
-                            <div class="sfk-m-row" :class="{ 'is-mine': row.mine, 'is-start': row.start, 'is-flash': flashId === row.m.id }" :data-id="row.m.id">
+                            <div class="sfk-m-row" :class="{ 'is-mine': row.mine, 'is-start': row.start, 'is-flash': flashId === row.m.id, 'is-unread': row.unread }" :data-id="row.m.id">
                                 <template x-if="!row.mine && row.start && shared">
                                     <span class="sfk-m-avatar is-xs" :style="avatarStyle(row.m.user)"><span x-text="initial(nameOf(row.m.user))"></span></span>
                                 </template>

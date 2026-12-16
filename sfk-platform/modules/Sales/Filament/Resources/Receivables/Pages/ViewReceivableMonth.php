@@ -10,6 +10,7 @@ use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Modules\Core\Filament\AppPages\AppViewRecord;
 use Modules\Core\Filament\Support\AppFormat;
+use Modules\Core\Filament\Support\Done;
 use Modules\Sales\Application\Receivables\InvoiceBalances;
 use Modules\Sales\Application\Receivables\ReceivableLedger;
 use Modules\Sales\Application\SalesActionNotAllowed;
@@ -54,7 +55,7 @@ abstract class ViewReceivableMonth extends AppViewRecord
             ->visible(fn (): bool => static::getResource()::canEdit($this->record))
             ->action(function (): void {
                 app(ReceivableLedger::class)->refresh($this->record->customer_id);
-                Notification::make()->success()->title('再集計しました')->send();
+                Done::make('再集計しました', '元のレコードから計算し直し、最新の金額にしました。')->send();
 
                 $fresh = ReceivableMonth::query()->find($this->record->getKey());
                 $this->redirect($fresh !== null ? static::getResource()::getUrl('view', ['record' => $fresh]) : static::getResource()::getUrl('index'));
@@ -96,7 +97,7 @@ abstract class ViewReceivableMonth extends AppViewRecord
                     return;
                 }
 
-                Notification::make()->success()->title('請求書を更新しました')->send();
+                Done::make('請求書を更新しました', '元の売上から計算し直し、最新の金額にしました。')->send();
                 if (InvoiceResource::canView($invoice)) {
                     $this->redirect(InvoiceResource::getUrl('view', ['record' => $invoice]));
                 }

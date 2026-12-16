@@ -35,11 +35,11 @@ final class ListCsvExport
 
             fwrite($out, "\u{FEFF}");
             fputcsv($out, array_values($columns), escape: '');
-            $query->chunk(500, function ($records) use ($out, $columns): void {
-                foreach ($records as $record) {
-                    fputcsv($out, $this->row($record, array_keys($columns)), escape: '');
-                }
-            });
+            // one query, streamed: only the records' own columns are written, so the list's eager loads (担当者, 取引先 …)
+            // are left out — chunks of 500 with them took 90 queries and 18.7 s for 6,919 受注 (2026-12-16)
+            foreach ($query->setEagerLoads([])->cursor() as $record) {
+                fputcsv($out, $this->row($record, array_keys($columns)), escape: '');
+            }
 
             fclose($out);
         }, $fileName, ['Content-Type' => 'text/csv; charset=UTF-8']);

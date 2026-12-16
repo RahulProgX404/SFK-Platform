@@ -15,19 +15,19 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Filament\Records\RecordActions;
 use Modules\Core\Filament\Records\RecordTabs;
+use Modules\Core\Filament\Support\Done;
 use Modules\MasterData\Filament\Resources\Partners\Pages\ViewPartner;
 use Modules\MasterData\Models\Partner;
 use Modules\PartnerPortal\Application\PartnerAccounts;
 use Modules\PartnerPortal\Application\PartnerRegistration;
-use Modules\PartnerPortal\Http\Controllers\StaffSignupLetterController;
 use Modules\PartnerPortal\Models\PartnerAccount;
-use Modules\PartnerPortal\Models\PartnerSignupCode;
 
 /**
  * 取引先ポータル on a 01. 取引先マスタ record (user, 2026-12-09): the tab 取引先ポータル lists the 取引先's accounts with their
  * state (利用中 / 初回ログイン待ち / ロック中 / 停止中) and is where administrators manage them, as ユーザー管理 for the
  * staff — アカウントを追加 with a first password (typed, or generated and shown once), 編集, パスワード再設定, ロック解除,
- * 利用停止 / 再開 and 削除 — and 初回ログインコードを発行 with its printable ご案内 (PP-14). Only administrators (ユーザー種別) see the tab, only for 得意先 / 仕入先.
+ * 利用停止 / 再開 and 削除 (初回ログインコードを発行 was removed 2026-12-12, user) — and 新規登録のロックを解除 when three wrong
+ * 確認 entries locked the 取引先's 新規登録 (PP-14, user 2026-12-12). Only administrators (ユーザー種別) see the tab, only for 得意先 / 仕入先.
  */
 final class PartnerAccountsTab
 {
@@ -47,17 +47,17 @@ final class PartnerAccountsTab
                 'viewData' => [
                     'accounts' => PartnerAccount::query()->where('partner_id', $partner->getKey())->orderBy('name')->get(),
                     'loginUrl' => route('partner.login'),
-                    'signupCode' => PartnerSignupCode::query()->where('partner_id', $partner->getKey())->latest('id')->first(),
+                    'signupLocked' => $partner instanceof Partner && app(PartnerRegistration::class)->isLocked($partner),
                 ],
             ],
         );
 
         $actions->add(ViewPartner::TABS, fn (): array => [
             self::create(),
-            self::issueCode(),
             self::edit(),
             self::resetPassword(),
             self::unlock(),
+            self::unlockSignup(),
             self::toggle(),
             self::delete(),
         ]);
@@ -82,48 +82,6 @@ final class PartnerAccountsTab
             });
     }
 
-    /**
-     * 初回ログインコードを発行 (PP-14): for a 取引先 with nothing to prove itself with yet (a new one) or for one more
-     * person. Shown once, with the printable ご案内; the one before stops working.
-     */
-    private static function issueCode(): Action
-    {
-        return self::base('partnerPortalIssueCode')
-            ->label('初回ログインコードを発行')
-            ->icon(Heroicon::OutlinedKey)
-            ->requiresConfirmation()
-            ->modalIcon(Heroicon::OutlinedKey)
-            ->modalHeading('初回ログインコードを発行しますか？')
-            ->modalDescription(fn (Partner $record): ?string => PartnerSignupCode::query()->usable()->where('partner_id', $record->getKey())->exists()
-                ? '発行済みのコードは使えなくなります。' : null)
-            ->modalSubmitActionLabel('発行する')
-            ->action(function (Partner $record, Action $action): void {
-                if (blank($record->code)) {
-                    Notification::make()->danger()->title('取引先コードが設定されていません。取引先コードを登録してから発行してください。')->send();
-                    $action->halt();
-
-                    return;
-                }
-                $issued = self::attempt($action, fn (): array => app(PartnerRegistration::class)->issueCode(self::viewer(), $record));
-                session()->put(StaffSignupLetterController::SESSION, [
-                    'partner_id' => $record->getKey(),
-                    'code' => $issued['code'],
-                    'expires_at' => $issued['expires_at']->format('Y年n月j日'),
-                    'until' => now()->addMinutes(StaffSignupLetterController::MINUTES)->timestamp,
-                ]);
-                Notification::make()->success()->persistent()
-                    ->title('初回ログインコードを発行しました')
-                    ->body('取引先コード：<strong>'.e((string) $record->code).'</strong><br>初回ログインコード：<strong>'.e($issued['code']).'</strong><br>有効期限：'.e($issued['expires_at']->format('Y年n月j日')))
-                    ->actions([
-                        Action::make('printSignupLetter')
-                            ->label('ご案内を印刷')
-                            ->icon(Heroicon::OutlinedPrinter)
-                            ->url(route('partner-portal.staff.signup-letter', $record->getKey()), shouldOpenInNewTab: true),
-                    ])
-                    ->send();
-            });
-    }
-
     private static function edit(): Action
     {
         return self::base('partnerPortalEdit')
@@ -136,7 +94,7 @@ final class PartnerAccountsTab
             ->fillForm(fn (Partner $record, array $arguments): array => self::account($record, $arguments)->only(['name', 'email', 'can_view_billing']))
             ->action(function (array $data, Partner $record, array $arguments, Action $action): void {
                 self::attempt($action, fn (): PartnerAccount => app(PartnerAccounts::class)->update(self::viewer(), self::account($record, $arguments), $data));
-                Notification::make()->success()->title('保存しました')->send();
+                Done::make('保存しました', '保存が完了しました。')->send();
             });
     }
 
@@ -165,7 +123,23 @@ final class PartnerAccountsTab
             ->modalSubmitActionLabel('解除する')
             ->action(function (Partner $record, array $arguments): void {
                 app(PartnerAccounts::class)->unlock(self::viewer(), self::account($record, $arguments));
-                Notification::make()->success()->title('ロックを解除しました')->send();
+                Done::make('ロックを解除しました', 'このアカウントは、すぐにログインできます。', '必要なら、本人にパスワードの確認を伝えてください。')->send();
+            });
+    }
+
+    /** 新規登録のロックを解除 (PP-14): the 取引先 may try its 請求書 again (three wrong entries in a row lock it again). */
+    private static function unlockSignup(): Action
+    {
+        return self::base('partnerPortalUnlockSignup')
+            ->label('新規登録のロックを解除')
+            ->icon(Heroicon::OutlinedLockOpen)
+            ->requiresConfirmation()
+            ->modalIcon(Heroicon::OutlinedLockOpen)
+            ->modalHeading('新規登録のロックを解除しますか？')
+            ->modalSubmitActionLabel('解除する')
+            ->action(function (Partner $record): void {
+                app(PartnerRegistration::class)->unlock(self::viewer(), $record);
+                Done::make('新規登録のロックを解除しました', 'この取引先は、もう一度ポータルの新規登録ができます。')->send();
             });
     }
 
@@ -195,7 +169,7 @@ final class PartnerAccountsTab
             ->modalSubmitAction(fn (Action $action): Action => $action->color('danger'))
             ->action(function (Partner $record, array $arguments): void {
                 app(PartnerAccounts::class)->delete(self::viewer(), self::account($record, $arguments));
-                Notification::make()->success()->title('削除しました')->send();
+                Done::make('削除しました', '削除が完了しました。')->send();
             });
     }
 

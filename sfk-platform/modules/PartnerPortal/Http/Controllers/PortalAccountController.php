@@ -14,6 +14,7 @@ use Illuminate\View\View;
 use Modules\PartnerPortal\Application\NoticeFeed;
 use Modules\PartnerPortal\Application\PartnerMessaging;
 use Modules\PartnerPortal\Application\PartnerNotifier;
+use Modules\PartnerPortal\Domain\PartnerNotificationKind;
 use Modules\PartnerPortal\Http\Controllers\Concerns\ReadsPortalRequest;
 use Modules\PartnerPortal\Models\PartnerNotification;
 use Modules\PartnerPortal\Models\PartnerThread;
@@ -59,14 +60,20 @@ final class PortalAccountController
         return back()->with('status', 'すべての通知を既読にしました。');
     }
 
-    /** The header's badges (asked again when the pulse moved): unread 通知, messages of the company and お知らせ. */
+    /**
+     * The badges (asked again when the pulse moved): unread 通知, messages of the company, お知らせ, and the new 納品書 /
+     * 請求書 of ホーム's buttons (user 2026-12-15).
+     */
     public function badges(Request $request, NoticeFeed $notices): JsonResponse
     {
         $account = $this->account($request);
         $thread = PartnerThread::query()->firstWhere('partner_id', $account->partner_id);
+        $unread = PartnerNotifier::unreadByKind($account);
 
         return response()->json([
-            'notifications' => PartnerNotifier::unreadCount($account),
+            'notifications' => array_sum($unread),
+            'delivery_notes' => $unread[PartnerNotificationKind::DeliveryNote->value] ?? 0,
+            'invoices' => $account->can_view_billing ? $unread[PartnerNotificationKind::Invoice->value] ?? 0 : 0,
             'messages' => PartnerMessaging::unreadByPartner($thread),
             'notices' => $notices->unreadCount($account, $this->partner($request)),
         ]);
@@ -96,7 +103,7 @@ final class PortalAccountController
         ], [], ['current_password' => '現在のパスワード', 'password' => '新しいパスワード']);
 
         if (! Hash::check($data['current_password'], (string) $account->password)) {
-            return back()->withErrors(['current_password' => '現在のパスワードが正しくありません。'], 'password');
+            return back()->withErrors(['current_password' => '現在のパスワードが正しくありません。いま使っているパスワードを入力し直してください。'], 'password');
         }
 
         $account->password = $data['password'];

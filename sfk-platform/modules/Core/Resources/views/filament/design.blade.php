@@ -172,68 +172,11 @@
         color: var(--sfk-ink);
     }
 
-    /* ---- loading (core::filament.app-filter-script, ../loading.mp4): three dots rising and falling in a wave over
-       the screen, which stays visible behind a transparent blur; no text ------------------------------------------ */
-    .sfk-loading {
-        position: fixed;
-        inset: 0;
-        z-index: 100;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 14px;
-        background: rgba(255, 255, 255, .25);
-        backdrop-filter: blur(4px);
-        -webkit-backdrop-filter: blur(4px);
-        opacity: 0;
-        visibility: hidden;
-        transition: opacity .2s, visibility .2s;
-    }
+    /* ---- loading: a screen being opened shows its skeleton and a pressed button says 保存中… (Core states.js /
+       states.css, user 2026-12-16 — the full-screen dots are gone) ------------------------------------------------ */
 
-    .sfk-loading.is-active {
-        opacity: 1;
-        visibility: visible;
-    }
-
-    .sfk-loading span {
-        width: 16px;
-        height: 16px;
-        border-radius: 9999px;
-        background: var(--sfk-primary);
-        box-shadow: 0 2px 6px rgba(5, 70, 126, .3);
-        animation: sfk-loading-wave 1.2s ease-in-out infinite;
-    }
-
-    .sfk-loading span:nth-child(2) {
-        animation-delay: .15s;
-    }
-
-    .sfk-loading span:nth-child(3) {
-        animation-delay: .3s;
-    }
-
-    @keyframes sfk-loading-wave {
-
-        0%,
-        60%,
-        100% {
-            transform: translateY(0);
-        }
-
-        30% {
-            transform: translateY(-22px);
-        }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .sfk-loading span {
-            animation-duration: 2.4s;
-        }
-    }
-
-    /* ---- an app list while its data loads (core::filament.app-filter-script): placeholder rows in the table, grey
-       bars with a light sweeping over them — under the header row while it updates, in place of Filament's spinner
-       on the first load ------------------------------------------------------------------------------------------ */
+    /* ---- an app list's very first load (no rows yet): placeholder rows under a soft header strip, in place of
+       Filament's spinner. Later updates keep the rows, their data drawn as bars (Core states.js) --------- */
     :root {
         --sfk-skeleton-bars: linear-gradient(90deg,
                 transparent 0 16px, #e2e7ee 16px 18%, transparent 18% 22%, #e2e7ee 22% 40%, transparent 40% 44%,
@@ -243,26 +186,6 @@
         --sfk-skeleton-rows: repeating-linear-gradient(180deg, transparent 0 17px, #000 17px 31px, transparent 31px 48px);
     }
 
-    .sfk-app-page-list .fi-ta-content-ctn.sfk-table-loading {
-        position: relative;
-    }
-
-    /* a list without rows (e.g. switching from an empty 一覧 to one with data): the table is only its header row, so it
-       makes room for the placeholder rows, and the empty message under it waits until the data is there */
-    .sfk-app-page-list .fi-ta-main:has(> .fi-ta-empty-state)>.fi-ta-content-ctn.sfk-table-loading {
-        flex: 1;
-        min-height: 480px;
-    }
-
-    .sfk-app-page-list .fi-ta-main:has(.fi-ta-content-ctn.sfk-table-loading) .fi-ta-empty-state {
-        display: none;
-    }
-
-    .sfk-app-page-list .fi-ta-content-ctn.sfk-table-loading>table>tbody {
-        visibility: hidden;
-    }
-
-    .sfk-app-page-list .fi-ta-content-ctn.sfk-table-loading::after,
     .sfk-app-page-list .fi-ta-table-loading-ctn::after {
         content: "";
         position: absolute;
@@ -296,7 +219,7 @@
         position: absolute;
         inset: 0 0 auto;
         height: 40px;
-        background: var(--sfk-list-head);
+        background: var(--sfk-head);
         border-bottom: 1px solid var(--sfk-line);
     }
 
@@ -312,7 +235,6 @@
 
     @media (prefers-reduced-motion: reduce) {
 
-        .sfk-app-page-list .fi-ta-content-ctn.sfk-table-loading::after,
         .sfk-app-page-list .fi-ta-table-loading-ctn::after {
             animation: none;
         }

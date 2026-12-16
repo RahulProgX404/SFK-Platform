@@ -3,9 +3,15 @@
 @php
     /** @var \Modules\PartnerPortal\Models\PartnerThread $thread */
     /** @var list<array<string, mixed>> $messages */
+    /** @var list<array{id: int, name: string}> $staff the 取引先's 自社担当者: the 宛先 (user 2026-12-15) */
+    $chosen = (string) old('to', '');
     $company = (string) config('partner-portal.company.name');
     $about = trim((string) request()->query('about', ''));
     $lastId = $messages === [] ? 0 : (int) end($messages)['id'];
+    /** @var int|null $unreadFrom the first of the company's messages not read before this visit (user 2026-12-15) */
+    $isUnread = fn (array $message): bool => $unreadFrom !== null && ! $message['mine'] && $message['id'] >= $unreadFrom;
+    $unreadCount = count(array_filter($messages, $isUnread));
+    $lineDrawn = false;
 @endphp
 
 @section('title', 'メッセージ')
@@ -31,7 +37,12 @@
 
         <div class="pp-chat-log" data-chat-log aria-live="polite">
             @forelse ($messages as $message)
-                <div @class(['pp-msg', 'is-mine' => $message['mine']]) data-message-id="{{ $message['id'] }}">
+                @if (! $lineDrawn && $isUnread($message))
+                    {{-- as in a messenger: where the unread part begins --}}
+                    @php($lineDrawn = true)
+                    <div class="pp-unread-line" data-unread-line><span>ここから未読メッセージ（<b data-unread-count>{{ $unreadCount }}</b>件）</span></div>
+                @endif
+                <div @class(['pp-msg', 'is-mine' => $message['mine'], 'is-unread' => $isUnread($message)]) data-message-id="{{ $message['id'] }}" data-at="{{ $message['at'] }}">
                     <p class="pp-msg-author">{{ $message['author'] }}</p>
                     @if (filled($message['body']))
                         <div class="pp-msg-bubble">{{ $message['body'] }}</div>
@@ -46,16 +57,33 @@
                             </a>
                         @endif
                     @endif
-                    <p class="pp-msg-meta">{{ $message['time'] }}</p>
+                    <p class="pp-msg-meta">@if ($message['mine'])<span class="pp-msg-read" data-read @if (! $message['read']) hidden @endif>既読</span> @endif{{ $message['time'] }}@if (filled($message['to'])) <span class="pp-msg-to">宛先：{{ $message['to'] }}</span>@endif</p>
                 </div>
             @empty
-                <p class="pp-empty" data-chat-empty>メッセージはまだありません。</p>
+                <x-core::empty-state class="pp-empty" data-chat-empty title="メッセージはまだありません" why="ご質問やご連絡を下の入力欄から送ると、担当者がここで返信します。" action="メッセージを書く" href="#pp-chat-body" />
             @endforelse
         </div>
 
-        <form class="pp-chat-form" method="POST" action="{{ route('partner.messages.store') }}" enctype="multipart/form-data" data-chat-form>
+        <form class="pp-chat-form" data-sfk-draft method="POST" action="{{ route('partner.messages.store') }}" enctype="multipart/form-data" data-chat-form>
             @csrf
             <p class="pp-error" data-chat-error role="alert" @if (! $errors->any()) hidden @endif>{{ $errors->first() }}</p>
+            @if (count($staff) === 1)
+                <p class="pp-chat-to">
+                    <span class="pp-chat-to-label">宛先</span>
+                    <strong>{{ $staff[0]['name'] }}</strong>
+                    <input type="hidden" name="to" value="{{ $staff[0]['id'] }}">
+                </p>
+            @elseif (count($staff) > 1)
+                <div class="pp-chat-to">
+                    <label class="pp-chat-to-label" for="pp-chat-to">宛先</label>
+                    <select class="pp-select" id="pp-chat-to" name="to">
+                        <option value="">担当者全員</option>
+                        @foreach ($staff as $person)
+                            <option value="{{ $person['id'] }}" @selected($chosen === (string) $person['id'])>{{ $person['name'] }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            @endif
             <div class="pp-chat-file" data-chat-file hidden>
                 <span></span>
                 <button type="button">取り消す</button>
@@ -66,7 +94,7 @@
                     <span class="pp-sr">ファイルを添付</span>
                     <input type="file" name="file" accept="{{ collect($extensions)->map(fn (string $e): string => '.'.$e)->implode(',') }}">
                 </label>
-                <textarea class="pp-textarea" name="body" rows="2" maxlength="5000" placeholder="メッセージを入力" aria-label="メッセージ">{{ old('body', $about !== '' ? '【'.mb_substr($about, 0, 60).'】について'."\n" : '') }}</textarea>
+                <textarea id="pp-chat-body" class="pp-textarea" name="body" rows="2" maxlength="5000" placeholder="メッセージを入力" aria-label="メッセージ">{{ old('body', $about !== '' ? '【'.mb_substr($about, 0, 60).'】について'."\n" : '') }}</textarea>
                 <button type="submit" class="pp-button">送信</button>
             </div>
         </form>

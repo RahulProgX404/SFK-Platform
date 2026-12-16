@@ -16,7 +16,7 @@
     @include('core::filament.live-data', ['tables' => $liveTables])
     <section class="sfk-dash-card sfk-activity-card" aria-label="アクティビティ">
         @if ($items === [])
-            <p class="sfk-dash-empty">まだアクティビティはありません。</p>
+            <x-core::empty-state class="sfk-dash-empty" title="まだアクティビティはありません" why="レコードの登録・変更、コメント、通知があると、ここに新しい順に並びます。" action="ダッシュボードを開く" :href="filament()->getUrl()" />
         @else
             <ol class="sfk-activity is-single">
                 @foreach ($items as $item)

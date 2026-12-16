@@ -11,7 +11,6 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
-use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
@@ -20,6 +19,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\HtmlString;
 use Modules\Core\Domain\Money\UnitPrice;
+use Modules\Core\Filament\Support\Done;
 use Modules\Core\Filament\Support\UserPopup;
 use Modules\MasterData\Domain\Consumables\StockMovementReason;
 use Modules\MasterData\Filament\Resources\Consumables\ConsumableLayout;
@@ -92,7 +92,7 @@ final class ConsumableInfolist
                     'note' => filled($data['note'] ?? null) ? $data['note'] : null,
                 ]);
 
-                Notification::make()->success()->title('入出庫を登録しました')->send();
+                Done::make('入出庫を登録しました', '保存が完了し、在庫数に反映しました。', '入出庫履歴で確認できます。')->send();
             });
     }
 

@@ -46,6 +46,8 @@ trait ListExports
         return Action::make('exportCsv')
             ->label('ファイルに書き出す')
             ->icon(Heroicon::OutlinedArrowDownTray)
+            // no dialog: the browser shows no dialog frame for it (Core states.js)
+            ->extraAttributes(['data-sfk-direct' => 'true'])
             ->visible(fn (): bool => $this->appResource()::appCan(AppAbility::Export)
                 && ! in_array('export', array_map(fn (Action $action): string => (string) $action->getName(), $this->optionActions()), true))
             ->action(fn (): StreamedResponse => app(ListCsvExport::class)->download(

@@ -1,7 +1,7 @@
 {{--
     01. 取引先マスタ → 取引先ポータル (administrators, PartnerAccountsTab): the 取引先's accounts of /partner with their state;
     the buttons open the actions PartnerPortal adds to the page (Core RecordActions).
-    $accounts, $loginUrl, $signupCode (the latest 初回ログインコード, PP-14)
+    $accounts, $loginUrl, $signupLocked (新規登録 locked after three wrong entries, PP-14)
 --}}
 <div class="sfk-pp-card">
     <div class="sfk-pp-bar">
@@ -11,18 +11,10 @@
             <button type="button" x-on:click="navigator.clipboard.writeText(@js($loginUrl)); copied = true" x-text="copied ? 'コピーしました' : 'コピー'">コピー</button>
         </div>
         <div class="sfk-pp-tools">
-            @if ($signupCode !== null)
-                @php
-                    [$codeState, $codeTone] = match (true) {
-                        $signupCode->used_at !== null => ['使用済み（'.$signupCode->used_at->format('Y/m/d').'）', 'success'],
-                        $signupCode->revoked_at !== null => ['取り消し', 'danger'],
-                        $signupCode->expires_at->isPast() => ['期限切れ', 'danger'],
-                        default => ['有効（'.$signupCode->expires_at->format('Y/m/d').'まで）', 'info'],
-                    };
-                @endphp
-                <span class="sfk-pp-code-state">初回ログインコード <span class="sfk-pp-tag is-{{ $codeTone }}">{{ $codeState }}</span></span>
+            @if ($signupLocked)
+                <span class="sfk-pp-tag is-danger">新規登録 ロック中</span>
+                <x-filament::button color="danger" outlined icon="heroicon-o-lock-open" wire:click="mountAction('partnerPortalUnlockSignup')">新規登録のロックを解除</x-filament::button>
             @endif
-            <x-filament::button color="gray" icon="heroicon-o-key" wire:click="mountAction('partnerPortalIssueCode')">初回ログインコードを発行</x-filament::button>
             <x-filament::button icon="heroicon-o-user-plus" wire:click="mountAction('partnerPortalCreate')">アカウントを追加</x-filament::button>
         </div>
     </div>

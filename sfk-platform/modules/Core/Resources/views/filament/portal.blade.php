@@ -23,7 +23,8 @@
     @endforeach
 
     {{-- アプリ: opened by the button of the top bar (core::filament.app-launcher-button) --}}
-    <div class="sfk-apps" role="dialog" aria-modal="true" aria-labelledby="sfk-apps-title" x-data="{ open: false, q: '' }"
+    <div class="sfk-apps" role="dialog" aria-modal="true" aria-labelledby="sfk-apps-title" x-data="{ open: false, q: '', fix: '', exact: false, get term() { return (this.fix || this.q).trim().toLowerCase() } }"
+        x-init="$watch('q', (value) => { exact = false; const names = [...$root.querySelectorAll('.sfk-apps-grid li')].map((li) => li.dataset.name); const typed = value.trim().toLowerCase(); fix = typed !== '' && ! names.some((name) => name.includes(typed)) ? (window.sfkStates?.correct(typed, names) || '') : '' })"
         x-show="open" x-cloak x-on:sfk-open-apps.window="open = true; setTimeout(() => $refs.q.focus(), 50)"
         x-on:keydown.escape.window="open = false"
         x-effect="document.documentElement.style.overflow = open ? 'hidden' : ''" x-transition.opacity.duration.150ms>
@@ -91,7 +92,13 @@
                     @endforeach
                 </ul>
                 @if ($spaces->isEmpty())
-                    <p class="sfk-empty">{{ $spaceScope === 'all' ? 'スペースはありません。' : '参加中のスペースはありません。' }}</p>
+                    @if ($spacesUrl !== null)
+                        <x-core::empty-state compact :title="$spaceScope === 'all' ? 'スペースはありません' : '参加中のスペースはありません'" why="スペースでアプリと人をまとめると、ここから切り替えられます。" action="スペースを作成する" :href="$spacesUrl" />
+                    @elseif ($isAdministrator && $spaceScope !== 'all')
+                        <x-core::empty-state compact title="参加中のスペースはありません" why="ほかのスペースは「すべてのスペース」で表示できます。" action="すべてのスペースを表示" click="$set('spaceScope', 'all')" />
+                    @else
+                        <x-core::empty-state compact title="参加中のスペースはありません" why="スペースに追加されると、ここに表示されます。アプリは「すべてのアプリ」から開けます。" action="すべてのアプリを表示" click="$set('appSpace', null)" />
+                    @endif
                 @endif
             </nav>
 
@@ -130,7 +137,7 @@
                         @endif
                     </h3>
                     @if ($apps->isEmpty())
-                        <p class="sfk-apps-none">利用できるアプリはありません。</p>
+                        <x-core::empty-state class="sfk-apps-none" title="利用できるアプリはありません" why="このダッシュボード（またはスペース）で使えるアプリの権限が、あなたにはまだ設定されていません。" action="権限を依頼する" js="window.sfkStates?.askAccess()" />
                     @else
                         <ul class="sfk-apps-grid" x-sortable data-sortable-animation-duration="150"
                             x-on:end.stop="$wire.saveMyAppOrder($event.target.sortable.toArray())">
@@ -140,7 +147,7 @@
                                 <li wire:key="app-{{ $app->id }}" x-sortable-item="{{ $app->id }}"
                                     class="sfk-apps-tile"
                                     data-name="{{ mb_strtolower($app->name . ' ' . $app->iconText()) }}"
-                                    x-bind:hidden="q !== '' && !$el.dataset.name.includes(q.trim().toLowerCase())">
+                                    x-bind:hidden="term !== '' && !$el.dataset.name.includes(term)">
                                     @php($handleTitle = $isAdministrator ? 'ドラッグして既定の並びを変更' : 'ドラッグして並び替え')
                                     <button type="button" class="sfk-apps-handle" x-sortable-handle x-show="q === ''"
                                         title="{{ $handleTitle }}">
@@ -168,9 +175,20 @@
                                 </li>
                             @endforeach
                         </ul>
-                        <p class="sfk-apps-none"
-                            x-show="q !== '' && ! [...$root.querySelectorAll('.sfk-apps-grid li')].some((li) => ! li.hidden)"
-                            x-cloak>「<span x-text="q"></span>」に一致するアプリはありません。</p>
+                        {{-- no app matches: the typo fixed for them (fix, Core states.js sfkStates.correct), else what to try --}}
+                        <div class="sfk-search-fix" role="status" x-show="fix !== ''" x-cloak>
+                            <p class="sfk-search-fix-text">「<span x-text="q"></span>」に一致するアプリがないため、近い名前の<strong>「<span x-text="fix"></span>」</strong>を表示しています。</p>
+                            <span class="sfk-search-fix-actions">
+                                <button type="button" x-on:click="exact = true; fix = ''">「<span x-text="q"></span>」のまま検索する</button>
+                            </span>
+                        </div>
+                        <div x-show="q !== '' && fix === '' && ! [...$root.querySelectorAll('.sfk-apps-grid li')].some((li) => ! li.hidden)" x-cloak>
+                            <div class="sfk-empty-state" role="status">
+                                <p class="sfk-empty-state-title">「<span x-text="q"></span>」に一致するアプリはありません</p>
+                                <p class="sfk-empty-state-why">アプリ名の一部（例: 受注・日報・請求）で検索してください。スペースを選んでいるときは、左の「すべてのアプリ」でも探せます。</p>
+                                <button type="button" class="sfk-empty-state-action" x-on:click="q = ''; $refs.q.focus()">検索を消す</button>
+                            </div>
+                        </div>
                     @endif
                 </section>
             </div>

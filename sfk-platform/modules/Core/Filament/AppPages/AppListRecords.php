@@ -40,6 +40,7 @@ use Modules\Core\Filament\AppPages\Concerns\Lists\BulkDeletion;
 use Modules\Core\Filament\AppPages\Concerns\Lists\CalendarView;
 use Modules\Core\Filament\AppPages\Concerns\Lists\InlineEditing;
 use Modules\Core\Filament\AppPages\Concerns\Lists\LegacyButtons;
+use Modules\Core\Filament\AppPages\Concerns\Lists\ListEmptyState;
 use Modules\Core\Filament\AppPages\Concerns\Lists\ListExports;
 use Modules\Core\Filament\AppPages\Concerns\Lists\ListFilters;
 use Modules\Core\Filament\AppPages\Concerns\Lists\ListPagination;
@@ -68,7 +69,7 @@ use Modules\Core\Filament\Tables\InlineField;
  * of the fields, 変更履歴). 一括削除 — 「…」 → 一括削除 (administrators with 削除) deletes every record of the list
  * as filtered and searched.
  *
- * The parts live in Concerns\Lists: InlineEditing, ListSearch, ListFilters, ListPagination, CalendarView, ListExports,
+ * The parts live in Concerns\Lists: InlineEditing, ListSearch, ListEmptyState (why a list is empty, the search's typo fix), ListFilters, ListPagination, CalendarView, ListExports,
  * LegacyButtons and BulkDeletion; this class keeps the views, the table and what an app overrides.
  */
 abstract class AppListRecords extends ListRecords
@@ -78,6 +79,7 @@ abstract class AppListRecords extends ListRecords
     use HasAppChrome;
     use InlineEditing;
     use LegacyButtons;
+    use ListEmptyState;
     use ListExports;
     use ListFilters;
     use ListPagination;
@@ -152,15 +154,18 @@ abstract class AppListRecords extends ListRecords
      */
     protected function paginateTableQuery(Builder $query): Paginator|CursorPaginator
     {
-        $paths = $this->batchedTableRelations();
-        if ($paths === []) {
-            return parent::paginateTableQuery($query);
-        }
+        // an empty search result is tried once more with its typo fixed (ListEmptyState)
+        return $this->withSearchCorrection($query, function (Builder $query): Paginator|CursorPaginator {
+            $paths = $this->batchedTableRelations();
+            if ($paths === []) {
+                return parent::paginateTableQuery($query);
+            }
 
-        $records = parent::paginateTableQuery($query->without($paths));
-        RelationBatch::loadMany(array_filter($records->items(), fn (mixed $record): bool => $record instanceof Model), $paths, loadRest: true);
+            $records = parent::paginateTableQuery($query->without($paths));
+            RelationBatch::loadMany(array_filter($records->items(), fn (mixed $record): bool => $record instanceof Model), $paths, loadRest: true);
 
-        return $records;
+            return $records;
+        });
     }
 
     /**
@@ -278,6 +283,15 @@ abstract class AppListRecords extends ListRecords
     public function getTitle(): string
     {
         return $this->appResource()::displayName();
+    }
+
+    /**
+     * No rows: why, and the one next step (ListEmptyState) — set after Filament applied the resource's table, whose own
+     * empty-state texts (e.g. 受注がありません) it replaces for every app.
+     */
+    protected function makeTable(): Table
+    {
+        return $this->configureEmptyState(parent::makeTable());
     }
 
     /** Every column of a database field sorts by a click on its header; columns of other data define their own sort. */
@@ -418,7 +432,16 @@ abstract class AppListRecords extends ListRecords
     {
         $page = Livewire::current();
 
-        return $page instanceof self ? view('core::filament.app-list-tools', ['page' => $page, 'part' => $part])->render() : '';
+        if (! $page instanceof self) {
+            return '';
+        }
+        $html = view('core::filament.app-list-tools', ['page' => $page, 'part' => $part])->render();
+        // a search shown with its typo fixed, right above the rows (ListEmptyState; drawn after the rows were read)
+        if ($part === 'menu' && $page->searchTypedAs !== null) {
+            $html .= view('core::filament.search-correction', ['page' => $page])->render();
+        }
+
+        return $html;
     }
 
     /**

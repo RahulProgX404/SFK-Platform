@@ -26,7 +26,13 @@
     @endif
 
     @if ($versions->isEmpty())
-        <p class="sfk-history-empty">変更履歴はありません。</p>
+        @php
+            $historyResource = $page::getResource();
+            $editUrl = $historyResource::hasPage('edit') && $historyResource::canEdit($page->getRecord())
+                ? $historyResource::getUrl('edit', ['record' => $page->getRecord()])
+                : null;
+        @endphp
+        <x-core::empty-state class="sfk-history-empty" compact title="変更履歴はまだありません" why="このレコードを保存するたびに、変更前の内容がここに残り、いつでも確認・復元できます。" :action="$editUrl !== null ? 'レコードを編集する' : null" :href="$editUrl" />
     @else
         <ol class="sfk-history-list">
             @foreach ($versions as $version)

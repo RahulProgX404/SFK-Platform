@@ -11,7 +11,6 @@
     .sfk-pp-tabs button.is-active { border-bottom-color: var(--sfk-primary); color: var(--sfk-primary); }
     .sfk-pp-tabs b { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9999px; background: var(--sfk-danger); color: #fff; font-size: 11px; font-weight: var(--sfk-fw-bold); }
     .sfk-pp-tools { display: flex; align-items: center; gap: var(--sfk-space-2); flex-wrap: wrap; padding-bottom: 6px; }
-    .sfk-pp-code-state { display: inline-flex; align-items: center; gap: 6px; margin-right: var(--sfk-space-2); color: var(--sfk-muted); font-size: var(--sfk-fs-small); }
     .sfk-pp-card { border-radius: var(--sfk-radius-lg); background: var(--sfk-surface); box-shadow: var(--sfk-ring), var(--sfk-shadow); }
     .sfk-pp-card > .sfk-pp-bar { padding: var(--sfk-space-3) var(--sfk-space-4); }
     .sfk-pp-card > .sfk-pp-bar .sfk-pp-tools { padding-bottom: 0; }
@@ -48,11 +47,23 @@
     .sfk-pp-msg { display: flex; flex-direction: column; align-items: flex-start; max-width: 72%; margin-bottom: var(--sfk-space-3); }
     .sfk-pp-msg.is-staff { align-items: flex-end; margin-left: auto; }
     .sfk-pp-msg-author { margin: 0 4px 3px; color: var(--sfk-muted); font-size: var(--sfk-fs-badge); }
+    .sfk-pp-msg-to { margin-left: 6px; padding: 0 6px; border-radius: 4px; background: var(--sfk-primary-soft); color: var(--sfk-primary); font-weight: var(--sfk-fw-semibold); }
     .sfk-pp-msg-bubble { padding: 8px 12px; border-radius: 12px 12px 12px 4px; background: var(--sfk-surface); box-shadow: var(--sfk-ring); color: var(--sfk-ink); font-size: var(--sfk-fs-body); white-space: pre-wrap; overflow-wrap: anywhere; }
     .sfk-pp-msg.is-staff .sfk-pp-msg-bubble { border-radius: 12px 12px 4px 12px; background: var(--sfk-primary); box-shadow: none; color: #fff; }
     .sfk-pp-msg-file { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; padding: 6px 10px; border-radius: var(--sfk-radius); background: var(--sfk-surface); box-shadow: var(--sfk-ring); color: var(--sfk-ink); font-size: var(--sfk-fs-small); }
     .sfk-pp-msg-file:hover { background: var(--sfk-hover); }
     .sfk-pp-msg-file small { color: var(--sfk-muted); }
+    /* 未読 / 既読 (user 2026-12-15, as in a messenger): a line with a filled label where the unread part begins, each unread
+       message of the 取引先 ringed with a dot by its name; 既読 under the company's messages the 取引先 has read */
+    .sfk-pp-unread-line { display: flex; align-items: center; gap: var(--sfk-space-3); margin: var(--sfk-space-4) 0 var(--sfk-space-3); color: var(--sfk-primary); font-size: var(--sfk-fs-small); font-weight: var(--sfk-fw-bold); animation: sfk-pp-unread-in .5s ease-out both; }
+    .sfk-pp-unread-line::before, .sfk-pp-unread-line::after { content: ""; flex: 1; height: 2px; border-radius: 1px; background: var(--sfk-primary); opacity: .45; }
+    .sfk-pp-unread-line span { padding: 3px 14px; border-radius: 9999px; background: var(--sfk-primary); color: #fff; box-shadow: 0 2px 8px rgba(5, 70, 126, .25); }
+    .sfk-pp-msg.is-unread .sfk-pp-msg-bubble { background: var(--sfk-primary-soft); box-shadow: 0 0 0 2px var(--sfk-primary); }
+    .sfk-pp-msg.is-unread .sfk-pp-msg-author::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 9999px; background: var(--sfk-primary); vertical-align: 1px; animation: sfk-pp-unread-dot 1.6s ease-in-out infinite; }
+    .sfk-pp-msg-read { margin-right: 6px; color: var(--sfk-primary); font-weight: var(--sfk-fw-semibold); }
+    @keyframes sfk-pp-unread-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+    @keyframes sfk-pp-unread-dot { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+    @media (prefers-reduced-motion: reduce) { .sfk-pp-unread-line, .sfk-pp-msg.is-unread .sfk-pp-msg-author::before { animation: none; } }
     .sfk-pp-msg-image { display: block; max-width: 240px; max-height: 200px; margin-top: 4px; border-radius: var(--sfk-radius-lg); box-shadow: var(--sfk-ring); }
     .sfk-pp-msg-meta { margin: 2px 4px 0; color: var(--sfk-subtle); font-size: 11px; font-variant-numeric: tabular-nums; }
     .sfk-pp-reply { display: grid; gap: var(--sfk-space-2); padding: var(--sfk-space-3) var(--sfk-space-4); border-top: 1px solid var(--sfk-line-soft); }

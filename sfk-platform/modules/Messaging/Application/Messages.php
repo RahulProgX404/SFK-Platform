@@ -233,7 +233,7 @@ final class Messages
         }
         $emoji = trim($emoji);
         if ($emoji === '' || mb_strlen($emoji) > 8 || strlen($emoji) > 32 || preg_match('/[\p{L}\p{N}\s<>&"\']/u', $emoji) === 1) {
-            throw ValidationException::withMessages(['emoji' => 'リアクションが正しくありません。']);
+            throw ValidationException::withMessages(['emoji' => 'このリアクションは使えません。一覧から選び直してください。']);
         }
 
         DB::transaction(function () use ($me, $message, $emoji): void {

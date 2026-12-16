@@ -31,8 +31,13 @@
         </div>
 
         <div data-live-part="results">
+        @include('partner-portal::portal.partials.search-fix')
         @if ($orders->isEmpty())
-            <p class="pp-empty">該当するご注文はありません。</p>
+            @if (filled($search ?? null) || filled($month ?? null))
+                <x-core::empty-state class="pp-empty" title="条件に合うご注文はありません" why="{{ filled($search ?? null) ? '「'.$search.'」' : '' }}{{ filled($month ?? null) ? $month.'の' : '' }}ご注文が見つかりませんでした。検索の言葉を短くするか（品名の一部など）、月の指定を外してください。" action="条件をクリア" :href="route('partner.orders')" />
+            @else
+                <x-core::empty-state class="pp-empty" title="この区分のご注文はありません" why="進行中・完了のタブを切り替えると、ほかのご注文を表示できます。" action="メッセージで問い合わせる" :href="route('partner.messages')" />
+            @endif
         @else
             <div class="pp-table-wrap">
                 <table class="pp-table">

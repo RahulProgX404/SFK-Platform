@@ -89,6 +89,10 @@ on the conversation's channel `sfk.conversation.<id>` (current members only), `i
 - **Replies** notify the author (`messaging.reply`).
 - 未読にする / すべて既読, drag order of pinned conversations, 日付へ移動 (calendar), the details' リンク tab, メッセージ情報
   (sender only: 既読 / 未読 with times, as the read watermarks say).
+- **未読 in an open chat** (user 2026-12-15, as in a messenger): 「ここから未読メッセージ（N件）」 as a filled label on a
+  line before the first unread message, and every unread message of the others on a tinted ground with a bar and a
+  breathing dot while the chat stays open; messages that arrive while the reader is further up join them (`unreadMarker`,
+  `unreadCount` in `messenger.js`).
 - **Moderation**: a group's / channel's 管理者 removes a member's message (「管理者によって削除されました」), never in a
   direct conversation; the text stays in `message_edits`, the action in the audit.
 - **Presence**: オンライン / 離席中 (5 min without activity, or chosen) / 取り込み中 (chosen; also おやすみモード) / オフライン

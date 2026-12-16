@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Modules\Core\Filament\AppPages;
 
 use App\Models\User;
-use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Page;
 use LogicException;
 use Modules\Core\Access\AppAccess;
@@ -13,6 +12,7 @@ use Modules\Core\Application\Apps\AppLifecycle;
 use Modules\Core\Filament\AppPages\Concerns\HasAppChrome;
 use Modules\Core\Filament\AppPages\Concerns\ManagesDocuments;
 use Modules\Core\Filament\AppResource;
+use Modules\Core\Filament\Support\Done;
 use Modules\Core\Models\BusinessApp;
 
 /**
@@ -155,7 +155,7 @@ abstract class AppSettings extends Page
             'bulk_delete_enabled' => $this->bulkDeleteEnabled,
         ])->save();
 
-        Notification::make()->title('設定を保存しました')->success()->send();
+        Done::make('設定を保存しました', '保存が完了し、このアプリを使う全員に反映されます。')->send();
     }
 
     private function rename(?string $name): void
@@ -166,7 +166,7 @@ abstract class AppSettings extends Page
         $app = app(AppLifecycle::class)->rename($this->app(), $name, $this->codeName(), $user);
         $this->appTitle = $app->name;
 
-        Notification::make()->title('アプリ名を保存しました')->success()->send();
+        Done::make('アプリ名を保存しました', 'サイドバー・画面の見出し・通知の名前が新しくなります。', '元の名前にはいつでも戻せます。')->send();
         $this->redirect(static::getUrl());
     }
 

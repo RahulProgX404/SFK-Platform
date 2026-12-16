@@ -11,14 +11,16 @@ use Illuminate\Support\Carbon;
 use Modules\Core\Application\Cache\OutsideDataCache;
 
 /**
- * A message of a 取引先's chat: written by a person of the 取引先 (`partner_account_id`) or by an administrator of the
- * company (`user_id`), with text and / or one file (on Uploads::disk(), read only through the permission checks of
+ * A message of a 取引先's chat: written by a person of the 取引先 (`partner_account_id`) — to one of its 自社担当者
+ * (`to_user_id`) or, null, to all of them (user 2026-12-15) — or by the company (`user_id`: an administrator or a
+ * 担当者 of the 取引先), with text and / or one file (on Uploads::disk(), read only through the permission checks of
  * PartnerMessaging).
  *
  * @property int $id
  * @property int $partner_thread_id
  * @property int|null $partner_account_id
  * @property int|null $user_id
+ * @property int|null $to_user_id
  * @property string|null $body
  * @property string|null $attachment_path
  * @property string|null $attachment_name
@@ -28,10 +30,11 @@ use Modules\Core\Application\Cache\OutsideDataCache;
  * @property-read PartnerThread $thread
  * @property-read PartnerAccount|null $account
  * @property-read User|null $user
+ * @property-read User|null $recipient
  */
 final class PartnerMessage extends Model implements OutsideDataCache
 {
-    protected $fillable = ['partner_thread_id', 'partner_account_id', 'user_id', 'body', 'attachment_path', 'attachment_name', 'attachment_size', 'attachment_mime'];
+    protected $fillable = ['partner_thread_id', 'partner_account_id', 'user_id', 'to_user_id', 'body', 'attachment_path', 'attachment_name', 'attachment_size', 'attachment_mime'];
 
     protected function casts(): array
     {
@@ -72,5 +75,11 @@ final class PartnerMessage extends Model implements OutsideDataCache
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** @return BelongsTo<User, $this> the 担当者 the 取引先 wrote to (null: all of them) */
+    public function recipient(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'to_user_id');
     }
 }

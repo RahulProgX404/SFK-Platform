@@ -112,12 +112,12 @@ it('answers a wrong password and an unknown account alike, keeps the selected ac
 
     $this->from('/login')->post('/login', employeeLogin($user, 'wrong'))
         ->assertRedirect('/login')
-        ->assertSessionHasErrors(['login' => 'ログインIDまたはパスワードが正しくありません。'])
+        ->assertSessionHasErrors(['login' => LoginController::EMPLOYEE_FAILED])
         ->assertSessionHasInput('login', strstr($user->email, '@', true))
         ->assertCookieMissing(LoginHint::COOKIE);
 
     $this->from('/login')->post('/login', ['login' => 'nobody-here', 'password' => 'Login-1234'])
-        ->assertSessionHasErrors(['login' => 'ログインIDまたはパスワードが正しくありません。'])
+        ->assertSessionHasErrors(['login' => LoginController::EMPLOYEE_FAILED])
         ->assertCookieMissing(LoginHint::COOKIE);
 
     $this->assertGuest();
@@ -164,7 +164,7 @@ it('keeps スーパー管理者 off the employee login', function () {
     $superAdmin = User::factory()->superAdmin()->create(['email' => 'root@sfk.co.jp', 'password' => 'Root-1234']);
 
     $this->post('/login', ['login' => 'root', 'password' => 'Root-1234'])
-        ->assertSessionHasErrors(['login' => 'ログインIDまたはパスワードが正しくありません。']);
+        ->assertSessionHasErrors(['login' => LoginController::EMPLOYEE_FAILED]);
 
     $this->assertGuest();
     expect($superAdmin->fresh()->last_login_at)->toBeNull();
@@ -186,7 +186,7 @@ it('refuses the e-mail login to employees and administrators with the same messa
     $this->from('/login?admin=1')
         ->post('/login/admin', ['email' => $user->email, 'password' => 'Login-1234'])
         ->assertRedirect('/login?admin=1')
-        ->assertSessionHasErrors(['email' => 'メールアドレスまたはパスワードが正しくありません。']);
+        ->assertSessionHasErrors(['email' => LoginController::ADMIN_FAILED]);
 
     // whatever the request adds
     $this->post('/login/admin', ['email' => $user->email, 'password' => 'Login-1234', 'user_type' => 'super_admin', 'form' => 'admin'])
@@ -200,7 +200,7 @@ it('rejects a wrong スーパー管理者 password', function () {
     $superAdmin = User::factory()->superAdmin()->create(['password' => 'Root-1234']);
 
     $this->post('/login/admin', ['email' => $superAdmin->email, 'password' => 'wrong'])
-        ->assertSessionHasErrors(['email' => 'メールアドレスまたはパスワードが正しくありません。']);
+        ->assertSessionHasErrors(['email' => LoginController::ADMIN_FAILED]);
 
     $this->assertGuest();
 });

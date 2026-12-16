@@ -6,7 +6,6 @@ namespace Modules\Core\Filament\AppPages;
 
 use App\Models\User;
 use Filament\Actions\Action;
-use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Livewire\Attributes\Renderless;
@@ -20,6 +19,7 @@ use Modules\Core\Application\Views\ListViewService;
 use Modules\Core\Domain\Views\ListViewType;
 use Modules\Core\Filament\AppPages\Concerns\HasAppChrome;
 use Modules\Core\Filament\AppResource;
+use Modules\Core\Filament\Support\Done;
 use Modules\Core\Models\AppListView;
 use Modules\Core\Models\BusinessApp;
 
@@ -155,7 +155,7 @@ abstract class AppListViewSettings extends Page
         }
 
         $this->editing = null;
-        Notification::make()->title('一覧を保存しました')->success()->send();
+        Done::make('一覧を保存しました', '保存が完了し、この一覧を開く全員に反映されます。', '一覧のタブから切り替えて確認できます。')->send();
 
         return null;
     }
@@ -168,7 +168,7 @@ abstract class AppListViewSettings extends Page
         if ($view !== null) {
             $user = auth()->user();
             app(ListViewService::class)->copy($view, $user instanceof User ? $user->id : null);
-            Notification::make()->title('一覧を複製しました')->success()->send();
+            Done::make('一覧を複製しました', '元の一覧はそのまま残っています。', '複製した一覧の「編集」で条件や列を変更できます。')->send();
         }
     }
 
@@ -198,7 +198,7 @@ abstract class AppListViewSettings extends Page
                 $view = $this->app()->listViews()->whereKey((int) ($arguments['view'] ?? 0))->first();
                 if ($view !== null) {
                     app(ListViewService::class)->delete($view);
-                    Notification::make()->title('一覧を削除しました')->success()->send();
+                    Done::make('一覧を削除しました', 'レコードは削除されていません。一覧の設定だけを取り除きました。')->send();
                 }
             });
     }

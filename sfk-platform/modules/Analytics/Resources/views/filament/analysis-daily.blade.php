@@ -29,7 +29,7 @@
             <h2 class="sfk-an-heading" id="sfk-an-ranking">年度別金額ランキング <small>{{ $daily['year'] }}年度（{{ $daily['year'] }}年5月〜{{ $daily['year'] + 1 }}年4月）・金額／作業時間</small></h2>
             <div class="sfk-an-card">
                 @if ($daily['ranking'] === [])
-                    <p class="sfk-an-empty">この年度の日報はありません。</p>
+                    <x-core::empty-state class="sfk-an-empty" title="この年度の日報はありません" why="{{ $daily['year'] }}年度（5月〜翌年4月）に登録された日報がないため、集計できません。年度を切り替えるか、日報を入力すると表示されます。" action="日報を入力する" :href="\Modules\Production\Filament\Resources\DailyReports\DailyReportResource::newRecordUrl()" />
                 @else
                     <table class="sfk-an-table is-dual">
                         <thead>

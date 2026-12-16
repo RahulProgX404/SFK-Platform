@@ -40,9 +40,9 @@ final class LoginController
 {
     private const MAX_ATTEMPTS = 5;
 
-    public const EMPLOYEE_FAILED = 'ログインIDまたはパスワードが正しくありません。';
+    public const EMPLOYEE_FAILED = 'ログインIDまたはパスワードが正しくありません。Caps Lock や全角・半角を確認して、入力し直してください。';
 
-    public const ADMIN_FAILED = 'メールアドレスまたはパスワードが正しくありません。';
+    public const ADMIN_FAILED = 'メールアドレスまたはパスワードが正しくありません。Caps Lock や全角・半角を確認して、入力し直してください。';
 
     public const NOT_ALLOWED = 'このアカウントではログインできません。';
 

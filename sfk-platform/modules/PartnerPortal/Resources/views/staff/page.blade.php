@@ -1,7 +1,8 @@
 {{-- 取引先ポータル for the company (Modules\PartnerPortal\Filament\Pages\PartnerPortalPage): メッセージ · アカウント · お知らせ · アクセス履歴 --}}
 @php
     use Modules\PartnerPortal\Application\PartnerMessaging;
-    $awaiting = PartnerMessaging::awaitingCount();
+    $awaiting = $this->awaiting();
+    $tabLabels = ['messages' => 'メッセージ', 'accounts' => 'アカウント', 'notices' => 'お知らせ', 'activity' => 'アクセス履歴'];
     $company = (string) config('partner-portal.company.name');
     $clip = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m18.375 12.739-7.693 7.693a4.5 4.5 0 0 1-6.364-6.364l10.94-10.94A3 3 0 1 1 19.5 7.372L8.552 18.32m.009-.01-.01.01m5.699-9.941-7.81 7.81a1.5 1.5 0 0 0 2.112 2.13" /></svg>';
 @endphp
@@ -9,7 +10,7 @@
     <div class="sfk-pp" @if ($tab === 'messages') wire:poll.8s.visible="checkPulse" @endif>
         <div class="sfk-pp-bar">
             <nav class="sfk-pp-tabs" aria-label="取引先ポータル">
-                @foreach (['messages' => 'メッセージ', 'accounts' => 'アカウント', 'notices' => 'お知らせ', 'activity' => 'アクセス履歴'] as $key => $label)
+                @foreach (array_intersect_key($tabLabels, array_flip($this->tabs())) as $key => $label)
                     <button type="button" wire:click="setTab('{{ $key }}')" @class(['is-active' => $tab === $key])>
                         {{ $label }}
                         @if ($key === 'messages' && $awaiting > 0)<b>{{ $awaiting }}</b>@endif
@@ -19,8 +20,8 @@
             <div class="sfk-pp-tools">
                 @if ($tab === 'accounts')
                     <input type="search" class="sfk-pp-search" wire:model.live.debounce.300ms="accountSearch" placeholder="取引先・氏名・メールで検索" aria-label="検索">
-                @elseif ($tab === 'notices')
-                    {{ $this->createNoticeAction }}
+                @elseif ($tab === 'notices' && ($create = $this->createNoticeAction)->isVisible())
+                    {{ $create }}
                 @endif
             </div>
         </div>
@@ -32,7 +33,11 @@
                         <input type="search" class="sfk-pp-search" wire:model.live.debounce.300ms="threadSearch" placeholder="取引先で検索" aria-label="取引先で検索">
                     </div>
                     @if ($threads->isEmpty())
-                        <p class="sfk-pp-none">メッセージはありません。</p>
+                        @if ($threadSearch !== '')
+                            <x-core::empty-state class="sfk-pp-none" compact title="「{{ $threadSearch }}」に一致する取引先はありません" why="取引先名の一部（例: 会社名の最初の数文字）で検索してください。" action="検索を消す" click="$set('threadSearch', '')" />
+                        @else
+                            <x-core::empty-state class="sfk-pp-none" compact title="取引先からのメッセージはまだありません" why="取引先がポータルからメッセージを送ると、ここに届きます。" action="アカウントを確認する" click="setTab('accounts')" />
+                        @endif
                     @else
                         <ul>
                             @foreach ($threads as $item)
@@ -65,20 +70,39 @@
                             <span>
                                 {{ collect([$openPartner?->is_customer ? '得意先' : null, $openPartner?->is_supplier ? '仕入先' : null])->filter()->implode('・') }}
                                 ・アカウント {{ $accountCount }}件
+                                @if ($openStaff->isNotEmpty())
+                                    ・担当 {{ $openStaff->pluck('name')->implode('、') }}
+                                @endif
                             </span>
                             @if ($open->awaitsReply())
                                 <x-filament::button color="gray" size="sm" icon="heroicon-o-check" wire:click="markHandled">対応済にする</x-filament::button>
                             @endif
                         </header>
 
-                        <div class="sfk-pp-log" x-data x-init="$el.scrollTop = $el.scrollHeight" x-on:partner-chat-sent.window="$nextTick(() => $el.scrollTop = $el.scrollHeight)" wire:key="log-{{ $open->id }}-{{ $messages->last()?->id }}">
+                        {{-- 未読 (user 2026-12-15, as in a messenger): the 取引先's messages from unreadFrom on; 既読 up to partner_read_at
+                             (one-line @php only: this view mixes no @php blocks with them) --}}
+                        @php($unreadFrom = $this->unreadFrom)
+                        @php($isUnread = fn ($message): bool => $unreadFrom !== null && ! $message->isFromStaff() && $message->id >= $unreadFrom)
+                        @php($unreadCount = $messages->filter($isUnread)->count())
+                        @php($lineDrawn = false)
+                        @php($partnerReadAt = $open->partner_read_at)
+                        {{-- opens at 「ここから未読」 when there is one, else at the end --}}
+                        <div class="sfk-pp-log" x-data x-init="const line = $el.querySelector('[data-unread-line]'); $el.scrollTop = line ? line.getBoundingClientRect().top - $el.getBoundingClientRect().top - 12 : $el.scrollHeight" x-on:partner-chat-sent.window="$nextTick(() => $el.scrollTop = $el.scrollHeight)" wire:key="log-{{ $open->id }}-{{ $messages->last()?->id }}">
                             @forelse ($messages as $message)
-                                <div @class(['sfk-pp-msg', 'is-staff' => $message->isFromStaff()])>
+                                @if (! $lineDrawn && $isUnread($message))
+                                    @php($lineDrawn = true)
+                                    <div class="sfk-pp-unread-line" data-unread-line><span>ここから未読メッセージ（{{ $unreadCount }}件）</span></div>
+                                @endif
+                                <div @class(['sfk-pp-msg', 'is-staff' => $message->isFromStaff(), 'is-unread' => $isUnread($message)])>
                                     <p class="sfk-pp-msg-author">
                                         @if ($message->isFromStaff())
                                             {{ $company }}　{{ $message->user?->name }}
                                         @else
                                             {{ $message->account?->name ?? '（削除されたアカウント）' }}
+                                            {{-- 宛先 (user 2026-12-15): the 担当者 the 取引先 chose; none = all of them --}}
+                                            @if ($message->recipient !== null)
+                                                <span class="sfk-pp-msg-to">→ {{ $message->recipient->name }} 宛</span>
+                                            @endif
                                         @endif
                                     </p>
                                     @if (filled($message->body))
@@ -91,10 +115,16 @@
                                             <a class="sfk-pp-msg-file" href="{{ route('partner-portal.staff.file', $message->id) }}" target="_blank" rel="noopener">📎 {{ $message->attachment_name }} <small>{{ $this->fileSize($message->attachment_size) }}</small></a>
                                         @endif
                                     @endif
-                                    <p class="sfk-pp-msg-meta">{{ $message->created_at->format('Y/m/d H:i') }}</p>
+                                    <p class="sfk-pp-msg-meta">
+                                        {{-- 既読: the 取引先 has read the company's message --}}
+                                        @if ($message->isFromStaff() && $partnerReadAt !== null && $message->created_at <= $partnerReadAt)
+                                            <span class="sfk-pp-msg-read">既読</span>
+                                        @endif
+                                        {{ $message->created_at->format('Y/m/d H:i') }}
+                                    </p>
                                 </div>
                             @empty
-                                <p class="sfk-pp-none">メッセージはまだありません。</p>
+                                <x-core::empty-state class="sfk-pp-none" compact title="この取引先とのメッセージはまだありません" why="下の入力欄から送ると、取引先のポータルに届き、通知されます。" action="メッセージを書く" js="document.querySelector('.sfk-pp-reply textarea')?.focus()" />
                             @endforelse
                         </div>
 
@@ -124,7 +154,7 @@
         @elseif ($tab === 'accounts')
             <div class="sfk-pp-card">
                 @if ($accounts->isEmpty())
-                    <p class="sfk-pp-none">アカウントはありません。</p>
+                    <x-core::empty-state class="sfk-pp-none" compact title="ポータルのアカウントはまだありません" why="取引先のページ（取引先ポータル タブ）で発行するか、取引先がポータルの新規登録から作成すると、ここに並びます。" action="取引先の一覧を開く" :href="\Modules\MasterData\Filament\Resources\Partners\PartnerResource::getUrl('index')" />
                 @else
                     <div class="sfk-pp-table-wrap">
                         <table class="sfk-pp-table">
@@ -165,7 +195,11 @@
         @elseif ($tab === 'notices')
             <div class="sfk-pp-card">
                 @if ($notices->isEmpty())
-                    <p class="sfk-pp-none">お知らせはありません。</p>
+                    @if (($noticeAction = $this->createNoticeAction)->isVisible())
+                        <x-core::empty-state class="sfk-pp-none" compact title="取引先向けのお知らせはありません" why="公開先を「取引先」または「全員」にしたお知らせが、取引先のポータルに表示されます。" action="お知らせを作成する" click="mountAction('createNotice')" />
+                    @else
+                        <x-core::empty-state class="sfk-pp-none" compact title="取引先向けのお知らせはありません" why="管理者が公開先を「取引先」または「全員」にしてお知らせを掲載すると、ここに並びます。" action="メッセージを見る" click="setTab('messages')" />
+                    @endif
                 @else
                     <div class="sfk-pp-table-wrap">
                         <table class="sfk-pp-table">
@@ -199,7 +233,7 @@
         @else
             <div class="sfk-pp-card">
                 @if ($logs->isEmpty())
-                    <p class="sfk-pp-none">アクセス履歴はありません。</p>
+                    <x-core::empty-state class="sfk-pp-none" compact title="アクセス履歴はまだありません" why="取引先がポータルにログインすると、日時と内容がここに残ります。" action="アカウントを確認する" click="setTab('accounts')" />
                 @else
                     <div class="sfk-pp-table-wrap">
                         <table class="sfk-pp-table">

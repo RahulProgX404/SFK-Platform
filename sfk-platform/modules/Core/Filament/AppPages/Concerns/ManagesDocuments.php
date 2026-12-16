@@ -35,6 +35,7 @@ use Modules\Core\Domain\Documents\OutputPlacement;
 use Modules\Core\Domain\Documents\PaperSize;
 use Modules\Core\Domain\Documents\TemplateLayout;
 use Modules\Core\Domain\Documents\ValueFormat;
+use Modules\Core\Filament\Support\Done;
 use Modules\Core\Models\DocumentOutput;
 use Modules\Core\Models\DocumentTemplate;
 
@@ -147,7 +148,7 @@ trait ManagesDocuments
             return $invalid->errors;
         }
 
-        Notification::make()->title('テンプレートを保存しました')->success()->send();
+        Done::make('テンプレートを保存しました', '保存が完了しました。次の帳票出力から使われます。', '一覧・レコード画面のエクスポートから出力を確認できます。')->send();
 
         return null;
     }
@@ -173,7 +174,7 @@ trait ManagesDocuments
                     'paper' => $data['paper'] ?? null,
                 ], $this->documentUserId()));
 
-                Notification::make()->title('テンプレートを作成しました')->success()->send();
+                Done::make('テンプレートを作成しました', 'テンプレートを追加しました。', 'デザイナーで項目を配置し、出力設定でボタンを作成してください。')->send();
                 $this->redirect($this->documentsUrl($template->id));
             });
     }
@@ -202,7 +203,7 @@ trait ManagesDocuments
                     $this->documentUserId(),
                 ));
 
-                Notification::make()->title('背景を差し替えました')->success()->send();
+                Done::make('背景を差し替えました', '配置した項目はそのまま残っています。', '位置がずれていないか、プレビューで確認してください。')->send();
                 $this->redirect($this->documentsUrl($template->id));
             });
     }
@@ -214,7 +215,7 @@ trait ManagesDocuments
 
         if ($template !== null) {
             app(DocumentSettings::class)->copyTemplate($template, $this->documentUserId());
-            Notification::make()->title('テンプレートを複製しました')->success()->send();
+            Done::make('テンプレートを複製しました', '元のテンプレートはそのまま残っています。')->send();
         }
     }
 
@@ -246,7 +247,7 @@ trait ManagesDocuments
                     return;
                 }
 
-                Notification::make()->title('テンプレートを削除しました')->success()->send();
+                Done::make('テンプレートを削除しました', '出力済みの帳票やレコードには影響しません。')->send();
             });
     }
 
@@ -316,7 +317,7 @@ trait ManagesDocuments
                 $this->settingsCall(fn (): DocumentOutput => app(DocumentSettings::class)->saveOutput($this->app(), $output, $data));
                 AppDocuments::forgetCached();
 
-                Notification::make()->title('出力設定を保存しました')->success()->send();
+                Done::make('出力設定を保存しました', '一覧・レコード画面のエクスポートに反映されます。')->send();
             });
     }
 
@@ -338,7 +339,7 @@ trait ManagesDocuments
                 $output = $this->app()->documentOutputs()->whereKey((int) ($arguments['output'] ?? 0))->first();
                 if ($output !== null) {
                     app(DocumentSettings::class)->deleteOutput($output);
-                    Notification::make()->title('出力設定を削除しました')->success()->send();
+                    Done::make('出力設定を削除しました', 'テンプレート自体は残っています。')->send();
                 }
             });
     }

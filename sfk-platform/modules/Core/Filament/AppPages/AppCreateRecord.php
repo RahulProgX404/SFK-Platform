@@ -6,12 +6,14 @@ namespace Modules\Core\Filament\AppPages;
 
 use App\Models\User;
 use Filament\Actions\Action;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 use Livewire\Attributes\Url;
 use Modules\Core\Application\History\HasRecordHistory;
 use Modules\Core\Application\History\RecordHistory;
 use Modules\Core\Filament\AppPages\Concerns\HasAppChrome;
+use Modules\Core\Filament\Support\Done;
 
 /**
  * New record of an app (design_ref/add-invoice.png): ← and the app name at the top; キャンセル / 保存 in the footer of the
@@ -59,6 +61,35 @@ abstract class AppCreateRecord extends CreateRecord
         $this->callHook('beforeFill');
         $this->form->fill($this->duplicateFormData($source));
         $this->callHook('afterFill');
+    }
+
+    /**
+     * The success toast (user 2026-12-16): which record was added, that it is safe (saved, in the list, in 変更履歴) and
+     * the next step — the record opens next; 続けて登録 starts another one.
+     */
+    protected function getCreatedNotification(): ?Notification
+    {
+        $resource = $this->appResource();
+        $record = $this->getRecord();
+        $app = $resource::app();
+        $history = $record instanceof HasRecordHistory && ($app === null || $app->record_history_enabled);
+        $another = $resource::newRecordUrl();
+
+        return Done::make(
+            $resource::displayName().self::quotedTitle($resource, $record).'を登録しました',
+            '保存が完了し、一覧に追加されました。'.($history ? '変更履歴にも記録しています。' : ''),
+            '登録した内容をこのあと表示します。続けて入力する場合は「続けて登録」を押してください。',
+            $another !== null ? [Action::make('createAnother')->label('続けて登録')->url($another)->button()] : [],
+        );
+    }
+
+    /** 「title」 of the record when the app names its records (getRecordTitleAttribute), else nothing. */
+    public static function quotedTitle(string $resource, Model $record): string
+    {
+        $attribute = $resource::getRecordTitleAttribute();
+        $title = $attribute !== null ? trim((string) data_get($record, $attribute)) : '';
+
+        return $title !== '' ? '「'.$title.'」' : '';
     }
 
     protected function afterCreate(): void

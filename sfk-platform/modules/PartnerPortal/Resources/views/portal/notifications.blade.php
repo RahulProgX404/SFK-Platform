@@ -22,14 +22,19 @@
 
     <section class="pp-card">
         @if ($notifications->isEmpty())
-            <p class="pp-empty">通知はありません。</p>
+            <x-core::empty-state class="pp-empty" title="通知はありません" why="納品書・請求書の発行やメッセージの返信があると、ここでお知らせします。" action="ホームへ戻る" :href="route('partner.home')" />
         @else
             <ul class="pp-list">
                 @foreach ($notifications as $notification)
                     <li>
                         <a href="{{ route('partner.notifications.open', $notification->id) }}" @class(['pp-row', 'is-unread' => $notification->read_at === null])>
                             <span class="pp-row-main">
-                                <strong>{{ $notification->title }}</strong>
+                                <strong>
+                                    @if ($notification->read_at === null)
+                                        <span class="pp-row-new">未読</span>
+                                    @endif
+                                    {{ $notification->title }}
+                                </strong>
                                 @if (filled($notification->body))
                                     <span>{{ $notification->body }}</span>
                                 @endif

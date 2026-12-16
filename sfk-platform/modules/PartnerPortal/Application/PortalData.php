@@ -18,6 +18,7 @@ use Modules\Purchasing\Models\PayableMonth;
 use Modules\Purchasing\Models\PaymentLine;
 use Modules\Purchasing\Models\Purchase;
 use Modules\Sales\Models\DeliveryNote;
+use Modules\Sales\Models\DeliveryNoteLine;
 use Modules\Sales\Models\Invoice;
 use Modules\Sales\Models\Sale;
 
@@ -197,6 +198,35 @@ final class PortalData
             'payments' => $billing ? $this->paymentsCsv($partner) : [],
             default => [],
         };
+    }
+
+    /**
+     * What a list of the 取引先 can be searched for — its numbers and 品名, only its own records — for the typo fix of a
+     * search that found nothing (Core SearchCorrection, user 2026-12-16). Read only when a search found nothing.
+     *
+     * @param  'orders'|'delivery-notes'|'purchases'  $list
+     * @return list<string>
+     */
+    public function searchValues(Partner $partner, string $list): array
+    {
+        $limit = 3000;
+        $values = match ($list) {
+            'orders' => [
+                ...$this->ordersQuery($partner)->reorder()->toBase()->distinct()->limit($limit)->pluck('product_name')->all(),
+                ...$this->ordersQuery($partner)->reorder()->toBase()->distinct()->limit($limit)->pluck('order_number')->all(),
+            ],
+            'delivery-notes' => [
+                ...DeliveryNoteLine::query()->whereIn('delivery_note_id', $this->deliveryNotesQuery($partner)->select('id'))
+                    ->toBase()->distinct()->limit($limit)->pluck('product_name')->all(),
+                ...$this->deliveryNotesQuery($partner)->toBase()->distinct()->limit($limit)->pluck('number')->all(),
+            ],
+            'purchases' => [
+                ...Purchase::query()->where('supplier_id', $partner->id)->toBase()->distinct()->limit($limit)->pluck('product_name')->all(),
+                ...Purchase::query()->where('supplier_id', $partner->id)->toBase()->distinct()->limit($limit)->pluck('purchase_number')->all(),
+            ],
+        };
+
+        return array_values(array_unique(array_map('strval', array_filter($values, fn (mixed $value): bool => is_scalar($value) && $value !== ''))));
     }
 
     // ---- queries --------------------------------------------------------------------------------------------------

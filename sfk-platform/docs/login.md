@@ -117,7 +117,7 @@ that one more locks it; a successful sign-in starts the count again. Administrat
 page → ロックを解除 (`UnlockLoginAction`); the list shows ロック中. スーパー管理者 are never locked (the rate limit of
 the e-mail login still slows guessing), so someone can always unlock. Trade-off: anyone who knows a ログインID can lock
 that account by typing wrong passwords on purpose — the 通知 tells administrators at once. The same lock applies to
-the accounts of the 取引先ポータル (docs/partner-portal.md, PP-10).
+the accounts of the 取引先ポータル, there after 5 wrong passwords (user 2026-12-15; docs/partner-portal.md, PP-10).
 
 ## Not available / limits
 
