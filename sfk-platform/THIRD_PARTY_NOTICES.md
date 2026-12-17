@@ -81,6 +81,17 @@ Japanese text in the generated PDFs uses the standard Japanese CID fonts by name
 |---|---|---|
 | symfony/polyfill-time 1.42 (Symfony) | MIT | Composer, with symfony/clock 8.1 |
 
+## Security update (2026-12-17, docs/security-review-2026-12-17.md)
+
+`composer update` of filament/*, laravel/framework, livewire/livewire, symfony/*, guzzlehttp/guzzle, league/commonmark,
+league/csv, nesbot/carbon, nette/php-generator, setasign/fpdi, vlucas/phpdotenv, laravel/pint `--with-dependencies`
+(security review: 104 advisories in 24 packages, none left in `composer audit`) brought in one new package and dropped
+symfony/polyfill-uuid; everything else was a version update of packages listed here.
+
+| Component | License | Where |
+|---|---|---|
+| symfony/polyfill-deepclone 1.44 (Symfony) | MIT | Composer, with symfony 8.2 |
+
 ## Real time over WebSockets (2026-11-17, docs/realtime.md)
 
 `composer require laravel/reverb` — the WebSocket server of 通知 and 社内メッセージ. All new packages are MIT. The

@@ -224,7 +224,7 @@ opens without the server), `:has()` selectors (removing the high-level ones chan
 
 | Change | Where |
 |---|---|
-| Table cells are plain links marked `data-sfk-navigate`; one click listener for the page opens them in place (`Alpine.navigate`). No hover prefetch on rows; middle / Ctrl / ⌘ click and new tabs work as before. Swapped into Filament's table view by a Blade precompiler — when Filament changes the line, the stock link comes back and a test fails | `Core\Filament\Tables\RecordLink`, `core::filament.table-links-script`, `CoreServiceProvider` |
+| Table cells are plain links marked `data-sfk-navigate`; one click listener for the page opens them in place (`Alpine.navigate`). No hover prefetch on rows; middle / Ctrl / ⌘ click and new tabs work as before. Every table is made as `RecordLinkTable` (bound in the container; since Filament 5.12 tables are written in PHP), which rewrites its `wire:navigate.hover` links — when Filament writes them differently, a test fails | `Core\Filament\Tables\RecordLink`, `RecordLinkTable`, `core::filament.table-links-script`, `CoreServiceProvider` |
 | `#[Renderless]` on calls that change nothing on the page: `filterDialog()` (絞り込む), and the drag-and-drop order saves (`reorderViews`, `reorderOutputs`, `saveAppOrder`, `saveMyAppOrder`) | `AppListRecords`, `AppListViewSettings`, `ManagesDocuments`, `PortalPage` |
 | First 担当者 of a sale found once for all sales (grouped `min(id)`), not per sale — same results for every 担当者 (checked both ways on the copy) | `Analytics\Application\FirstStaff`, `StaffSalesAnalysis`, `SalesDashboard` |
 | `売上分析` reads the years and 実績 once per request | `SalesAnalysis` |

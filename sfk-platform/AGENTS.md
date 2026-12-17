@@ -61,6 +61,17 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
 - Uploaded files go on `Modules\Core\Application\Files\Uploads::disk()` (private; object storage on Laravel Cloud, whose
   servers keep no files) — never `disk('local')`; a tool that needs a file path reads `Uploads::localFile()`. No new
   system programs or extra containers (the host runs only the PHP app, Postgres, Valkey and the queue).
+- Security (review 2026-12-17, `docs/security-review-2026-12-17.md`): a link stored from input (通知, notices, redirects)
+  is a page — `Core\Domain\Web\PageLink::safe()` / `::local()` (Core `Notice::url()` applies it); every CSV cell goes
+  through `Core\Application\Export\CsvCell::safe()`; links are built from the system's own host only — Core `TrustHosts`
+  refuses other Host / X-Forwarded-Host values, so a second domain must be listed in `TRUSTED_HOSTS`; a password change
+  ends the account's other sessions (staff `AuthenticateStaffSession`, 取引先 `AuthenticatePartner::rememberPassword()`
+  after any sign-in or own change). Keep `composer audit` clean. Security events (sign-ins, wrong passwords, locks,
+  password / rights / permission changes, deletions, exports) go through Core `Application\Audit\SecurityLog` (channel
+  `security`; ids and field names only — never a password, token, e-mail address or value): a new delete path outside
+  `RecordDeletion` or a new export records itself. A decided workflow step is final for its requester: an approved
+  16. 申請管理 request is changed only by the app's administrators (SEC-001). A 日報's 作業者 is the user themselves
+  unless they administer 08 or have 財務分析を表示 (Production `WorkerChoice`, checked on every save, user 2026-12-17).
 - No user names/emails in code; use the ユーザー種別 `user_type` (`super_admin` / `admin` / `employee`) for system rights and
   user / 従業員カテゴリ dashboards (`Modules\Core\Access\DashboardAccess`) for panel access. There are no roles and no
   organizations; never gate features on a category or 役職 name.
@@ -313,7 +324,9 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
   3 wrong passwords in a row lock an account (Core `LoginLock`, user 2026-12-09) — the employee login and the
   password check of アカウントの切り替え count; the /partner login allows 5 (user 2026-12-15, `PortalAuthController::MAX_FAILURES`:
   each wrong try says how many are left, the lock says to contact the company, unknown / stopped addresses answer the
-  same); only an administrator unlocks it on its page (ユーザー管理 / the 取引先's 取引先ポータル tab); スーパー管理者 are never locked.
+  same); a 管理者 / 従業員 lock runs out after 15 minutes (user 2026-12-17, `LoginLock::USER_LOCK_MINUTES`, security review
+  S-09) and an administrator may lift it sooner on the user's page; a 取引先 account stays locked until an administrator
+  unlocks it (its 取引先ポータル tab); スーパー管理者 are never locked.
 - 行先掲示板 (HumanResources `ActivityBoardPage`, /erp/schedule, user 2026-12-03): the whiteboard of who is out of
   the company — 外出予定 (氏名, 理由, 外出時刻, 戻り予定 + 戻り日付 — both required, 状況 `OutingStatus`, 帰社), always entered for today
   (no 日付 / 直帰 in the form; a trip shows every day until 戻り日付) — and below it 休暇・勤怠予定 of 今日 / 明日 / 今後の予定
@@ -352,13 +365,15 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
   wrong; administrators told) — no invitations or e-mailed resets. A browser is signed in to one side at a time (user 2026-12-10): /login
   and /partner/login are closed while the other side is signed in (Core `SignInSides`, `SignedOutElsewhere`); the
   portal's return address is its own session key, never `url.intended`. お知らせ are 未読 per account until opened
-  (`NoticeFeed`, `partner_notice_reads`): the tab shows the count (メッセージ too, `PartnerMessaging::unreadByPartner`) and a
-  sign-in with one opens /partner/notices. ホーム is kept simple for every age (PP-13, user 2026-12-11): the company's
+  (`NoticeFeed`, `partner_notice_reads`): a sign-in with one opens /partner/notices. The header menu
+  shows no counts (user 2026-12-16); new messages show only on the メッセージ icon (`PartnerMessaging::unreadByPartner`) —
+  never in the bell, its count or the 通知 list (`PartnerNotification::scopeShown()`; the row stays for the e-mail). ホーム is kept simple for every age (PP-13, user 2026-12-11): the company's
   name, the latest 10 お知らせ as links (2/3, 未読 ones highlighted) and big buttons メッセージ / 納品書 / 請求書 (1/3) with the
   number of new messages / documents (a document is 未読 while its 通知 is, user 2026-12-15) — no other figures; 取引明細 is gone, 注文状況 hidden
   (`PortalFeatures::ordersShown()`), and no person's name of the 取引先 is shown anywhere. Understood by looking (user
-  2026-12-15): the buttons' pictures act out their pages, the eye is always drawn to お知らせ (glow, megaphone, the hand on
-  the first 未読 — none while only messages / 通知 / documents are new; first on tablets and phones); chats on both sides show 「ここから未読」 and 既読 as a messenger. Its pages use their own
+  2026-12-15): the buttons' pictures act out their pages, お知らせ have a swaying megaphone and come first on tablets and
+  phones; no pointing hand anywhere in the portal, and a card's frame glows only while there is something to see —
+  お知らせ while one is 未読, メッセージ while a message is new (user 2026-12-16, `data-news`, live through the pulse); chats on both sides show 「ここから未読」 and 既読 as a messenger. Its pages use their own
   static stylesheet / script (`Resources/assets`), not the Filament theme.
 - The home of a dashboard (/erp, Core `PortalPage`; bug.md 2026-11-05, `../design_ref/Dashboard.png`) is the dashboard:
   ダッシュボード with 全体 | 個人 (page filter `scope`), the period (date button → page filters `from` / `to`) and

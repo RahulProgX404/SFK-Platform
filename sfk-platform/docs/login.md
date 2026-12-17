@@ -111,13 +111,17 @@ for the password.
 
 3 wrong passwords in a row lock the account (Core `LoginLock`, columns `users.failed_login_attempts` / `locked_at`):
 the employee login and the password check of アカウントの切り替え count (the e-mail login is for スーパー管理者 only). A locked account cannot
-sign in, not even with the right password, and gets 「パスワードを3回続けて間違えたため…」; the second failure warns
-that one more locks it; a successful sign-in starts the count again. Administrators get the 通知 ログインのロック
-(`core.login.locked`, link to the user's page). Only an administrator unlocks: ユーザー管理 → the user's page or edit
-page → ロックを解除 (`UnlockLoginAction`); the list shows ロック中. スーパー管理者 are never locked (the rate limit of
-the e-mail login still slows guessing), so someone can always unlock. Trade-off: anyone who knows a ログインID can lock
-that account by typing wrong passwords on purpose — the 通知 tells administrators at once. The same lock applies to
-the accounts of the 取引先ポータル, there after 5 wrong passwords (user 2026-12-15; docs/partner-portal.md, PP-10).
+sign in, not even with the right password, and gets 「パスワードを3回続けて間違えたため、このアカウントは15分間ロックされています…」;
+the second failure warns that one more locks it; a successful sign-in starts the count again. The lock runs out by
+itself after 15 minutes (`LoginLock::USER_LOCK_MINUTES`, user 2026-12-17 — security review S-09: the account list is
+public, so a lock that waited for an administrator let anyone lock every employee out until each was unlocked); the
+first wrong password after it counts from 1 again. Administrators get the 通知 ログインのロック (`core.login.locked`,
+「15分後に自動で解除されます」, link to the user's page) and may lift it sooner: ユーザー管理 → the user's page or edit
+page → ロックを解除 (`UnlockLoginAction`); the list shows ロック中 and the page until when. スーパー管理者 are never
+locked (a wait after 20 wrong passwords per 15 minutes from all addresses, S-06). Remaining trade-off: someone who
+keeps typing wrong passwords can lock an account again every 15 minutes (the 通知 tells administrators each time).
+The accounts of the 取引先ポータル are locked after 5 wrong passwords until an administrator unlocks them (user
+2026-12-15; docs/partner-portal.md, PP-10).
 
 ## Not available / limits
 

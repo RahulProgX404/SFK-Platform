@@ -273,6 +273,50 @@ it('locks an account after 3 wrong passwords in a row and tells the administrato
     $this->assertAuthenticatedAs($user);
 });
 
+it('lifts the lock of an employee by itself after 15 minutes, so nobody can lock everyone out for good (security review 2026-12-17, S-09)', function () {
+    $user = User::factory()->create(['password' => 'Login-1234']);
+    $throttle = 'login|'.strstr($user->email, '@', true).'|127.0.0.1';
+    $this->travelTo(now()->setTime(10, 0));
+    foreach (range(1, LoginLock::MAX_FAILURES) as $attempt) {
+        $this->post('/login', employeeLogin($user, 'wrong'));
+    }
+    expect(LoginLock::isLocked($user->fresh()))->toBeTrue()
+        ->and(LoginLock::lockedUntil($user->fresh())?->format('H:i'))->toBe('10:15');
+
+    // still locked just before the end, also with the right password
+    $this->travelTo(now()->setTime(10, 14, 59));
+    RateLimiter::clear($throttle);
+    $this->post('/login', employeeLogin($user, 'Login-1234'))->assertSessionHasErrors(['login' => LoginLock::LOCKED]);
+    $this->assertGuest();
+
+    // after it: a wrong password counts from the first again (no new lock at once)…
+    $this->travelTo(now()->setTime(10, 15));
+    RateLimiter::clear($throttle);
+    expect(LoginLock::isLocked($user->fresh()))->toBeFalse();
+    $this->post('/login', employeeLogin($user, 'wrong'))->assertSessionHasErrors(['login' => LoginController::EMPLOYEE_FAILED]);
+    expect($user->fresh()->failed_login_attempts)->toBe(1)->and($user->fresh()->locked_at)->toBeNull();
+
+    // …and the right one signs in
+    $this->post('/login', employeeLogin($user, 'Login-1234'))->assertRedirect('/portal');
+    $this->assertAuthenticatedAs($user);
+    expect($user->fresh()->failed_login_attempts)->toBe(0);
+});
+
+it('clears a lock that ran out at the next sign-in, and tells the administrators it lifts itself', function () {
+    $user = User::factory()->create(['password' => 'Login-1234']);
+    $admin = User::factory()->admin()->create();
+    foreach (range(1, LoginLock::MAX_FAILURES) as $attempt) {
+        $this->post('/login', employeeLogin($user, 'wrong'));
+    }
+    $notice = $admin->notifications->first(fn ($notification): bool => ($notification->data['kind'] ?? null) === LoginLock::NOTIFICATION);
+    expect((string) ($notice->data['body'] ?? ''))->toContain('15分後に自動で解除されます');
+
+    $this->travel(LoginLock::USER_LOCK_MINUTES)->minutes();
+    RateLimiter::clear('login|'.strstr($user->email, '@', true).'|127.0.0.1');
+    $this->post('/login', employeeLogin($user, 'Login-1234'))->assertRedirect('/portal');
+    expect($user->fresh()->locked_at)->toBeNull()->and($user->fresh()->failed_login_attempts)->toBe(0);
+});
+
 it('starts the count of wrong passwords again after a sign-in', function () {
     $user = User::factory()->create(['password' => 'Login-1234']);
 

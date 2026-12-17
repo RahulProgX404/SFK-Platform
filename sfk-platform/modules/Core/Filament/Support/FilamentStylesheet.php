@@ -19,9 +19,8 @@ use Illuminate\Support\Facades\Cache;
  * draw. Each rule below is replaced by one that styles the same elements without `:has()`:
  *   - the form builder's and the rich editor's toolbar come forward (z-index) while one of their menus is open: the
  *     menu's trigger keeps the focus while it is open, so `:focus-within` (no `:has()`);
- *   - an input wrapper's children other than its prefix and suffix fill it (`flex: 1`): Filament's wrappers hold
- *     prefix, content container and suffix, or (SelectColumn, SelectAction) the select itself — the same elements as
- *     "the content container, or every child when there is none", same specificity.
+ *   (an input wrapper's `:not(:has(.fi-input-wrp-content-ctn))>*` was the third; Filament 5.12 ships the same
+ *   replacement itself — `.fi-input-wrp>:not(.fi-input-wrp-prefix,.fi-input-wrp-suffix)` — so it is no longer patched).
  *
  * A Filament update that changes one of these rules leaves it in place (nothing is replaced blindly) and
  * FilamentStylesheetTest fails, so the replacement is checked again.
@@ -32,7 +31,6 @@ final class FilamentStylesheet
     public const PATCHES = [
         '.fi-fo-builder .fi-fo-builder-add-between-items:has(.fi-dropdown-trigger>button[aria-expanded=true])' => '.fi-fo-builder .fi-fo-builder-add-between-items:focus-within',
         ':is(.fi-fo-rich-editor .fi-fo-rich-editor-toolbar,.fi-fo-rich-editor .fi-fo-rich-editor-floating-toolbar):has(.fi-fo-rich-editor-dropdown-tool-trigger[aria-expanded=true])' => ':is(.fi-fo-rich-editor .fi-fo-rich-editor-toolbar,.fi-fo-rich-editor .fi-fo-rich-editor-floating-toolbar):focus-within',
-        '.fi-input-wrp:not(:has(.fi-input-wrp-content-ctn))>*' => '.fi-input-wrp>:not(.fi-input-wrp-prefix,.fi-input-wrp-suffix)',
     ];
 
     /** @var array{css: string, version: string}|null */

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Core\Application\Notifications;
 
 use Illuminate\Database\Eloquent\Model;
+use Modules\Core\Domain\Web\PageLink;
 
 /**
  * One 通知 to send with the Notifier: its kind, what it is about and where it leads.
@@ -64,7 +65,8 @@ final class Notice
     /** The link in place of the record page. */
     public function url(?string $url): self
     {
-        $this->url = $url;
+        // a page address only: a 通知's link never runs a script (security review 2026-12-17, S-01)
+        $this->url = PageLink::safe($url);
 
         return $this;
     }

@@ -37,6 +37,7 @@
         <env name="DB_PERSISTENT" value="false" force="true"/>
         <env name="SFK_REFERENCE_CACHE" value="false" force="true"/>
         <env name="MAIL_MAILER" value="array" force="true"/>
+        <env name="LOG_SECURITY_STREAM" value="php://memory" force="true"/>
         <env name="QUEUE_CONNECTION" value="sync" force="true"/>
         <env name="SESSION_DRIVER" value="array" force="true"/>
         <env name="PULSE_ENABLED" value="false" force="true"/>

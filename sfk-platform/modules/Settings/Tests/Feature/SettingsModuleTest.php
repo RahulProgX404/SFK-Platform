@@ -9,10 +9,9 @@ it('registers the settings panel', function () {
     expect(Filament::getPanel('settings', isStrict: false)?->getId())->toBe('settings');
 });
 
-it('exposes the settings status endpoint', function () {
-    $this->getJson('/api/settings/status')
-        ->assertOk()
-        ->assertJson(['module' => 'settings', 'status' => 'ok']);
+// security review 2026-12-17 (S-07): the scaffold's status endpoint told anyone the module and its version
+it('has no public status endpoint', function () {
+    $this->getJson('/api/settings/status')->assertNotFound();
 });
 
 it('shows the settings dashboard with its menu to super admins', function () {

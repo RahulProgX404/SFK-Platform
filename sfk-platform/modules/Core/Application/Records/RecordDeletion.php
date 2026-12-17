@@ -10,6 +10,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Modules\Core\Application\Audit\SecurityLog;
 use Modules\Core\Filament\AppResource;
 use Throwable;
 
@@ -119,6 +120,8 @@ final class RecordDeletion
 
             throw $exception;
         }
+        // the record's 変更履歴 goes with it: the log keeps who deleted what (SEC-002)
+        SecurityLog::record(SecurityLog::RECORD_DELETED, ['table' => $record->getTable(), 'id' => $record->getKey()]);
 
         return null;
     }

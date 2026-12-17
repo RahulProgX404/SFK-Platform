@@ -12,8 +12,8 @@ use Modules\Core\Filament\Support\Done;
 use Modules\Settings\Filament\Resources\Users\UserResource;
 
 /**
- * ロック解除 (user, 2026-12-09): an account locked after 3 wrong passwords in a row (Core LoginLock) signs in again only
- * once an administrator who may change the user unlocks it here.
+ * ロック解除 (user, 2026-12-09): an account locked after 3 wrong passwords in a row (Core LoginLock) signs in again when
+ * the lock runs out (15 minutes, user 2026-12-17) or sooner, once an administrator who may change the user unlocks it here.
  */
 final class UnlockLoginAction
 {

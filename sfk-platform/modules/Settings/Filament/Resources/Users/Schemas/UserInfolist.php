@@ -13,6 +13,7 @@ use Filament\Support\Icons\Heroicon;
 use Modules\Core\Access\EmployeeDataAccess;
 use Modules\Core\Access\UserType;
 use Modules\Core\Application\Apps\SpaceService;
+use Modules\Core\Application\Auth\LoginLock;
 use Modules\Core\Domain\Auth\LoginId;
 use Modules\Core\Domain\People\Gender;
 use Modules\Core\Http\Portal\DashboardDirectory;
@@ -95,8 +96,8 @@ final class UserInfolist
                         TextEntry::make('locked_at')
                             ->label('ログインのロック')
                             ->badge()
-                            ->color(fn (User $record): string => $record->locked_at !== null ? 'danger' : 'success')
-                            ->state(fn (User $record): string => $record->locked_at !== null ? 'ロック中（'.$record->locked_at->format('Y/m/d H:i').'）' : 'なし'),
+                            ->color(fn (User $record): string => LoginLock::isLocked($record) ? 'danger' : 'success')
+                            ->state(fn (User $record): string => ($until = LoginLock::lockedUntil($record)) !== null ? 'ロック中（'.$until->format('H:i').' まで）' : (LoginLock::isLocked($record) ? 'ロック中' : 'なし')),
                         TextEntry::make('last_login_at')->label('最終ログイン')->dateTime('Y/m/d H:i')->placeholder('未ログイン'),
                         TextEntry::make('password_changed_at')->label('パスワード変更日時')->dateTime('Y/m/d H:i')->placeholder('—'),
                         TextEntry::make('managed_by_env')

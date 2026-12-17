@@ -20,6 +20,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\View\TablesRenderHook;
 use Filament\View\PanelsIconAlias;
 use Filament\View\PanelsRenderHook;
+use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Console\Events\CommandFinished;
@@ -39,6 +40,7 @@ use Livewire\Livewire;
 use Modules\Core\Access\DashboardAccess;
 use Modules\Core\Application\Access\AccessRequests;
 use Modules\Core\Application\Apps\AppDiscovery;
+use Modules\Core\Application\Audit\SecurityLog;
 use Modules\Core\Application\Auth\LoginLock;
 use Modules\Core\Application\Auth\SignInSides;
 use Modules\Core\Application\Cache\DataCache;
@@ -137,6 +139,45 @@ final class CoreServiceProvider extends ModuleServiceProvider
         $this->app->bind(LogoutResponse::class, LoginPageLogoutResponse::class);
     }
 
+    /**
+     * セキュリティログ (SecurityLog, security audit 2026-12-17, SEC-002): sign-ins and sign-outs of every guard, password
+     * and rights changes of users, and changes of the access rights of apps, spaces, fields and records — whatever
+     * screen or command made them.
+     */
+    private function recordSecurityEvents(): void
+    {
+        Event::listen(Login::class, fn (Login $event) => SecurityLog::record(SecurityLog::LOGIN, [
+            'guard' => $event->guard, 'account_id' => $event->user->getAuthIdentifier(), 'remember' => $event->remember,
+        ]));
+        // a failed Auth::attempt(): the スーパー管理者's e-mail login (the other logins count in LoginLock)
+        Event::listen(Failed::class, fn (Failed $event) => SecurityLog::record(SecurityLog::LOGIN_FAILED, [
+            'guard' => $event->guard, 'account' => 'users', 'account_id' => $event->user?->getAuthIdentifier(), 'reason' => 'super_admin_login',
+        ]));
+        Event::listen(Logout::class, fn (Logout $event) => SecurityLog::record(SecurityLog::LOGOUT, [
+            'guard' => $event->guard, 'account_id' => $event->user->getAuthIdentifier(),
+        ]));
+
+        User::created(fn (User $user) => SecurityLog::record(SecurityLog::USER_CREATED, ['user_id' => $user->id, 'user_type' => $user->user_type->value]));
+        User::deleted(fn (User $user) => SecurityLog::record(SecurityLog::USER_DELETED, ['user_id' => $user->id]));
+        User::updated(function (User $user): void {
+            if ($user->wasChanged('password')) {
+                SecurityLog::record(SecurityLog::PASSWORD_CHANGED, ['user_id' => $user->id]);
+            }
+            $rights = array_values(array_filter(User::SECURITY_ATTRIBUTES, fn (string $attribute): bool => $user->wasChanged($attribute)));
+            if ($rights !== []) {
+                SecurityLog::record(SecurityLog::RIGHTS_CHANGED, ['user_id' => $user->id, 'fields' => $rights, 'user_type' => $user->user_type->value]);
+            }
+        });
+
+        foreach ([AppPermission::class, SpacePermission::class, AppFieldPermission::class, AppRecordRule::class, AppRecordRuleEntry::class] as $model) {
+            foreach (['created', 'updated', 'deleted'] as $change) {
+                $model::$change(fn (Model $permission) => SecurityLog::record(SecurityLog::PERMISSION_CHANGED, [
+                    'table' => $permission->getTable(), 'id' => $permission->getKey(), 'change' => $change,
+                ]));
+            }
+        }
+    }
+
     protected function bootModule(): void
     {
         // measurement only (SFK_SERVER_TIMING): count the queries from here on for the Server-Timing header
@@ -162,6 +203,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
         }
         // new or changed columns (ReferenceCache 'columns:<table>')
         Event::listen(MigrationsEnded::class, fn () => ReferenceCache::bump());
+        $this->recordSecurityEvents();
         // any record saved or deleted: the dashboard's figures are added up afresh (DataCache), throttled, flushed at the end
         Event::listen(['eloquent.saved: *', 'eloquent.deleted: *'], function (string $event, array $payload): void {
             $record = $payload[0] ?? null;

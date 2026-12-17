@@ -13,6 +13,7 @@ use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
 use Illuminate\Testing\Constraints\SeeInOrder;
+use Illuminate\Validation\ValidationException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Modules\Core\Application\Apps\AppDiscovery;
@@ -38,6 +39,7 @@ use Modules\MasterData\Models\Partner;
 use Modules\Orders\Filament\Resources\Orders\Pages\ViewOrder;
 use Modules\Orders\Models\Order;
 use Modules\Production\Application\AccidentReports\AccidentReportRules;
+use Modules\Production\Application\DailyReports\WorkerChoice;
 use Modules\Production\Domain\DailyReports\ProductKey;
 use Modules\Production\Filament\Resources\AccidentReports\AccidentReportResource;
 use Modules\Production\Filament\Resources\AccidentReports\Pages\EditAccidentReport;
@@ -609,7 +611,9 @@ it('shows employees only their own reports, everyone\'s with 財務分析を表�
     $mine = DailyReport::query()->create([...$task, 'user_id' => $this->worker->id]);
     $theirs = DailyReport::query()->create([...$task, 'user_id' => $colleague->id]);
     $app = BusinessApp::query()->where('code', 'daily-report')->sole();
-    $app->permissions()->create(['subject_type' => PermissionSubject::Everyone, AppAbility::View->column() => true, AppAbility::Create->column() => true]);
+    // 編集 / 削除 of the app too (security audit 2026-12-17): the record access rules, not the app's, keep the colleague's report out of reach
+    $app->permissions()->create(['subject_type' => PermissionSubject::Everyone, AppAbility::View->column() => true, AppAbility::Create->column() => true,
+        AppAbility::Update->column() => true, AppAbility::Delete->column() => true]);
     $employee = grantDashboards($this->worker, 'erp');
     $app->spaces->first()?->users()->attach($employee);
     $this->actingAs($employee);
@@ -618,6 +622,20 @@ it('shows employees only their own reports, everyone\'s with 財務分析を表�
     $this->get(DailyReportResource::getUrl('view', ['record' => $theirs]))->assertNotFound();
     // the quick-entry panel: 作業者 is the employee
     Livewire::test(QuickDailyReport::class, ['open' => true])->assertSet('data.user_id', $employee->id);
+
+    // its address, インライン編集 with a forged row key, a forged Livewire call of the row's 削除
+    expect(DailyReportResource::canEdit($mine))->toBeTrue();
+    $this->get(DailyReportResource::getUrl('edit', ['record' => $theirs]))->assertNotFound();
+    Livewire::test(ListDailyReports::class)
+        ->call('startInlineEdit', (string) $theirs->id)
+        ->assertSet('inlineRecordKey', null)
+        ->set('inlineRecordKey', (string) $theirs->id)
+        ->set('inlineData', ['worked_on' => '2026-10-01', 'started_at' => '06:00'])
+        ->call('saveInlineEdit')
+        ->call('mountAction', 'delete', [], ['table' => true, 'recordKey' => (string) $theirs->id])
+        ->call('callMountedAction');
+    expect($theirs->fresh())->not->toBeNull()
+        ->and($theirs->fresh()->worked_on->toDateString())->toBe('2026-10-20');
 
     $employee->forceFill(['show_financial_analysis' => true])->save();
     Livewire::test(ListDailyReports::class)->assertCanSeeTableRecords([$mine, $theirs]);
@@ -1057,4 +1075,46 @@ it('requires what a report says, two different 製造者 and complete 損害 row
         ->call('save')
         ->assertHasErrors(['data.maker2_id', 'data.description']);
     expect($legacy->fresh()?->maker2_id)->toBeNull();
+});
+
+it('files a 日報 only for oneself, unless the user may name anyone (user 2026-12-17, security audit SEC-003)', function () {
+    $job = productionJob();
+    $colleague = User::factory()->create(['name' => '製造 花子']);
+    $app = BusinessApp::query()->where('code', 'daily-report')->sole();
+    $app->permissions()->create(['subject_type' => PermissionSubject::Everyone, AppAbility::View->column() => true, AppAbility::Create->column() => true,
+        AppAbility::Update->column() => true]);
+    $employee = grantDashboards($this->worker, 'erp');
+    $app->spaces->first()?->users()->attach($employee);
+    openAppTo('order-entry', $employee); // the 注番 must be a 受注 the employee may see
+    $this->actingAs($employee);
+    $task = ['order_id' => $job->id, 'machine_id' => $this->machine->id];
+
+    // the quick entry does not ask 作業者; a forged one is not taken — the report is the employee's
+    expect(Livewire::test(QuickDailyReport::class, ['open' => true])->instance()->editable('user_id'))->toBeFalse();
+    quickTask([...$task, 'user_id' => $colleague->id])->assertHasNoErrors();
+    $report = DailyReport::query()->latest('id')->firstOrFail();
+    expect($report->user_id)->toBe($employee->id)
+        ->and(DailyReport::query()->where('user_id', $colleague->id)->exists())->toBeFalse();
+
+    // the edit page shows 作業者 without letting it change; a forged value is not saved
+    Livewire::test(EditDailyReport::class, ['record' => $report->getRouteKey()])
+        ->assertFormFieldDisabled('user_id')
+        ->fillForm(['user_id' => $colleague->id])
+        ->call('save');
+    expect($report->fresh()->user_id)->toBe($employee->id);
+
+    // any other way of saving one for someone else is refused (DailyReport::saving)
+    expect(fn () => $report->fresh()->forceFill(['user_id' => $colleague->id])->save())->toThrow(ValidationException::class, WorkerChoice::NOT_ALLOWED)
+        ->and(fn () => DailyReport::query()->create([...$task, 'worked_on' => '2026-10-20', 'user_id' => $colleague->id, 'started_at' => '08:00', 'ended_at' => '12:00']))
+        ->toThrow(ValidationException::class);
+    expect($report->fresh()->user_id)->toBe($employee->id);
+
+    // with 財務分析を表示, or as the app's administrator: anyone
+    $employee->forceFill(['show_financial_analysis' => true])->save();
+    expect(Livewire::test(QuickDailyReport::class, ['open' => true])->instance()->editable('user_id'))->toBeTrue();
+    quickTask([...$task, 'user_id' => $colleague->id])->assertHasNoErrors();
+    expect(DailyReport::query()->where('user_id', $colleague->id)->count())->toBe(1);
+    $this->actingAs($this->admin);
+    expect(WorkerChoice::choosesAnyone($this->admin))->toBeTrue();
+    Livewire::test(EditDailyReport::class, ['record' => $report->getRouteKey()])->assertFormFieldEnabled('user_id');
 });

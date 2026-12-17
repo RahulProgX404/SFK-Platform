@@ -7,6 +7,7 @@ namespace Modules\Core\Application\Access;
 use App\Models\User;
 use Modules\Core\Application\Notifications\Notice;
 use Modules\Core\Application\Notifications\Notifier;
+use Modules\Core\Domain\Web\PageLink;
 
 /**
  * 権限を依頼する (user 2026-12-16, permission denied: "a way back"): a user who may not open a screen or add records
@@ -25,11 +26,9 @@ final class AccessRequests
     /** @param  string  $url  the screen, a path or an address of this system (anything else becomes /portal) */
     public function send(User $user, string $url, ?string $reason = null, ?string $what = null): void
     {
-        $host = parse_url($url, PHP_URL_HOST);
-        $local = str_starts_with($url, '/') && ! str_starts_with($url, '//') && ! str_starts_with($url, '/\\');
-        if (! $local && (! is_string($host) || $host !== request()->getHost())) {
-            $url = url('/portal');
-        }
+        // a page of this system only — never a script link (`javascript://<host>/…` passed a host check, S-01) and never
+        // another site; the host is the system's own address, not the request's Host header (S-02, security review 2026-12-17)
+        $url = PageLink::local($url, (string) parse_url((string) config('app.url'), PHP_URL_HOST)) ?? url('/portal');
         $reason = trim((string) $reason);
 
         $this->notifier->send(

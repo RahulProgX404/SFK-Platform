@@ -73,6 +73,8 @@ Environment (`.env` of the server):
 | `APP_ENV` / `APP_DEBUG` | `production` / `false` | debug pages show code and secrets to anyone |
 | `APP_URL` | `https://…` | links, redirects and secure cookies use HTTPS; browsers get HSTS |
 | `TRUSTED_PROXIES` | the load balancer / TLS proxy addresses (or `*` behind a private proxy) | HTTPS and client IPs (login lockout) are seen correctly |
+| `TRUSTED_HOSTS` | extra host names besides `APP_URL`'s (comma separated; empty when the system has one address) | any other Host / X-Forwarded-Host is refused, so links in 通知 and e-mails always point at this system (security review 2026-12-17) |
+| `LOG_SECURITY_STREAM` / `LOG_SECURITY_LEVEL` | where the セキュリティログ goes (default `php://stderr`, with the platform's logs) and its level (default `info`, independent of `LOG_LEVEL`) | sign-ins, wrong passwords, locks, rights / permission changes, deletions and exports stay traceable (Core `SecurityLog`, security audit 2026-12-17) |
 | `VIEW_CHECK_CACHE_TIMESTAMPS` | `false` | views are compiled on deploy; no file check per rendered view |
 | `LOG_LEVEL` | `warning` | |
 | `UPLOADS_DISK` | `local` on a server of our own; the bucket's disk name on Laravel Cloud | where uploaded files are kept (`Modules\Core\Application\Files\Uploads`) |

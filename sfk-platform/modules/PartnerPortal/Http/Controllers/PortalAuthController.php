@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;
+use Modules\Core\Application\Audit\SecurityLog;
 use Modules\Core\Application\Auth\LoginLock;
 use Modules\MasterData\Filament\Resources\Partners\PartnerResource;
 use Modules\PartnerPortal\Application\AccessLog;
@@ -84,6 +85,7 @@ final class PortalAuthController
                 return $failed(self::NOT_ALLOWED);
             }
             $count = self::recordPhantomFailure($email);
+            SecurityLog::record(SecurityLog::LOGIN_FAILED, ['account' => 'partner_accounts', 'account_id' => $account?->getKey(), 'reason' => $account === null ? 'unknown_email' : 'stopped']);
 
             return $failed($count >= self::MAX_FAILURES ? self::lockedMessage() : self::failedMessage(self::MAX_FAILURES - $count));
         }
@@ -101,6 +103,7 @@ final class PortalAuthController
         LoginLock::recordSuccess($account);
         Auth::guard('partner')->login($account, $request->boolean('remember'));
         $request->session()->regenerate();
+        AuthenticatePartner::rememberPassword($request, $account);
         $account->forceFill(['last_login_at' => now()])->saveQuietly();
         AccessLog::record($account, PartnerAccessLog::LOGIN);
 
@@ -162,6 +165,8 @@ final class PortalAuthController
 
         $accounts->changeOwnPassword($account, $data['password']);
         $request->session()->regenerate();
+        // this device stays signed in; any other session of the account ends (S-04)
+        AuthenticatePartner::rememberPassword($request, $account);
 
         // the end of the first sign-in: お知らせ when there is an 未読 one, as after every sign-in
         $next = $notices->unreadCount($account, $account->partner) > 0 ? 'partner.notices' : 'partner.home';

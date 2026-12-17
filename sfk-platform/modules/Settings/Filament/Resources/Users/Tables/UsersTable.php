@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Modules\Core\Access\EmployeeDataAccess;
 use Modules\Core\Access\UserType;
+use Modules\Core\Application\Auth\LoginLock;
 use Modules\Core\Application\Users\ProtectedAccountException;
 use Modules\Core\Application\Users\UserAccountService;
 use Modules\Core\Domain\People\EmploymentStatus;
@@ -120,7 +121,8 @@ final class UsersTable
                 TextColumn::make('locked_at')
                     ->label('ログイン')
                     ->badge()
-                    ->formatStateUsing(fn ($state): string => $state !== null ? 'ロック中' : '')
+                    // a lock that ran out is no lock (LoginLock::USER_LOCK_MINUTES)
+                    ->formatStateUsing(fn ($state, User $record): string => LoginLock::isLocked($record) ? 'ロック中' : '')
                     ->color('danger')
                     ->placeholder('')
                     ->sortable(),

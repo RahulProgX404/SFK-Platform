@@ -56,7 +56,7 @@ use Modules\Core\Models\Space;
  * @property Carbon|null $last_login_at
  * @property Carbon|null $password_changed_at
  * @property int $failed_login_attempts wrong passwords in a row since the last sign-in (Core LoginLock)
- * @property Carbon|null $locked_at ログインのロック: 3 wrong passwords in a row, until an administrator unlocks it
+ * @property Carbon|null $locked_at ログインのロック: 3 wrong passwords in a row; locked for LoginLock::USER_LOCK_MINUTES (LoginLock::isLocked())
  * @property int|null $list_page_size 表示件数 of the app lists (blank = 60, AppListRecords::DEFAULT_PAGE_SIZE)
  * @property bool $show_financial_analysis 財務分析を表示 (set by administrators)
  * @property string $financial_scope 財務分析の範囲: overall (全体) | personal (個人のみ) — with 財務分析を表示
@@ -76,6 +76,9 @@ use Modules\Core\Models\Space;
 #[Hidden(['password', 'remember_token', 'work_rate', 'overtime_rate'])]
 class User extends Authenticatable implements FilamentUser, HasRecordComments
 {
+    /** What decides what the user may do: a change of one is a security event (SecurityLog::RIGHTS_CHANGED). */
+    public const SECURITY_ATTRIBUTES = ['user_type', 'employment_status', 'show_financial_analysis', 'financial_scope', 'is_manager', 'email'];
+
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 

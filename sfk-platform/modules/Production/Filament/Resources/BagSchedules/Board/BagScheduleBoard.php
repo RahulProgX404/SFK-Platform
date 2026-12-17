@@ -11,6 +11,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Renderless;
 use Livewire\Component;
+use Modules\Core\Application\Audit\SecurityLog;
 use Modules\Core\Application\Calendar\CompanyCalendar;
 use Modules\Core\Application\History\RecordHistory;
 use Modules\Core\Domain\Apps\AppAbility;
@@ -126,6 +127,7 @@ final class BagScheduleBoard extends Component
 
         return $this->attempt($schedule !== null && BagScheduleResource::canDelete($schedule), function () use ($schedule): array {
             $schedule?->delete();
+            SecurityLog::record(SecurityLog::RECORD_DELETED, ['table' => 'bag_schedules', 'id' => $schedule?->getKey()]);
 
             return [];
         }, missing: $schedule === null);

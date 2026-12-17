@@ -16,6 +16,7 @@ use Modules\PartnerPortal\Application\PartnerMessaging;
 use Modules\PartnerPortal\Application\PartnerNotifier;
 use Modules\PartnerPortal\Domain\PartnerNotificationKind;
 use Modules\PartnerPortal\Http\Controllers\Concerns\ReadsPortalRequest;
+use Modules\PartnerPortal\Http\Middleware\AuthenticatePartner;
 use Modules\PartnerPortal\Models\PartnerNotification;
 use Modules\PartnerPortal\Models\PartnerThread;
 
@@ -112,6 +113,8 @@ final class PortalAccountController
         $account->setRememberToken(Str::random(60));
         $account->save();
         $request->session()->regenerate();
+        // this device stays signed in; the account's other sessions end (AuthenticatePartner, S-04)
+        AuthenticatePartner::rememberPassword($request, $account);
 
         return back()->with('status', 'パスワードを変更しました。');
     }

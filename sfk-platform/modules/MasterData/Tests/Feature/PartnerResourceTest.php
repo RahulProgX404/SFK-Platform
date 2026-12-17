@@ -1462,11 +1462,11 @@ it('links the rows to their record without a wire:navigate on every cell (docs/p
         ->and(preg_match('/<a\s[^>]*wire:navigate[^>]*class="fi-ta-col/', $html))->toBe(0)
         ->and(ThemeAssets::bundle()['js'])->toContain('sfkTableLinks')->toContain('Alpine.navigate(link.getAttribute');
 
-    // the calls of Filament's table view that RecordLink swaps are still there — a Filament update shows up here
-    $view = (string) file_get_contents(base_path('vendor/filament/tables/resources/views/index.blade.php'));
-    foreach (array_keys(RecordLink::REPLACEMENTS) as $call) {
-        expect($view)->toContain($call);
-    }
+    // no link of the table prefetches on hover — a Filament update that writes the links differently shows up here
+    $table = (string) str($html)->after('class="fi-ta-table')->before('</table>');
+    expect($table)->toContain('data-sfk-navigate')->not->toContain('wire:navigate')
+        ->and(RecordLink::plain('<a href="/erp/x/1" wire:navigate.hover class="fi-ta-col">'))->toBe('<a href="/erp/x/1" data-sfk-navigate class="fi-ta-col">')
+        ->and(RecordLink::plain('<a href="/erp/x/1" target="_blank">'))->toBe('<a href="/erp/x/1" target="_blank">');
 });
 
 it('opens 絞り込む and saves a dragged order without drawing the page again (Renderless)', function () {

@@ -385,6 +385,8 @@ it('lets 全体 users switch the money to their own; 個人のみ users always s
         ->assertDontSee(['¥200,000', '担当者別売上', '担当した売上', '上位の売上先', '売れ筋 TOP3', '作業者ランキング', '株式会社ベータ', '差引'])
         ->call('setScope', 'overall')
         ->assertSet('filters.scope', 'personal');
+    // the card asks the user, not the filters sent to it (security audit 2026-12-17: a forged scope reads no one else's money)
+    Livewire::test(RevenueCard::class, ['pageFilters' => [...$period, 'scope' => 'overall']])->assertDontSee('¥200,000');
 });
 
 it('sets 財務分析の範囲 next to 財務分析を表示 in ユーザー管理', function () {
@@ -1018,9 +1020,15 @@ it('keeps every card of the dashboard live for every user: a change in its apps 
     foreach (DashboardCard::CARDS as $card) {
         expect($card::liveTables())->toContain(DataPulse::REFERENCE)
             ->and(DataPulse::watched())->toContain(...$card::liveTables());
+        // as a user the card is for (since Filament 5.12 a card the user may not see is refused, 403)
+        $this->actingAs($this->admin);
+        if (! $card::canView()) {
+            $this->actingAs($this->employee);
+        }
         $html = Livewire::test($card, ['pageFilters' => $filters])->html();
         expect(array_keys($marker($html)))->toBe($card::liveTables());
     }
+    $this->actingAs($this->admin);
     expect(RevenueCard::liveTables())->toContain('sales', 'sales_plans', 'sales_forecasts')
         ->and(SalesOverviewCard::liveTables())->toContain('sales', 'invoices', 'receipts', 'partners')
         ->and(CashFlowCard::liveTables())->toContain('receipts', 'receipt_lines', 'payments')

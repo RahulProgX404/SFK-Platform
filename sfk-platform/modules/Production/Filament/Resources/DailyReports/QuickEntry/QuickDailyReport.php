@@ -28,6 +28,7 @@ use Modules\Orders\Domain\Orders\OrderChoices;
 use Modules\Orders\Filament\Resources\Orders\OrderResource;
 use Modules\Orders\Models\Order;
 use Modules\Production\Application\DailyReports\OvertimeRate;
+use Modules\Production\Application\DailyReports\WorkerChoice;
 use Modules\Production\Domain\DailyReports\TaskCosting;
 use Modules\Production\Domain\ProductionChoices;
 use Modules\Production\Filament\Resources\DailyReports\DailyReportLayout;
@@ -190,6 +191,23 @@ final class QuickDailyReport extends StepPanel
     public function checkAllQuality(): void
     {
         $this->data['quality_checks'] = ProductionChoices::QUALITY_CHECKS;
+    }
+
+    /** 作業者 is the user themselves for those who may not name anyone else (WorkerChoice, user 2026-12-17): not asked. */
+    public function editable(string $field): bool
+    {
+        if ($field === 'user_id' && WorkerChoice::onlyFor(self::signedIn()) !== null) {
+            return false;
+        }
+
+        return parent::editable($field);
+    }
+
+    private static function signedIn(): ?User
+    {
+        $user = auth()->user();
+
+        return $user instanceof User ? $user : null;
     }
 
     /** この内容で登録 / 登録: saved; the list then shows the new record. */

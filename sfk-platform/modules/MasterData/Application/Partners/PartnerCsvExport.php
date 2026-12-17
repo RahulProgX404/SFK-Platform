@@ -7,6 +7,8 @@ namespace Modules\MasterData\Application\Partners;
 use BackedEnum;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Modules\Core\Application\Audit\SecurityLog;
+use Modules\Core\Application\Export\CsvCell;
 use Modules\MasterData\Domain\Partners\PartnerFields;
 use Modules\MasterData\Domain\Partners\PartnerRole;
 use Modules\MasterData\Models\Partner;
@@ -41,6 +43,7 @@ final class PartnerCsvExport
     {
         $columns = array_values(array_diff(self::COLUMNS, $hidden));
         $fileName = '取引先マスタ_'.now()->format('Ymd_His').'.csv';
+        SecurityLog::record(SecurityLog::EXPORTED, ['kind' => 'csv', 'table' => $query->getModel()->getTable(), 'columns' => count($columns)]);
 
         return response()->streamDownload(function () use ($query, $columns): void {
             $out = fopen('php://output', 'wb');
@@ -67,13 +70,14 @@ final class PartnerCsvExport
      */
     public function row(Partner $partner, ?array $columns = null): array
     {
-        return array_map(fn (string $column): string => match ($column) {
+        // a cell a spreadsheet would run as a formula is written as text (Core CsvCell, security review 2026-12-17, S-03)
+        return array_map(fn (string $column): string => CsvCell::safe(match ($column) {
             'roles' => implode(',', array_map(fn (PartnerRole $role): string => $role->value, $partner->roles())),
             'staff' => $partner->staff->pluck('name')->implode(','),
             'supplier_same_address', 'electronic_billing' => $partner->getAttribute($column) ? '✓' : '',
             'collects_by_bill' => $partner->getAttribute($column) ? '手形' : '',
             default => self::scalar($partner->getAttribute($column)),
-        }, $columns ?? self::COLUMNS);
+        }), $columns ?? self::COLUMNS);
     }
 
     private static function scalar(mixed $value): string

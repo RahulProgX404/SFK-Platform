@@ -4,14 +4,17 @@ use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Middleware\TrustHosts as LaravelTrustHosts;
 use Illuminate\Http\Request;
 use Modules\Core\Application\Auth\LoginHint;
 use Modules\Core\Application\Failures\Failures;
+use Modules\Core\Http\Middleware\AuthenticateStaffSession;
 use Modules\Core\Http\Middleware\EnsureAccountIsActive;
 use Modules\Core\Http\Middleware\RequestReference;
 use Modules\Core\Http\Middleware\SecurityHeaders;
 use Modules\Core\Http\Middleware\ServerTiming;
 use Modules\Core\Http\Middleware\StripHtmlIndentation;
+use Modules\Core\Http\Middleware\TrustHosts;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -34,6 +37,14 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToGroup('web', EnsureAccountIsActive::class);
         // …before the dashboards' authentication, which would only answer 403 and leave the session open
         $middleware->prependToPriorityList(before: AuthenticatesRequests::class, prepend: EnsureAccountIsActive::class);
+        // a session whose user's password changed elsewhere (another device, パスワード再設定) is signed out on every page,
+        // not only on the dashboards' (security review 2026-12-17, S-04); the 取引先ポータル checks its own (AuthenticatePartner)
+        $middleware->appendToGroup('web', AuthenticateStaffSession::class);
+
+        // only the system's own host names (APP_URL, TRUSTED_HOSTS): a forged Host / X-Forwarded-Host never reaches the
+        // links the system builds (security review 2026-12-17, S-02); runs before TrustProxies, as Laravel's own
+        $middleware->trustHosts();
+        $middleware->replace(LaravelTrustHosts::class, TrustHosts::class);
 
         // behind a load balancer / TLS proxy: its addresses (comma separated, or *), so HTTPS and client IPs are seen
         if (filled($proxies = env('TRUSTED_PROXIES'))) {

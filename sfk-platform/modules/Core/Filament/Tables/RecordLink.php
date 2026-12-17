@@ -4,12 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Core\Filament\Tables;
 
-use Filament\Support\Facades\FilamentView;
-use Illuminate\Contracts\Support\Htmlable;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Blade;
-use Illuminate\Support\HtmlString;
-use WeakMap;
+use Filament\Tables\Table;
 
 /**
  * The link of every table cell to its record (docs/performance.md, measured 2026-11-18). Filament writes each cell as
@@ -18,72 +13,35 @@ use WeakMap;
  *
  * - a 100-row list has ~2,300 of them: they took ~280 ms of the ~770 ms Livewire / Alpine start-up of the page;
  * - moving the mouse over 20 rows sent 20 full record pages to the server (110–280 ms, 20–57 queries each), which on a
- *   small server queue up before the user's real click;
- * - on the server, each cell matched its URL against the SPA exceptions (Str::is) again.
+ *   small server queue up before the user's real click.
  *
  * Here the cell is a plain link — new tab, middle click, the address on hover all keep working — marked
- * `data-sfk-navigate` when the panel opens it in place (SPA); one click listener for the whole page
- * (core::filament.table-links-script) opens it with Alpine.navigate(), as wire:navigate did. No hover prefetch for rows.
+ * `data-sfk-navigate` where Filament opened it in place (SPA, its URL exceptions already applied); one click listener
+ * for the whole page (core::filament.table-links-script) opens it with Alpine.navigate(), as wire:navigate did. No
+ * hover prefetch for rows.
  *
- * Swapped into Filament's table view by a Blade precompiler (register()): when Filament changes the line, the
- * precompiler no longer matches and the stock link comes back (a test in MasterData's PartnerResourceTest notices).
+ * Since Filament 5.12 a table is written in PHP (no Blade view to swap calls in), so every table is made as
+ * `RecordLinkTable` (bound in the container, register()), which rewrites the links of its HTML. A cell that Filament
+ * draws again on its own (a column re-rendered after an inline state update) keeps the stock link, which still works.
+ * PartnerResourceTest notices when a Filament update writes the links differently.
  */
 final class RecordLink
 {
-    /** The calls in vendor/filament/tables/resources/views/index.blade.php that write the cell / record links. */
-    public const REPLACEMENTS = [
-        '\Filament\Support\generate_href_html($columnUrl ?: $recordUrl, $columnUrl ? $column->shouldOpenUrlInNewTab() : $openRecordUrlInNewTab, hasNestedClickEventHandler: true)' => '\Modules\Core\Filament\Tables\RecordLink::attributes($columnUrl ?: $recordUrl, $columnUrl ? $column->shouldOpenUrlInNewTab() : $openRecordUrlInNewTab)',
-        '\Filament\Support\generate_href_html($recordUrl, $openRecordUrlInNewTab, hasNestedClickEventHandler: true)' => '\Modules\Core\Filament\Tables\RecordLink::attributes($recordUrl, $openRecordUrlInNewTab)',
-    ];
-
-    /**
-     * folder of a URL (…/orders/) => opened in place (SPA), per HTTP request: a long-lived worker (tests, Octane) serves
-     * panels with other settings next — a plain static leaked the answer of one request into the next.
-     *
-     * @var WeakMap<Request, array<string, bool>>|null
-     */
-    private static ?WeakMap $spaByFolder = null;
+    /** How generate_href_html() writes a link the panel opens in place with hover prefetch. */
+    private const PREFETCHED = '/(<a\s+href="[^"]*") wire:navigate\.hover(?=[\s>])/';
 
     public static function register(): void
     {
-        Blade::precompiler(static function (string $template): string {
-            if (! str_contains($template, 'generate_href_html($')) {
-                return $template;
-            }
-
-            return strtr($template, self::REPLACEMENTS);
-        });
+        app()->bind(Table::class, static fn ($app, array $parameters): RecordLinkTable => new RecordLinkTable($parameters['livewire']));
     }
 
-    public static function attributes(?string $url, bool $openInNewTab = false): Htmlable
+    /** The table's HTML with its prefetching links made plain `data-sfk-navigate` links. */
+    public static function plain(string $html): string
     {
-        if (blank($url)) {
-            return new HtmlString('');
+        if (! str_contains($html, 'wire:navigate.hover')) {
+            return $html;
         }
 
-        $html = 'href="'.e($url).'"';
-        if ($openInNewTab) {
-            return new HtmlString($html.' target="_blank"');
-        }
-
-        return new HtmlString(self::opensInPlace($url) ? $html.' data-sfk-navigate' : $html);
-    }
-
-    /**
-     * Whether the panel opens the URL in place (Filament's SPA mode and its URL exceptions), decided once per folder:
-     * the rows of a table differ only in the record key at the end.
-     */
-    private static function opensInPlace(string $url): bool
-    {
-        $folder = substr($url, 0, (int) strrpos($url, '/') + 1);
-        $request = request();
-        self::$spaByFolder ??= new WeakMap;
-        $known = self::$spaByFolder[$request] ?? [];
-        if (! array_key_exists($folder, $known)) {
-            $known[$folder] = FilamentView::hasSpaMode($url);
-            self::$spaByFolder[$request] = $known;
-        }
-
-        return $known[$folder];
+        return (string) preg_replace(self::PREFETCHED, '$1 data-sfk-navigate', $html);
     }
 }

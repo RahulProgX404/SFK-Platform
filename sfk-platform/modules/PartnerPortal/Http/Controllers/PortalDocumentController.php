@@ -6,6 +6,7 @@ namespace Modules\PartnerPortal\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Modules\Core\Application\Export\CsvCell;
 use Modules\PartnerPortal\Application\AccessLog;
 use Modules\PartnerPortal\Application\DocumentPdf;
 use Modules\PartnerPortal\Application\PartnerNotifier;
@@ -73,16 +74,10 @@ final class PortalDocumentController
             }
             fwrite($out, "\xEF\xBB\xBF");
             foreach ($rows as $row) {
-                fputcsv($out, array_map(self::cell(...), $row), ',', '"', '');
+                fputcsv($out, array_map(CsvCell::safe(...), $row), ',', '"', '');
             }
             fclose($out);
         }, $name, ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
-    }
-
-    /** A cell that a spreadsheet would read as a formula gets a leading ' (CSV injection). */
-    private static function cell(string $value): string
-    {
-        return $value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true) && ! is_numeric($value) ? "'".$value : $value;
     }
 
     /** @param  array{name: string, contents: string}  $file */

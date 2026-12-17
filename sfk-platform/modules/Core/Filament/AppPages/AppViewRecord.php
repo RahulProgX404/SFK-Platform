@@ -257,7 +257,8 @@ abstract class AppViewRecord extends ViewRecord
         $resource = static::getResource();
 
         return GuardedDelete::apply(DeleteAction::make('confirmDelete'))
-            ->record(fn (): Model => $this->record)
+            // null once deleted: Filament 5.12 reads the action's record again after the delete
+            ->record(fn (): ?Model => $this->record)
             ->visible(fn (): bool => $resource::canDelete($this->record))
             ->modalIcon(Heroicon::OutlinedTrash)
             ->modalWidth('md')

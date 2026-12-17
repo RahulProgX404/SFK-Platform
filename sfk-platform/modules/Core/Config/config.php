@@ -19,6 +19,10 @@ return [
     'server_timing' => (bool) env('SFK_SERVER_TIMING', false),
     'server_timing_log' => (bool) env('SFK_SERVER_TIMING_LOG', false),
 
+    // Host names the system answers on besides APP_URL's and its subdomains (Core TrustHosts, security review
+    // 2026-12-17): comma separated, e.g. a second domain. Requests for any other host are refused.
+    'trusted_hosts' => env('TRUSTED_HOSTS', ''),
+
     /*
     |--------------------------------------------------------------------------
     | Document number sequences

@@ -649,3 +649,30 @@ it('ends each list row with one light 「…」 whose menu still runs Filament\'
     $list->callTableAction('delete', $request)->callMountedAction();
     expect(LeaveRequest::query()->whereKey($request->id)->exists())->toBeFalse();
 });
+
+it('keeps an approved request as it was approved: its 申請者 can no longer change it (security audit 2026-12-17, SEC-001)', function () {
+    $manager = hrManager('課長 承認');
+    $request = LeaveRequest::query()->create(['request_type' => '休暇申請', 'applicant_id' => $this->employee->id, 'category' => '有給休暇',
+        'target_on' => '2026-10-23', 'reason' => '私用']);
+    $request->forceFill(['status' => LeaveRequestStatus::Approved, 'approver_id' => $manager->id])->save();
+    $this->actingAs($this->employee);
+
+    // not through the edit page, the list's インライン編集 or a direct Livewire call
+    expect(LeaveRequestResource::canEdit($request))->toBeFalse()
+        ->and(LeaveRequestResource::canDelete($request))->toBeFalse();
+    $this->get(LeaveRequestResource::getUrl('edit', ['record' => $request]))->assertForbidden();
+    Livewire::test(ListLeaveRequests::class)
+        ->call('startInlineEdit', (string) $request->getKey())
+        ->set('inlineRecordKey', (string) $request->getKey())
+        ->set('inlineData', ['reason' => '私用（5日間に変更）'])
+        ->call('saveInlineEdit');
+    expect($request->fresh()->reason)->toBe('私用')->and($request->fresh()->status)->toBe(LeaveRequestStatus::Approved);
+
+    // before the decision the 申請者 still changes their own request; the app's administrators always may
+    $pending = LeaveRequest::query()->create(['request_type' => '休暇申請', 'applicant_id' => $this->employee->id, 'category' => '有給休暇',
+        'target_on' => '2026-10-26', 'reason' => '私用']);
+    $pending->forceFill(['status' => LeaveRequestStatus::Pending, 'approver_id' => $manager->id])->save();
+    expect(LeaveRequestResource::canEdit($pending))->toBeTrue();
+    $this->actingAs($this->admin);
+    expect(LeaveRequestResource::canEdit($request))->toBeTrue();
+});

@@ -169,7 +169,9 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    // On by itself when the system runs on HTTPS (APP_URL), so a deployment that forgets SESSION_SECURE_COOKIE never
+    // sends the session over plain HTTP (security review 2026-12-17, S-05); SESSION_SECURE_COOKIE=false still turns it off.
+    'secure' => env('SESSION_SECURE_COOKIE', str_starts_with(strtolower((string) env('APP_URL', '')), 'https://')),
 
     /*
     |--------------------------------------------------------------------------

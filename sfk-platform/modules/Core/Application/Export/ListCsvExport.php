@@ -8,6 +8,7 @@ use BackedEnum;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Modules\Core\Application\Audit\SecurityLog;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -26,6 +27,7 @@ final class ListCsvExport
     public function download(Builder $query, array $columns, string $name): StreamedResponse
     {
         $fileName = $name.'_'.now()->format('Ymd_His').'.csv';
+        SecurityLog::record(SecurityLog::EXPORTED, ['kind' => 'csv', 'table' => $query->getModel()->getTable(), 'columns' => count($columns)]);
 
         return response()->streamDownload(function () use ($query, $columns): void {
             $out = fopen('php://output', 'wb');
@@ -51,7 +53,8 @@ final class ListCsvExport
      */
     public function row(Model $record, array $columns): array
     {
-        return array_map(fn (string $column): string => self::scalar($record->getAttribute($column)), $columns);
+        // a cell a spreadsheet would run as a formula is written as text (CsvCell, security review 2026-12-17, S-03)
+        return array_map(fn (string $column): string => CsvCell::safe(self::scalar($record->getAttribute($column))), $columns);
     }
 
     private static function scalar(mixed $value): string

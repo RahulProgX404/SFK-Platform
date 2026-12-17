@@ -113,6 +113,18 @@ return [
             'processors' => [PsrLogMessageProcessor::class],
         ],
 
+        // セキュリティログ (Core SecurityLog, security audit 2026-12-17): its own level, so LOG_LEVEL=warning keeps it
+        'security' => [
+            'driver' => 'monolog',
+            'level' => env('LOG_SECURITY_LEVEL', 'info'),
+            'handler' => StreamHandler::class,
+            'handler_with' => [
+                'stream' => env('LOG_SECURITY_STREAM', 'php://stderr'),
+            ],
+            'formatter' => env('LOG_STDERR_FORMATTER'),
+            'processors' => [PsrLogMessageProcessor::class],
+        ],
+
         'syslog' => [
             'driver' => 'syslog',
             'level' => env('LOG_LEVEL', 'debug'),

@@ -34,6 +34,7 @@ use Modules\Orders\Models\Order;
 use Modules\Production\Application\DailyReports\BoxUsage;
 use Modules\Production\Application\DailyReports\MachineSuggestions;
 use Modules\Production\Application\DailyReports\OvertimeRate;
+use Modules\Production\Application\DailyReports\WorkerChoice;
 use Modules\Production\Domain\DailyReports\TaskCosting;
 use Modules\Production\Domain\ProductionChoices;
 use Modules\Production\Domain\ProductionFields;
@@ -157,6 +158,8 @@ final class DailyReportLayout
                 ->preload()
                 ->placeholder('-----')
                 ->required()
+                // only oneself (WorkerChoice, user 2026-12-17): shown, not changed — a disabled field is not saved
+                ->disabled(fn (): bool => WorkerChoice::onlyFor(($user = auth()->user()) instanceof User ? $user : null) !== null)
                 ->live(),
             'order_id' => Select::make($name)->label($label)->placeholder('-----')
                 ->relationship('order', 'order_number', fn (Builder $query): Builder => OrderResource::visibleOr($query, DailyReportResource::getEloquentQuery()->select('daily_reports.order_id'))->orderByDesc('id'))->searchable()->preload()->live()->required(),

@@ -15,6 +15,7 @@ use Modules\Core\Application\Records\RecordCards;
 use Modules\Core\Filament\Records\RelatedLists;
 use Modules\Orders\Models\Order;
 use Modules\Production\Application\AccidentReports\AccidentAlert;
+use Modules\Production\Application\DailyReports\WorkerChoice;
 use Modules\Production\Application\Legacy\LegacyAccidentReportImport;
 use Modules\Production\Application\Legacy\LegacyBagScheduleImport;
 use Modules\Production\Application\Legacy\LegacyDailyReportImport;
@@ -44,6 +45,8 @@ final class ProductionServiceProvider extends ModuleServiceProvider
 
     protected function bootModule(): void
     {
+        // 作業者 of a 日報: only oneself, unless the user may name anyone (WorkerChoice, user 2026-12-17) — on every save
+        DailyReport::saving(fn (DailyReport $report) => WorkerChoice::guard($report));
         // 社内メッセージ: records shared in a message are drawn as cards (Core RecordCards, the viewer's rights apply)
         RecordCards::register('daily-report', fn (DailyReport $report): array => [
             ['field' => 'worked_on', 'label' => '作業日', 'value' => $report->worked_on->format('Y/m/d')],

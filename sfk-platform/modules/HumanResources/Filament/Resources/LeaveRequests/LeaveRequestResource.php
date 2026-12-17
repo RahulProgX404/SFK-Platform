@@ -16,6 +16,7 @@ use Modules\Core\Application\Records\RecordRules;
 use Modules\Core\Filament\AppResource;
 use Modules\Erp\Filament\NavigationGroup;
 use Modules\HumanResources\Application\LeaveRequests\LeaveRequestRules;
+use Modules\HumanResources\Domain\LeaveRequests\LeaveRequestStatus;
 use Modules\HumanResources\Filament\Resources\LeaveRequests\Pages\EditLeaveRequest;
 use Modules\HumanResources\Filament\Resources\LeaveRequests\Pages\LeaveRequestListViewSettings;
 use Modules\HumanResources\Filament\Resources\LeaveRequests\Pages\LeaveRequestSettings;
@@ -83,7 +84,11 @@ final class LeaveRequestResource extends AppResource
         return $user instanceof User ? $query->visibleTo($user) : $query->whereRaw('1 = 0');
     }
 
-    /** Changing a request stays with its 申請者 / 作成者 and the app's administrators — never its 承認者. */
+    /**
+     * Changing a request stays with its 申請者 / 作成者 and the app's administrators — never its 承認者. Once 承認済, only
+     * the app's administrators change or delete it (security audit 2026-12-17, SEC-001): what was approved stays what the
+     * 承認者 saw — before, a request approved for one day could be edited to five and still show 承認済.
+     */
     public static function canEdit(Model $record): bool
     {
         return parent::canEdit($record) && self::mayChange($record);
@@ -98,8 +103,12 @@ final class LeaveRequestResource extends AppResource
     {
         $user = auth()->user();
 
-        return $user instanceof User && $record instanceof LeaveRequest
-            && (AppAccess::manages($user, LeaveRequest::APP_CODE) || $record->isOwnedBy($user));
+        if (! $user instanceof User || ! $record instanceof LeaveRequest) {
+            return false;
+        }
+
+        return AppAccess::manages($user, LeaveRequest::APP_CODE)
+            || ($record->isOwnedBy($user) && $record->status !== LeaveRequestStatus::Approved);
     }
 
     /** What a record must be on every screen (user, 2026-11-09): LeaveRequestRules. */

@@ -6,6 +6,7 @@ namespace Modules\Core\Application\Documents;
 
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
+use Modules\Core\Application\Audit\SecurityLog;
 
 /**
  * Records chosen on a list for a 出力設定 (the filtered list or the checked rows), kept for a while under a random
@@ -23,6 +24,7 @@ final class PrintJobs
     public function store(int $userId, int $outputId, array $keys, ?string $nameField = null): string
     {
         $token = Str::random(40);
+        SecurityLog::record(SecurityLog::EXPORTED, ['kind' => 'documents', 'output_id' => $outputId, 'records' => count($keys)]);
         Cache::put(self::key($token), ['user' => $userId, 'output' => $outputId, 'keys' => $keys, 'nameField' => $nameField], now()->addMinutes(self::TTL_MINUTES));
 
         return $token;

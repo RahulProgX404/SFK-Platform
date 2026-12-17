@@ -15,6 +15,7 @@ use Modules\PartnerPortal\Application\PartnerAccounts;
 use Modules\PartnerPortal\Application\PartnerRegistration;
 use Modules\PartnerPortal\Application\RegistrationProof;
 use Modules\PartnerPortal\Domain\RegistrationInput;
+use Modules\PartnerPortal\Http\Middleware\AuthenticatePartner;
 use Modules\PartnerPortal\Models\PartnerAccessLog;
 
 /**
@@ -190,6 +191,7 @@ final class PortalRegistrationController
         $request->session()->forget(self::SESSION);
         Auth::guard('partner')->login($account);
         $request->session()->regenerate();
+        AuthenticatePartner::rememberPassword($request, $account);
         $account->forceFill(['last_login_at' => now()])->saveQuietly();
         AccessLog::record($account, PartnerAccessLog::LOGIN);
 

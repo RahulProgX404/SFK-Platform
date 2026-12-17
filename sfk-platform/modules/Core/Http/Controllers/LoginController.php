@@ -15,6 +15,7 @@ use Illuminate\Support\Str;
 use Illuminate\View\View;
 use LogicException;
 use Modules\Core\Access\UserType;
+use Modules\Core\Application\Audit\SecurityLog;
 use Modules\Core\Application\Auth\DeviceAccounts;
 use Modules\Core\Application\Auth\LoginDirectory;
 use Modules\Core\Application\Auth\LoginHint;
@@ -33,12 +34,21 @@ use Modules\Core\Domain\Auth\LoginId;
  *
  * Both answer the same message for an unknown account and a wrong password, count failures per account and address
  * (5, then a wait) on top of the route's limit, and renew the session on success. 3 wrong passwords in a row lock a
- * 管理者 / 従業員 account until an administrator unlocks it (LoginLock, user 2026-12-09). Only accounts an administrator
+ * 管理者 / 従業員 account for 15 minutes, or until an administrator unlocks it (LoginLock, user 2026-12-09 / 12-17). Only accounts an administrator
  * created in ユーザー管理 exist: nothing here creates one.
  */
 final class LoginController
 {
     private const MAX_ATTEMPTS = 5;
+
+    /**
+     * Wrong スーパー管理者 passwords per address from all IPs together, within ACCOUNT_DECAY seconds (security review
+     * 2026-12-17, S-06): スーパー管理者 are never locked (they unlock everyone else), so guessing spread over many
+     * addresses is slowed down here instead — a wait, never a lock.
+     */
+    public const MAX_ACCOUNT_ATTEMPTS = 20;
+
+    private const ACCOUNT_DECAY = 15 * 60;
 
     public const EMPLOYEE_FAILED = 'ログインIDまたはパスワードが正しくありません。Caps Lock や全角・半角を確認して、入力し直してください。';
 
@@ -77,7 +87,7 @@ final class LoginController
         // an e-mail address is never a ログインID: the employee login cannot be used as the スーパー管理者's
         $user = LoginId::isValid($loginId) ? LoginDirectory::resolve($loginId) : null;
 
-        // ログインのロック (3 wrong passwords in a row): not even the right password signs in until an administrator unlocks it
+        // ログインのロック (3 wrong passwords in a row): not even the right password signs in for 15 minutes (or until unlocked)
         if ($user !== null && LoginLock::isLocked($user)) {
             RateLimiter::hit($throttleKey);
 
@@ -87,6 +97,8 @@ final class LoginController
         if (! LoginDirectory::checkPassword($user, (string) $credentials['password']) || $user === null) {
             RateLimiter::hit($throttleKey);
             if ($user === null) {
+                SecurityLog::record(SecurityLog::LOGIN_FAILED, ['account' => 'users', 'account_id' => null, 'reason' => 'unknown_login_id']);
+
                 return $this->failed('login', self::EMPLOYEE_FAILED);
             }
             if (LoginLock::recordFailure($user)) {
@@ -121,9 +133,13 @@ final class LoginController
         ]);
 
         $throttleKey = 'login-admin|'.Str::lower((string) $credentials['email']).'|'.$request->ip();
+        $accountKey = 'login-admin-account|'.hash('sha256', Str::lower((string) $credentials['email']));
 
         if (RateLimiter::tooManyAttempts($throttleKey, self::MAX_ATTEMPTS)) {
             return $this->failed('email', self::tooMany(RateLimiter::availableIn($throttleKey)), admin: true);
+        }
+        if (RateLimiter::tooManyAttempts($accountKey, self::MAX_ACCOUNT_ATTEMPTS)) {
+            return $this->failed('email', self::tooMany(RateLimiter::availableIn($accountKey)), admin: true);
         }
 
         // the ユーザー種別 is part of the account looked up: any other account is "not found", as a wrong password
@@ -135,6 +151,7 @@ final class LoginController
 
         if (! Auth::guard('web')->attempt($attempt, $request->boolean('remember'))) {
             RateLimiter::hit($throttleKey);
+            RateLimiter::hit($accountKey, self::ACCOUNT_DECAY);
 
             return $this->failed('email', self::ADMIN_FAILED, admin: true);
         }
@@ -147,6 +164,7 @@ final class LoginController
         }
 
         RateLimiter::clear($throttleKey);
+        RateLimiter::clear($accountKey);
         $request->session()->regenerate();
 
         return redirect()->intended(route('core.portal'));
