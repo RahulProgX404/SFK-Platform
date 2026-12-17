@@ -54,7 +54,8 @@ down to the greeting and one お知らせ section that administrators fill.
   (`portal_notices.notified_at`; on save, or `core:portal-notices` every 5 minutes): 社内 / 全員 every employee (Core
   通知 `core.portal-notice`, not the writer), 取引先 / 全員 every 取引先's accounts (portal 通知, `NoticePublisher::
   publishCompany`, registered with `PortalNoticePublisher::alsoTell`). A notice is 未読 for an account until it opens it
-  (`partner_notice_reads`; すべて既読にする on the list). The header menu carries no counts (user 2026-12-16): the
+  (`partner_notice_reads`; すべて既読にする on the list). The menu carries no counts (user 2026-12-16); it is a column on the left of every page (user 2026-12-17, the ERP
+  sidebar's look; under 768 px a strip under the header). The
   メッセージ icon shows the number of the company's messages since the chat was last read
   (`PartnerMessaging::unreadByPartner`) and ホーム's お知らせ card glows while one is 未読; both follow the pulse
   (`/partner/badges`). A sign-in with an 未読 notice opens `/partner/notices` (also at the end of the first sign-in's
@@ -106,7 +107,7 @@ down to the greeting and one お知らせ section that administrators fill.
   お知らせ's megaphone sways (faster while one is 未読), every row is one link with a nudging ›, 重要 a filled red tag.
   No pointing hand, in no case (user 2026-12-16). A card's frame glows only while there is something to see (user
   2026-12-16): the お知らせ card while one is 未読, the メッセージ button while a message is new — `data-news`, kept
-  current by the pulse; 納品書 / 請求書 show their count only. Under 1,024 px お知らせ come first (user 2026-12-15), the buttons under
+  current by the pulse; 納品書 / 請求書 show their count only. Under 1,240 px (the menu takes 220 px; 1,024 px before the menu moved left) お知らせ come first (user 2026-12-15), the buttons under
   them. Motion stops on hover and with reduced motion; no `:has()`. 通知 and the お知らせ list mark 未読 rows with a blue
   ground, a bar and a filled 未読 tag.
   No summary cards, 進行中のご注文 or 最近の納品書. The 取引明細 page is removed; 注文状況 is hidden for now

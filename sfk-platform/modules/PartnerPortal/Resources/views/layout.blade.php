@@ -93,6 +93,10 @@
                     </details>
                 </div>
             </div>
+        </header>
+
+        {{-- the menu on the left of every page (user 2026-12-17); under 768 px a strip under the header --}}
+        <div class="pp-shell">
             <nav class="pp-nav" aria-label="メニュー">
                 <ul>
                     @foreach ($nav as [$route, $label, $patterns])
@@ -105,16 +109,18 @@
                     @endforeach
                 </ul>
             </nav>
-        </header>
 
-        <main class="pp-main">
-            @if (session('status'))
-                <div class="pp-alert is-success" role="status">{{ session('status') }}</div>
-            @endif
-            @yield('content')
-        </main>
+            <div class="pp-content">
+                <main class="pp-main">
+                    @if (session('status'))
+                        <div class="pp-alert is-success" role="status">{{ session('status') }}</div>
+                    @endif
+                    @yield('content')
+                </main>
 
-        <footer class="pp-footer">© {{ now()->year }} {{ $company }}</footer>
+                <footer class="pp-footer">© {{ now()->year }} {{ $company }}</footer>
+            </div>
+        </div>
     @else
         @yield('content')
     @endif

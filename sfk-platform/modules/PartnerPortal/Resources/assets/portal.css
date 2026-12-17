@@ -55,7 +55,7 @@ p { margin: 0; }
 
 /* ---- header ---------------------------------------------------------------------------------------------------- */
 .pp-header { position: sticky; top: 0; z-index: 20; background: var(--sfk-surface); box-shadow: 0 1px 0 var(--sfk-line), 0 4px 14px rgba(16, 24, 40, .04); }
-.pp-header-bar { display: flex; align-items: center; gap: 16px; max-width: 1240px; height: 56px; margin: 0 auto; padding: 0 var(--sfk-gutter); }
+.pp-header-bar { display: flex; align-items: center; gap: 16px; height: 56px; padding: 0 var(--sfk-gutter); }
 .pp-brand { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--sfk-ink); }
 .pp-brand:hover { text-decoration: none; }
 .pp-brand-mark { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(135deg, #2b6aa0, var(--sfk-primary-dark)); color: #fff; font-size: 12px; font-weight: 700; }
@@ -86,13 +86,23 @@ p { margin: 0; }
 .pp-menu a:hover, .pp-menu button:hover { background: var(--sfk-hover); text-decoration: none; }
 .pp-menu form { margin: 0; }
 
-.pp-nav { max-width: 1240px; margin: 0 auto; padding: 0 var(--sfk-gutter); overflow-x: auto; scrollbar-width: none; }
-.pp-nav::-webkit-scrollbar { display: none; }
-.pp-nav ul { display: flex; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.pp-nav a { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 52px; padding: 0 16px; color: var(--sfk-text); font-size: 16px; font-weight: 500; white-space: nowrap; }
-.pp-nav a:hover { color: var(--sfk-ink); text-decoration: none; }
-.pp-nav a.is-active { color: var(--sfk-primary); font-weight: 600; }
-.pp-nav a.is-active::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--sfk-primary); }
+/* ---- menu: a column on the left of every page (user 2026-12-17), the look of the ERP's sidebar (white, the current
+   page a soft blue card with a blue bar); under 768 px a strip under the header ------------------------------------ */
+.pp-shell { flex: 1; display: flex; align-items: stretch; min-width: 0; }
+.pp-nav { flex: none; width: 220px; padding: 16px 12px; background: var(--sfk-surface); border-right: 1px solid var(--sfk-line); }
+.pp-nav ul { position: sticky; top: 72px; display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.pp-nav a { position: relative; display: flex; align-items: center; min-height: 46px; padding: 0 16px; border-radius: var(--sfk-radius); color: var(--sfk-text); font-size: 16px; font-weight: 500; }
+.pp-nav a:hover { background: var(--sfk-hover); color: var(--sfk-ink); text-decoration: none; }
+.pp-nav a.is-active { background: var(--sfk-primary-soft); box-shadow: inset 3px 0 0 var(--sfk-primary); color: var(--sfk-primary); font-weight: 600; }
+.pp-content { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+@media (max-width: 767px) {
+    .pp-shell { flex-direction: column; }
+    .pp-nav { position: sticky; top: 56px; z-index: 19; width: auto; padding: 0 var(--sfk-gutter); border-right: 0; box-shadow: 0 1px 0 var(--sfk-line); overflow-x: auto; scrollbar-width: none; }
+    .pp-nav::-webkit-scrollbar { display: none; }
+    .pp-nav ul { position: static; flex-direction: row; }
+    .pp-nav a { height: 50px; padding: 0 14px; border-radius: 0; white-space: nowrap; }
+    .pp-nav a.is-active { background: none; box-shadow: inset 0 -3px 0 var(--sfk-primary); }
+}
 
 /* ---- page ------------------------------------------------------------------------------------------------------ */
 .pp-main { flex: 1; width: 100%; max-width: 1240px; margin: 0 auto; padding: 24px var(--sfk-gutter) 48px; }
@@ -147,7 +157,8 @@ p { margin: 0; }
 .pp-home-tile-label { flex: 1; min-width: 0; font-size: 20px; font-weight: 700; line-height: 1.4; }
 .pp-home-tile-go { flex: none; color: var(--sfk-muted); font-size: 34px; line-height: 1; transition: transform .15s, color .15s; }
 .pp-home-tile:hover .pp-home-tile-go { color: var(--sfk-primary); transform: translateX(3px); }
-@media (max-width: 1023px) {
+/* one column below 1,240 px: the menu on the left takes 220 px (user 2026-12-17) */
+@media (max-width: 1239px) {
     .pp-home-grid { grid-template-columns: minmax(0, 1fr); }
     /* お知らせ first (user 2026-12-15: the eye goes to them), the buttons under them */
     .pp-home-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
@@ -375,7 +386,7 @@ p { margin: 0; }
 
 /* ---- print ----------------------------------------------------------------------------------------------------- */
 @media print {
-    .pp-header, .pp-footer, .pp-toolbar, .pp-pager, .pp-no-print { display: none !important; }
+    .pp-header, .pp-nav, .pp-footer, .pp-toolbar, .pp-pager, .pp-no-print { display: none !important; }
     body { background: #fff; }
     .pp-card { box-shadow: none; }
 }
