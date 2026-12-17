@@ -10,11 +10,11 @@
 
     Seen, not read (user 2026-12-15: understood at a glance at 70): each button's picture acts out what is behind it —
     the speech bubble types, the truck drives, lines are written on the 請求書, a coin drops into the box — the buttons
-    taking turns from the top (`--pp-i`), counts pulse. The eye is always drawn to お知らせ (user 2026-12-15): its frame
-    glows, its megaphone sways and a pointing hand taps the first 未読 one (with nothing new anywhere the newest; while
-    only messages / 通知 / documents are new, no hand at all); every row is one big link
-    with a › that nudges; on tablets and phones it comes first. Styles and timing: portal.css (「ホーム: seen, not
-    read」), stopped on hover and for reduced motion.
+    taking turns from the top (`--pp-i`), counts pulse. Its megaphone sways; a card's frame glows only while there is
+    something to see (user 2026-12-16): お知らせ while one is 未読, メッセージ while a message is new (live through
+    data-news-for); no pointing hand (user 2026-12-16). Every row is one big link with a › that nudges; on tablets and
+    phones お知らせ come first. Styles and timing: portal.css (「ホーム: seen, not read」), stopped on hover and for
+    reduced motion.
 --}}
 
 @php
@@ -43,20 +43,6 @@
             $tiles[] = ['partner.payments', '入金状況', 'money', null];
         }
     }
-    // the hand taps the first 未読 お知らせ; with nothing new anywhere, the newest; never while only other things are new
-    // (messages, 通知, documents — user 2026-12-15): then no hand at all
-    $pointAt = null;
-    foreach ($notices as $index => $notice) {
-        if ($notice->isUnread) {
-            $pointAt = $index;
-            break;
-        }
-    }
-    $otherNews = $unreadMessages > 0 || array_sum($unreadByKind) > 0;
-    $fallback = $pointAt === null && ! $otherNews && $notices !== [];
-    if ($fallback) {
-        $pointAt = 0;
-    }
 @endphp
 
 @section('title', 'ホーム')
@@ -71,7 +57,8 @@
         </section>
 
         <div class="pp-home-grid">
-            <section class="pp-card pp-home-card is-notices" aria-labelledby="pp-home-notices">
+            {{-- the frame glows only while a notice is 未読 (user 2026-12-16) --}}
+            <section class="pp-card pp-home-card is-notices" data-news-for="notices" data-news="{{ $hasUnreadNotice ? '1' : '0' }}" aria-labelledby="pp-home-notices">
                 <header class="pp-home-head">
                     {{-- a megaphone that sways (stronger while a notice is 未読) --}}
                     <span class="pp-home-head-icon" data-news-for="notices" data-news="{{ $hasUnreadNotice ? '1' : '0' }}" aria-hidden="true">
@@ -97,13 +84,6 @@
                                     @endif
                                 </span>
                                 <span class="pp-home-row-go" aria-hidden="true">›</span>
-                                @if ($loop->index === $pointAt)
-                                    {{-- "look here, press here", without words --}}
-                                    <span class="pp-home-hand" aria-hidden="true" @if ($fallback) data-hand-fallback @endif>
-                                        <span class="pp-home-hand-dot"></span>
-                                        @include('core::partials.tap-hand')
-                                    </span>
-                                @endif
                             </li>
                         @endforeach
                     </ul>

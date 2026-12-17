@@ -27,13 +27,12 @@
         $nav[] = ['partner.messages', 'メッセージ', ['partner.messages']];
         $nav[] = ['partner.notices', 'お知らせ', ['partner.notices', 'partner.notices.*']];
 
-        // ホーム counted them by kind already for its 納品書 / 請求書 buttons
+        // ホーム counted them by kind already for its 納品書 / 請求書 buttons; new messages are not among them (they show
+        // only on the メッセージ icon, user 2026-12-16 — PartnerNotification::scopeShown())
         $unreadByKind ??= \Modules\PartnerPortal\Application\PartnerNotifier::unreadByKind($portalAccount);
         $unreadNotifications = array_sum($unreadByKind);
         // ホーム counted them already for its メッセージ button
         $unreadMessages ??= \Modules\PartnerPortal\Application\PartnerMessaging::unreadByPartner(\Modules\PartnerPortal\Models\PartnerThread::query()->firstWhere('partner_id', $portalPartner->id));
-        // 未読 お知らせ on their tab (user 2026-12-10)
-        $unreadNotices = app(\Modules\PartnerPortal\Application\NoticeFeed::class)->unreadCount($portalAccount, $portalPartner);
     }
 @endphp
 <!DOCTYPE html>
@@ -99,12 +98,8 @@
                     @foreach ($nav as [$route, $label, $patterns])
                         <li>
                             <a href="{{ route($route) }}" @class(['is-active' => request()->routeIs(...$patterns)])>
+                                {{-- no counts on the menu (user 2026-12-16) --}}
                                 {{ $label }}
-                                @if ($route === 'partner.messages')
-                                    <span class="pp-count" data-badge="messages" @if ($unreadMessages === 0) hidden @endif>{{ $unreadMessages > 99 ? '99+' : $unreadMessages }}</span>
-                                @elseif ($route === 'partner.notices')
-                                    <span class="pp-count" data-badge="notices" @if ($unreadNotices === 0) hidden @endif>{{ $unreadNotices > 99 ? '99+' : $unreadNotices }}</span>
-                                @endif
                             </a>
                         </li>
                     @endforeach

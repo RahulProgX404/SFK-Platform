@@ -38,7 +38,9 @@ final class PartnerNotification extends Model implements OutsideDataCache
     }
 
     /**
-     * The 通知 the account is shown: without 注文状況 while that page is hidden (partner-portal.orders_enabled, PP-13, as PortalFeatures::ordersShown()) —
+     * The 通知 the account is shown (the bell, its count and the 通知 list): never new messages — they show only on the
+     * メッセージ icon (user 2026-12-16; their row stays, it keeps the e-mail to once until the chat is read) — and
+     * without 注文状況 while that page is hidden (partner-portal.orders_enabled, PP-13, as PortalFeatures::ordersShown()) —
      * they would open a page that answers 404.
      *
      * @param  Builder<self>  $query
@@ -46,7 +48,12 @@ final class PartnerNotification extends Model implements OutsideDataCache
      */
     public function scopeShown(Builder $query): Builder
     {
-        return config('partner-portal.orders_enabled', false) ? $query : $query->where('kind', '!=', PartnerNotificationKind::OrderStatus->value);
+        $hidden = [PartnerNotificationKind::Message->value];
+        if (! config('partner-portal.orders_enabled', false)) {
+            $hidden[] = PartnerNotificationKind::OrderStatus->value;
+        }
+
+        return $query->whereNotIn('kind', $hidden);
     }
 
     /** @return BelongsTo<PartnerAccount, $this> */

@@ -54,8 +54,9 @@ down to the greeting and one お知らせ section that administrators fill.
   (`portal_notices.notified_at`; on save, or `core:portal-notices` every 5 minutes): 社内 / 全員 every employee (Core
   通知 `core.portal-notice`, not the writer), 取引先 / 全員 every 取引先's accounts (portal 通知, `NoticePublisher::
   publishCompany`, registered with `PortalNoticePublisher::alsoTell`). A notice is 未読 for an account until it opens it
-  (`partner_notice_reads`; すべて既読にする on the list). The お知らせ tab shows the 未読 count and メッセージ the number of the
-  company's messages since the chat was last read (`PartnerMessaging::unreadByPartner`); both follow the pulse
+  (`partner_notice_reads`; すべて既読にする on the list). The header menu carries no counts (user 2026-12-16): the
+  メッセージ icon shows the number of the company's messages since the chat was last read
+  (`PartnerMessaging::unreadByPartner`) and ホーム's お知らせ card glows while one is 未読; both follow the pulse
   (`/partner/badges`). A sign-in with an 未読 notice opens `/partner/notices` (also at the end of the first sign-in's
   パスワードの変更); without one it opens the page asked for, else `/partner`.
 - **PP-07 Billing per account.** 請求・支払情報を表示 (`can_view_billing`) per account. Without it the account sees no
@@ -101,11 +102,11 @@ down to the greeting and one お知らせ section that administrators fill.
   or that 通知 reads it; documents published before the account existed are not counted. The lists mark 未読 rows. The
   counts come from the bell's one grouped query (`PartnerNotifier::unreadByKind()`), so ホーム costs no extra query.
   Seen, not read (user 2026-12-15, for people of 70 too): each button's picture acts out its page (the bubble types, the
-  truck drives, the 請求書's lines are written, a coin drops into the box; in turns from the top) and counts pulse; the
-  eye is always drawn to お知らせ — its frame glows, its megaphone sways (faster while one is 未読), every row is one
-  link with a nudging ›, 重要 a filled red tag, and a pointing hand (Core `core::partials.tap-hand`) taps the first 未読
-  one; with nothing new anywhere the newest (it leaves when a message or 通知 comes in), and while only messages / 通知 /
-  documents are new no hand at all; never on the buttons. Under 1,024 px お知らせ come first (user 2026-12-15), the buttons under
+  truck drives, the 請求書's lines are written, a coin drops into the box; in turns from the top) and counts pulse;
+  お知らせ's megaphone sways (faster while one is 未読), every row is one link with a nudging ›, 重要 a filled red tag.
+  No pointing hand, in no case (user 2026-12-16). A card's frame glows only while there is something to see (user
+  2026-12-16): the お知らせ card while one is 未読, the メッセージ button while a message is new — `data-news`, kept
+  current by the pulse; 納品書 / 請求書 show their count only. Under 1,024 px お知らせ come first (user 2026-12-15), the buttons under
   them. Motion stops on hover and with reduced motion; no `:has()`. 通知 and the お知らせ list mark 未読 rows with a blue
   ground, a bar and a filled 未読 tag.
   No summary cards, 進行中のご注文 or 最近の納品書. The 取引明細 page is removed; 注文状況 is hidden for now
@@ -157,6 +158,8 @@ down to the greeting and one お知らせ section that administrators fill.
 | お知らせ | a お知らせ for them reached 掲載開始 |
 
 Each has a once-key, so a document never notifies twice. Accounts switch e-mails off in アカウント設定.
+New messages are never in the bell, its count or the 通知 list (user 2026-12-16, `PartnerNotification::scopeShown()`):
+they show only on the メッセージ icon; their row is still written, for the e-mail and its once-key.
 
 ## Real time and speed
 

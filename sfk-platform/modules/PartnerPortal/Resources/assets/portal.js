@@ -123,20 +123,15 @@
     const every = Math.max(4, Number(body.dataset.pulseSeconds) || 8) * 1000;
     let version = null;
 
-    const news = {};
     const drawBadge = (key, count) => {
         document.querySelectorAll('[data-badge="' + key + '"]').forEach((badge) => {
             badge.textContent = count > 99 ? '99+' : String(count);
             badge.hidden = count <= 0;
         });
-        // what moves while there is news (the bell, a ホーム button, the megaphone): an attribute, never :has()
+        // what moves while there is news (the bell, a ホーム button, the megaphone, a glowing card): an attribute, never :has()
         document.querySelectorAll('[data-news-for="' + key + '"]').forEach((host) => {
             host.dataset.news = count > 0 ? '1' : '0';
         });
-        // ホーム's hand on the newest お知らせ (nothing was new) leaves once a message or 通知 comes in (user 2026-12-15)
-        news[key] = count;
-        const otherNews = (news.messages || 0) + (news.notifications || 0) > 0;
-        document.querySelectorAll('[data-hand-fallback]').forEach((hand) => { hand.hidden = otherNews; });
     };
 
     const badges = async () => {

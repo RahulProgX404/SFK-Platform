@@ -93,7 +93,6 @@ p { margin: 0; }
 .pp-nav a:hover { color: var(--sfk-ink); text-decoration: none; }
 .pp-nav a.is-active { color: var(--sfk-primary); font-weight: 600; }
 .pp-nav a.is-active::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--sfk-primary); }
-.pp-nav .pp-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9999px; background: var(--sfk-danger); color: #fff; font-size: 11px; font-weight: 700; }
 
 /* ---- page ------------------------------------------------------------------------------------------------------ */
 .pp-main { flex: 1; width: 100%; max-width: 1240px; margin: 0 auto; padding: 24px var(--sfk-gutter) 48px; }
@@ -402,7 +401,8 @@ a.pp-alert:hover { text-decoration: none; filter: brightness(.98); }
 /* ============================================================================================================
    ホーム: seen, not read (user 2026-12-15 — understood at a glance by everyone, people of 70 too). Each button's
    picture acts out its page; the buttons take turns from the top (--pp-i × 1.5 s in a 6 s round), so the eye is led
-   down the list and nothing moves all at once. A pointing hand taps the button with something new; counts pulse;
+   down the list and nothing moves all at once. No pointing hand (user 2026-12-16); counts pulse; a card's frame glows only
+   while there is something to see;
    お知らせ rows are whole links. Only transform / opacity / a few SVG strokes move (no layout); everything stops on
    hover and for people whose system asks for less motion.
    ============================================================================================================ */
@@ -416,7 +416,6 @@ a.pp-alert:hover { text-decoration: none; filter: brightness(.98); }
 .pp-home-tile-icon { width: 68px; height: 68px; border-radius: 16px; }
 .pp-home-tile-icon svg { width: 44px; height: 44px; }
 .pp-home-tile:active { transform: scale(.985); }
-.pp-home-tile-icon::before { content: ""; position: absolute; inset: -5px; border: 2px solid var(--sfk-primary); border-radius: 20px; opacity: 0; pointer-events: none; animation: pp-turn var(--pp-round) ease-in-out var(--pp-turn) infinite; }
 .pp-home-tile-go { animation: pp-go var(--pp-round) ease-in-out var(--pp-turn) infinite; }
 .pp-home-tile svg [class^="pp-ti-"] { transform-box: fill-box; }
 
@@ -441,16 +440,11 @@ a.pp-alert:hover { text-decoration: none; filter: brightness(.98); }
 /* counts: a ring spreads from the number while there is something new */
 .pp-home-tile-count::after, .pp-dot::after { content: ""; position: absolute; inset: -3px; border: 2px solid var(--sfk-danger); border-radius: inherit; opacity: 0; pointer-events: none; animation: pp-badge 2s ease-out infinite; }
 
-/* お知らせ always draw the eye (user 2026-12-15): the frame glows now and then, the head is tinted, the megaphone sways,
-   and the hand taps the first 未読 row (else the newest), at its › */
-.pp-home-card.is-notices { animation: pp-glow 5s ease-in-out 1s infinite; }
+/* a frame glows only while there is something to see (user 2026-12-16): お知らせ while one is 未読, メッセージ while a
+   message is new — data-news, kept current by the pulse; the お知らせ head stays tinted */
+.pp-home-card.is-notices[data-news="1"], .pp-home-tile[data-news-for="messages"][data-news="1"] { animation: pp-glow 5s ease-in-out 1s infinite; }
+.pp-home-tile[data-news-for="messages"][data-news="1"]:hover { animation: none; }
 .pp-home-card.is-notices .pp-home-head { background: linear-gradient(90deg, var(--sfk-primary-soft), #fff 70%); }
-.pp-home-hand { position: absolute; right: 26px; bottom: -26px; z-index: 2; width: 54px; height: 54px; opacity: 0; pointer-events: none; transform-origin: 43% 11%; animation: pp-tap 2.6s ease-in-out .8s infinite; }
-.pp-home-hand svg { display: block; width: 54px; height: 54px; filter: drop-shadow(0 3px 5px rgba(5, 40, 80, .28)); }
-.pp-home-hand-dot { position: absolute; left: 9px; top: -8px; width: 28px; height: 28px; border: 3px solid var(--sfk-primary); border-radius: 9999px; opacity: 0; animation: pp-press 2.6s ease-out .8s infinite; }
-.pp-home-notices:hover .pp-home-hand, .pp-home-notices:focus-within .pp-home-hand { opacity: 0; animation: none; }
-.pp-home-notices:hover .pp-home-hand-dot, .pp-home-notices:focus-within .pp-home-hand-dot { animation: none; }
-.pp-home-notices li:last-child .pp-home-hand { bottom: -14px; }
 .pp-home-tile:hover .pp-home-tile-go, .pp-home-tile:focus-visible .pp-home-tile-go { animation: none; }
 
 /* お知らせ: the megaphone sways while one is 未読; every row is one big link with a › */
@@ -483,14 +477,10 @@ a.pp-alert:hover { text-decoration: none; filter: brightness(.98); }
     .pp-home-notices li { grid-template-columns: minmax(0, 1fr) auto; }
     .pp-home-notices li .pp-home-date, .pp-home-notices li .pp-home-title { grid-column: 1; }
     .pp-home-row-go { grid-column: 2; grid-row: 1 / span 2; }
-    .pp-home-hand { right: 14px; bottom: -22px; width: 46px; height: 46px; }
-    .pp-home-hand svg { width: 46px; height: 46px; }
-    .pp-home-hand-dot { left: 7px; top: -8px; width: 24px; height: 24px; }
     .pp-home-tile-icon { width: 56px; height: 56px; border-radius: 14px; }
     .pp-home-tile-icon svg { width: 36px; height: 36px; }
 }
 
-@keyframes pp-turn { 0% { opacity: 0; transform: scale(.92); } 8% { opacity: .55; transform: scale(1); } 24% { opacity: .55; } 32%, 100% { opacity: 0; transform: scale(1.08); } }
 @keyframes pp-go { 0%, 30%, 100% { transform: translateX(0); } 8%, 20% { transform: translateX(6px); } 14% { transform: translateX(1px); } }
 @keyframes pp-type { 0%, 10%, 20%, 100% { transform: translateY(0); } 5%, 15% { transform: translateY(-2.6px); } }
 @keyframes pp-drive { 0% { transform: translate(-2.5px, 0); } 6% { transform: translate(-1.5px, -.8px); } 12% { transform: translate(-.5px, 0); } 18% { transform: translate(.5px, -.8px); } 24% { transform: translate(1.5px, 0); } 32%, 100% { transform: translate(0, 0); } }
@@ -500,16 +490,6 @@ a.pp-alert:hover { text-decoration: none; filter: brightness(.98); }
 @keyframes pp-drop { 0% { opacity: 0; transform: translateY(-4px); } 6% { opacity: 1; transform: translateY(-4px); } 20% { opacity: 1; transform: translateY(6px); } 24% { opacity: 0; transform: translateY(8px); } 25% { opacity: 0; transform: translateY(-2px); } 32%, 100% { opacity: 1; transform: translateY(0); } }
 @keyframes pp-glow { 0%, 40%, 100% { box-shadow: 0 0 0 1px var(--sfk-line); } 12% { box-shadow: 0 0 0 4px rgba(5, 70, 126, .28), 0 8px 24px rgba(5, 70, 126, .14); } 24% { box-shadow: 0 0 0 2px rgba(5, 70, 126, .16); } }
 @keyframes pp-badge { 0% { opacity: .8; transform: scale(1); } 70%, 100% { opacity: 0; transform: scale(1.7); } }
-/* the hand comes in, presses (smaller), lets go and leaves */
-@keyframes pp-tap {
-    0% { opacity: 0; transform: translate(20px, 18px) rotate(-16deg); }
-    20% { opacity: 1; transform: translate(0, 0) rotate(-16deg); }
-    32% { opacity: 1; transform: translate(-1px, -2px) rotate(-16deg) scale(.86); }
-    44% { opacity: 1; transform: translate(0, 0) rotate(-16deg) scale(1); }
-    78% { opacity: 1; transform: translate(0, 0) rotate(-16deg); }
-    100% { opacity: 0; transform: translate(20px, 18px) rotate(-16deg); }
-}
-@keyframes pp-press { 0%, 28% { opacity: 0; transform: scale(.4); } 34% { opacity: .9; transform: scale(.6); } 62%, 100% { opacity: 0; transform: scale(1.9); } }
 @keyframes pp-sway { 0%, 34%, 100% { transform: rotate(0); } 6%, 18% { transform: rotate(-9deg); } 12%, 24% { transform: rotate(7deg); } }
 @keyframes pp-wave { 0%, 30%, 100% { opacity: .35; } 8%, 22% { opacity: 1; } }
 @keyframes pp-nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(5px); } }
@@ -518,7 +498,6 @@ a.pp-alert:hover { text-decoration: none; filter: brightness(.98); }
 
 @media (prefers-reduced-motion: reduce) {
     .pp-home *, .pp-home *::before, .pp-home *::after, .pp-icon-button svg, .pp-dot::after { animation: none !important; }
-    .pp-home-hand { opacity: 1; transform: rotate(-16deg); }
     .pp-ti-speed { opacity: .35; }
 }
 

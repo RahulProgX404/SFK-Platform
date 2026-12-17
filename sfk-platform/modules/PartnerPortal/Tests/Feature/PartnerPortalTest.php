@@ -572,12 +572,12 @@ it('shows a 共通管理 お知らせ by its 公開先: 社内 on /portal, 取�
     $this->get('/partner/notices/company/'.$company->id)->assertNotFound();
 });
 
-it('opens お知らせ after the sign-in while one is 未読, and counts them on the tab (user 2026-12-10)', function () {
+it('opens お知らせ after the sign-in while one is 未読, with no count on the menu (user 2026-12-10/16)', function () {
     $login = fn () => $this->post('/partner/login', ['email' => $this->account->email, 'password' => 'secret-123']);
 
-    // no notice: the home page, no count on the tab
+    // no notice: the home page; the menu never carries a count (user 2026-12-16)
     $login()->assertRedirect('/partner');
-    expect($this->get('/partner')->getContent())->toMatch('/class="pp-count" data-badge="notices"\s+hidden\s*>/');
+    expect($this->get('/partner')->getContent())->not->toContain('pp-count');
     $this->getJson('/partner/badges')->assertJson(['notices' => 0]);
     $this->post('/partner/logout');
 
@@ -589,11 +589,11 @@ it('opens お知らせ after the sign-in while one is 未読, and counts them on
 
     $login()->assertRedirect('/partner/notices');
     $page = $this->get('/partner/notices')->assertOk()->assertSee('未読')->assertSee('すべて既読にする');
-    expect($page->getContent())->toMatch('/class="pp-count" data-badge="notices"\s*>2</');
+    expect($page->getContent())->not->toContain('pp-count');
     $this->getJson('/partner/badges')->assertJson(['notices' => 2]);
 
-    // opening one reads it; the count follows
-    expect($this->get('/partner/notices/'.$own->id)->assertOk()->getContent())->toMatch('/class="pp-count" data-badge="notices"\s*>1</');
+    // opening one reads it; the count (ホーム's お知らせ card) follows
+    $this->get('/partner/notices/'.$own->id)->assertOk();
     $this->getJson('/partner/badges')->assertJson(['notices' => 1]);
     $this->post('/partner/logout');
     $login()->assertRedirect('/partner/notices');
@@ -649,7 +649,7 @@ it('tells the people of its 公開先 when a 共通管理 お知らせ is publis
     expect($commands)->toContain('core:portal-notices */5 * * * *');
 });
 
-it('counts the company\'s unread messages on the メッセージ tab (user 2026-12-10)', function () {
+it('shows the company\'s new messages on the メッセージ icon only — not on the menu, the bell or the 通知 list (user 2026-12-10/16)', function () {
     $thread = app(PartnerMessaging::class)->sendFromPartner($this->account, '見積をお願いします', null)->thread;
     foreach (['承知しました', '本日中にお送りします', '送付しました'] as $text) {
         $this->travel(1)->seconds();
@@ -657,7 +657,15 @@ it('counts the company\'s unread messages on the メッセージ tab (user 2026-
     }
 
     $this->actingAs($this->account, 'partner')->getJson('/partner/badges')->assertJson(['messages' => 3]);
-    expect($this->get('/partner')->getContent())->toMatch('/class="pp-count" data-badge="messages"\s*>3</');
+    $html = (string) $this->get('/partner')->getContent();
+    expect($html)->toMatch('/class="pp-dot" data-badge="messages"\s*>3</')
+        ->not->toContain('pp-count')
+        // the bell: nothing, though the e-mail 通知 of the message was written
+        ->toMatch('/class="pp-icon-button is-bell"[^>]*data-news="0"/')
+        ->toMatch('/class="pp-dot" data-badge="notifications"\s+hidden\s*>0</')
+        ->and(PartnerNotification::query()->where('partner_account_id', $this->account->id)->where('kind', PartnerNotificationKind::Message->value)->count())->toBe(1);
+    $this->getJson('/partner/badges')->assertJson(['notifications' => 0]);
+    $this->get('/partner/notifications')->assertOk()->assertDontSee('からメッセージが届きました');
 
     $this->get('/partner/messages')->assertOk();
     $this->getJson('/partner/badges')->assertJson(['messages' => 0]);
@@ -731,11 +739,11 @@ it('highlights the 未読 お知らせ on ホーム (user 2026-12-15)', function
     $this->actingAs($this->account, 'partner')->get(route('partner.notices.show', $read->id))->assertOk();
     $html = (string) $this->get('/partner')->assertOk()->getContent();
 
-    expect($html)->toMatch('/<li class="is-unread">\s*<time[^>]*>[^<]*<\/time>\s*<span class="pp-home-title">\s*<a[^>]*>新しいお知らせ/')
-        ->not->toMatch('/<li class="is-unread">\s*<time[^>]*>[^<]*<\/time>\s*<span class="pp-home-title">\s*<a[^>]*>既読のお知らせ/');
+    expect($html)->toMatch('/<li class="is-unread"[^>]*>\s*<time[^>]*>[^<]*<\/time>\s*<span class="pp-home-title">\s*<a[^>]*>新しいお知らせ/')
+        ->not->toMatch('/<li class="is-unread"[^>]*>\s*<time[^>]*>[^<]*<\/time>\s*<span class="pp-home-title">\s*<a[^>]*>既読のお知らせ/');
 });
 
-it('shows ホーム in pictures that act out their page and always draws the eye to お知らせ (user 2026-12-15)', function () {
+it('shows ホーム in pictures that act out their page, with no hand, and glows only for what is new (user 2026-12-15/16)', function () {
     // the page as the 取引先 sees it; records made in between are made as staff (created_by is a user)
     $page = function (): string {
         $html = (string) $this->actingAs($this->account, 'partner')->get('/partner')->assertOk()->getContent();
@@ -748,50 +756,49 @@ it('shows ホーム in pictures that act out their page and always draws the eye
 
         return $found[0];
     };
-    $rows = function (string $html): array {
-        preg_match_all('/<li class="(?:is-unread)?">\s*<time.*?<\/li>/s', $html, $found);
+    $card = fn (string $html): string => preg_match('/<section class="pp-card pp-home-card is-notices"[^>]*>/', $html, $found) ? $found[0] : '';
 
-        return $found[0];
-    };
-
-    // each picture moves in its turn; no hand on the buttons (user 2026-12-15) — the お知らせ card glows
+    // each picture moves in its turn; nothing new: no card glows (data-news="0")
     $quiet = $page();
     $buttons = $tiles($quiet);
     expect($buttons)->toHaveCount(3)
-        ->and($buttons[0])->toContain('is-message')->toContain('pp-ti-dot')->toContain('data-news="0"')->toContain('--pp-i: 0')
+        ->and($buttons[0])->toContain('is-message')->toContain('pp-ti-dot')->toContain('data-news-for="messages"')->toContain('data-news="0"')->toContain('--pp-i: 0')
         ->and($buttons[1])->toContain('is-truck')->toContain('pp-ti-truck')->toContain('--pp-i: 1')
         ->and($buttons[2])->toContain('is-invoice')->toContain('pp-ti-line')
-        ->and(implode('', $buttons))->not->toContain('pp-home-hand')
-        ->and($quiet)->toContain('pp-home-card is-notices');
+        ->and($card($quiet))->toContain('data-news-for="notices"')->toContain('data-news="0"');
 
-    // a read お知らせ and nothing new anywhere: the hand taps the newest (it leaves when a message or 通知 comes in)
+    // a read お知らせ and a new 納品書: still no glow on the お知らせ card, the 納品書 button only counts
     $old = PartnerNotice::query()->create(['title' => '前のお知らせ', 'audience' => NoticeAudience::All->value, 'published_at' => now()->subDays(3)]);
     $this->actingAs($this->account, 'partner')->get(route('partner.notices.show', $old->id))->assertOk();
     auth()->shouldUse('web');
-    $calm = $rows($page());
-    expect($calm)->toHaveCount(1)->and($calm[0])->toContain('pp-home-hand')->toContain('data-hand-fallback');
-
-    // a new 納品書 but no new お知らせ (user 2026-12-15): its button is marked (live through data-news-for), no hand anywhere
-    $note = portalDeliveryNote($this->alpha, '未');
-    $note->update(['send_status' => '未送済']);
+    portalDeliveryNote($this->alpha, '未')->update(['send_status' => '未送済']);
     $busy = $page();
-    expect($tiles($busy)[1])->toContain('data-news-for="delivery-notes"')->toContain('data-news="1"')
-        ->and($busy)->not->toContain('pp-home-hand');
+    expect($card($busy))->toContain('data-news="0"')
+        ->and($tiles($busy)[1])->toContain('data-news-for="delivery-notes"')->toContain('data-news="1"');
 
-    // a 未読 お知らせ: the hand taps it, whatever else is new
+    // a new message: the メッセージ button is marked (its frame glows, live through data-news-for)
+    $messaging = app(PartnerMessaging::class);
+    $messaging->sendFromStaff($this->admin, $messaging->threadFor($this->alpha->id), 'ご確認ください。', null);
+    expect($tiles($page())[0])->toContain('data-news="1"');
+
+    // a 未読 お知らせ: the お知らせ card glows; never a hand, whatever is new
     PartnerNotice::query()->create(['title' => '新しいお知らせ', 'audience' => NoticeAudience::All->value, 'published_at' => now()->subDay()]);
     $html = $page();
-    $list = $rows($html);
-    expect($list[0])->toContain('新しいお知らせ')->toContain('pp-home-hand')->not->toContain('data-hand-fallback')
-        ->and($list[1])->not->toContain('pp-home-hand')
-        ->and(substr_count($html, 'class="pp-home-hand"'))->toBe(1)
-        ->and($html)->toContain('data-news-for="notices" data-news="1"')
+    expect($card($html))->toContain('data-news="1"')
+        ->and($html)->not->toContain('pp-home-hand')
+        ->toContain('<li class="is-unread">')
         ->toMatch('/class="pp-icon-button is-bell"[^>]*data-news="1"/')
         ->toContain('<span class="pp-home-row-go" aria-hidden="true">');
 
-    // the motion stops for people who ask for less, and never restyles the page on use; お知らせ first when stacked
+    // the glow is tied to what is new; motion stops for people who ask for less, never restyles the page on use;
+    // お知らせ first when stacked; no hand in the styles or the script
     $css = (string) file_get_contents(base_path('modules/PartnerPortal/Resources/assets/portal.css'));
-    expect($css)->toContain('prefers-reduced-motion: reduce')->not->toContain(':has(')->not->toContain('order: -1');
+    $script = (string) file_get_contents(base_path('modules/PartnerPortal/Resources/assets/portal.js'));
+    expect($css)->toContain('.pp-home-card.is-notices[data-news="1"], .pp-home-tile[data-news-for="messages"][data-news="1"] { animation: pp-glow')
+        ->not->toMatch('/\.pp-home-card\.is-notices \{[^}]*pp-glow/')
+        ->toContain('prefers-reduced-motion: reduce')->not->toContain(':has(')->not->toContain('order: -1')
+        ->not->toContain('pp-home-hand')
+        ->and($script)->not->toContain('hand');
 });
 
 it('highlights the 未読 通知 with a 未読 tag (user 2026-12-15)', function () {
