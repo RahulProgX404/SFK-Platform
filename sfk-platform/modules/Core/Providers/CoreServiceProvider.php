@@ -42,6 +42,7 @@ use Livewire\Livewire;
 use Modules\Core\Access\DashboardAccess;
 use Modules\Core\Application\Access\AccessRequests;
 use Modules\Core\Application\Apps\AppDiscovery;
+use Modules\Core\Application\Apps\AppUsageLog;
 use Modules\Core\Application\Audit\SecurityLog;
 use Modules\Core\Application\Auth\LoginLock;
 use Modules\Core\Application\Auth\SignInSides;
@@ -122,6 +123,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
         ComponentHookRegistry::register(QuietModalClose::class);
 
         $this->app->singleton(DocumentNumberGenerator::class);
+        $this->app->scoped(AppUsageLog::class); // keeps the user's rows for one request
         $this->app->singleton(RelatedLists::class);
         $this->app->singleton(RecordTabs::class);
         $this->app->singleton(RecordActions::class);

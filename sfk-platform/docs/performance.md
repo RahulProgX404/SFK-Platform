@@ -51,8 +51,9 @@ account-page tests read `AccountAssets::bundle()`.
 
 ### Left
 
-- /erp reads the user's app usages in 3 queries (よく使うアプリ ×2, 最近表示した項目): one query could serve both; they
-  change on every app visit, so a cache would rarely help.
+- /erp reads the user's app usages in ONE query since 2026-12-18 (よく使うアプリ and 最近表示した項目 share the request's
+  `AppUsageLog`, bound per request; 「みんながよく使う」 only while the user has opened none of their apps). Not cached:
+  they change on every app visit.
 - A record page reads its comments and 変更履歴 while the side panel is closed (2 queries), as before.
 
 ## Pass 2026-11-24: the whole system

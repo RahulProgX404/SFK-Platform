@@ -14,9 +14,15 @@ use Modules\Core\Models\AppUsage;
  * Which apps a user opens (bug.md 2026-11-05): written when an app screen is first drawn (HasAppChrome), read for
  * よく使うアプリ (the アプリ panel of the dashboard) and the recent records (クイックアクション when nothing waits). Only the
  * user's own use is kept and shown back to them.
+ *
+ * Bound per request (CoreServiceProvider): a user's rows — one per app they opened, so a few dozen at most — are read
+ * once and serve both readers of /erp (2026-12-18: 1 query in place of 2; docs/performance.md).
  */
 final class AppUsageLog
 {
+    /** @var array<int, list<AppUsage>> the rows read in this request, by user id */
+    private array $rows = [];
+
     /**
      * One opening of an app screen; with the record of a record / edit page. One statement (insert, or add 1 on the
      * unique user_id + app_code) — it runs on every app screen, and each query to a remote database is a round trip.
@@ -33,6 +39,7 @@ final class AppUsageLog
         }
 
         AppUsage::query()->upsert([$values], ['user_id', 'app_code'], $update);
+        unset($this->rows[$user->id]);
         // no model events (one statement): the user's open dashboard learns it from their own stamp (最近表示した項目)
         DataPulse::touchedBy(DataPulse::APP_USAGE, $user->id);
     }
@@ -45,13 +52,11 @@ final class AppUsageLog
      */
     public function mostUsed(User $user, ?array $codes = null, int $limit = 5): array
     {
-        return AppUsage::query()
-            ->where('user_id', $user->id)
-            ->when($codes !== null, fn ($query) => $query->whereIn('app_code', $codes))
-            ->orderByDesc('visits')->orderByDesc('last_visited_at')
-            ->limit($limit)
-            ->pluck('app_code')
-            ->all();
+        $usages = array_filter($this->usagesOf($user), fn (AppUsage $usage): bool => $codes === null || in_array($usage->app_code, $codes, true));
+        usort($usages, fn (AppUsage $a, AppUsage $b): int => [$b->visits, $b->last_visited_at?->getTimestamp() ?? 0, $a->id]
+            <=> [$a->visits, $a->last_visited_at?->getTimestamp() ?? 0, $b->id]);
+
+        return array_map(fn (AppUsage $usage): string => $usage->app_code, array_slice($usages, 0, $limit));
     }
 
     /**
@@ -62,6 +67,10 @@ final class AppUsageLog
      */
     public function popular(?array $codes = null, int $limit = 5): array
     {
+        if ($codes === []) {
+            return [];
+        }
+
         return AppUsage::query()
             ->when($codes !== null, fn ($query) => $query->whereIn('app_code', $codes))
             ->groupBy('app_code')
@@ -93,12 +102,19 @@ final class AppUsageLog
      */
     public function recent(User $user, int $limit = 5): array
     {
-        return AppUsage::query()
-            ->where('user_id', $user->id)
-            ->whereNotNull('last_visited_at')
-            ->orderByDesc('last_visited_at')->orderByDesc('id')
-            ->limit($limit)
-            ->get()
-            ->all();
+        $usages = array_filter($this->usagesOf($user), fn (AppUsage $usage): bool => $usage->last_visited_at !== null);
+        usort($usages, fn (AppUsage $a, AppUsage $b): int => [$b->last_visited_at?->getTimestamp(), $b->id] <=> [$a->last_visited_at?->getTimestamp(), $a->id]);
+
+        return array_slice($usages, 0, $limit);
+    }
+
+    /**
+     * All of the user's rows (one per app opened), read once per request.
+     *
+     * @return list<AppUsage>
+     */
+    private function usagesOf(User $user): array
+    {
+        return $this->rows[$user->id] ??= AppUsage::query()->where('user_id', $user->id)->get()->all();
     }
 }
