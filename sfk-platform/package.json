@@ -1,0 +1,7 @@
+{
+    "private": true,
+    "description": "Browser tests only (tests/Browser, pestphp/pest-plugin-browser). Installed into the node_modules Docker volume.",
+    "devDependencies": {
+        "playwright": "1.59.1"
+    }
+}

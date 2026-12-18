@@ -10,6 +10,8 @@ use Modules\Core\Filament\AppResource;
 use Modules\Core\Models\BusinessApp;
 use Modules\Core\Models\EmployeeCategory;
 use Modules\Core\Models\Space;
+use Pest\Browser\Api\AwaitableWebpage;
+use Pest\Browser\Api\Webpage;
 use Tests\TestCase;
 
 /*
@@ -25,6 +27,14 @@ pest()->extend(TestCase::class)->in('Unit', '../modules/*/Tests/Unit');
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature', '../modules/*/Tests/Feature');
+
+// Browser tests (pestphp/pest-plugin-browser): the critical flows clicked through in Chromium, against the app served
+// by the test process on the same fresh test database. Made-up people and data only.
+pest()->extend(TestCase::class)
+    ->use(RefreshDatabase::class)
+    ->in('Browser');
+// the first page of a run compiles its views; the dashboard then loads its cards
+pest()->browser()->timeout(20_000);
 
 /*
 |--------------------------------------------------------------------------
@@ -94,4 +104,47 @@ function employeeMasterFields(array $overrides = []): array
         'overtime_rate' => 1875,
         ...$overrides,
     ];
+}
+
+/*
+|--------------------------------------------------------------------------
+| Browser helpers (tests/Browser)
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * Picks an option of a Filament select the way a person does: open it, type, click the option. The select loads its
+ * script lazily, so it waits until the field is ready first.
+ *
+ * @param  Webpage|AwaitableWebpage  $page
+ */
+function chooseOption(object $page, string $field, string $search, string $option): object
+{
+    $wrapper = '.fi-fo-field:has(label[for="form.'.$field.'"])';
+    $search_box = "{$wrapper} .fi-select-input-search-ctn input";
+    // the select's script loads lazily: a click before it is ready does nothing, so click again while the dropdown is
+    // still closed (aria-expanded of Filament's select.js) — never once it is open, which would close it again
+    $button = "{$wrapper} .fi-select-input-btn";
+    for ($try = 0; $try < 20; $try++) {
+        if ($page->script("document.querySelector('{$button}')?.getAttribute('aria-expanded') === 'true'") === true) {
+            break;
+        }
+        if ($try % 4 === 0) {
+            $page->click($button);
+        }
+        $page->wait(0.25);
+    }
+
+    return $page->type($search_box, $search)->click($option);
+}
+
+/**
+ * Grants every user of an app (全員) the given abilities on top of 閲覧 (openAppTo).
+ *
+ * @param  list<AppAbility>  $abilities
+ */
+function grantAbilities(BusinessApp $app, array $abilities): void
+{
+    $app->permissions()->update(collect($abilities)->mapWithKeys(fn (AppAbility $ability): array => [$ability->column() => true])->all());
+    BusinessApp::forgetCached();
 }
