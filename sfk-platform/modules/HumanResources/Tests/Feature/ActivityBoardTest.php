@@ -13,6 +13,7 @@ use Filament\Facades\Filament;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Modules\Core\Application\Apps\AppLifecycle;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Domain\Apps\AppAbility;
 use Modules\Core\Domain\Apps\AppStatus;
 use Modules\Core\Domain\Apps\PermissionSubject;
@@ -20,7 +21,6 @@ use Modules\Core\Domain\People\EmploymentStatus;
 use Modules\Core\Filament\Support\ThemeAssets;
 use Modules\Core\Models\BusinessApp;
 use Modules\HumanResources\Application\ActivitySchedules\ActivityBoard;
-use Modules\HumanResources\Application\HrActionNotAllowed;
 use Modules\HumanResources\Domain\ActivitySchedules\OutingStatus;
 use Modules\HumanResources\Domain\LeaveRequests\LeaveRequestStatus;
 use Modules\HumanResources\Filament\Pages\ActivityBoardPage;
@@ -212,7 +212,7 @@ it('checks the reason, 戻り日付 and the times', function () {
     Livewire::test(ActivityBoardPage::class)
         ->callAction(TestAction::make('add'), data: ['returns_on' => '2026-12-03', 'returns_at' => null, 'reason' => '訪問'])
         ->assertHasActionErrors(['returns_at' => 'required']);
-    expect(fn () => app(ActivityBoard::class)->save($this->employee, ['returns_on' => '2026-12-03', 'reason' => '訪問']))->toThrow(HrActionNotAllowed::class, '戻り予定を入力してください。');
+    expect(fn () => app(ActivityBoard::class)->save($this->employee, ['returns_on' => '2026-12-03', 'reason' => '訪問']))->toThrow(ActionNotAllowed::class, '戻り予定を入力してください。');
 
     expect(ActivitySchedule::query()->count())->toBe(0);
 
@@ -255,12 +255,12 @@ it('changes, marks 帰社 and deletes the own outings until 帰社 — afterward
         ->assertActionHidden(TestAction::make('undoReturn')->arguments(['outing' => $own->id]))
         ->assertActionHidden(TestAction::make('delete')->arguments(['outing' => $own->id]));
     $board = app(ActivityBoard::class);
-    expect(fn () => $board->markReturned($this->employee, $own->fresh()))->toThrow(HrActionNotAllowed::class, 'すでに帰社済です。')
-        ->and(fn () => $board->save($this->employee, ['reason' => '後から変更'], $own->fresh()))->toThrow(HrActionNotAllowed::class)
-        ->and(fn () => $board->undoReturned($this->employee, $own->fresh()))->toThrow(HrActionNotAllowed::class)
-        ->and(fn () => $board->delete($this->employee, $own->fresh()))->toThrow(HrActionNotAllowed::class)
-        ->and(fn () => $board->delete($this->employee, $other))->toThrow(HrActionNotAllowed::class)
-        ->and(fn () => $board->markReturned($this->employee, $other))->toThrow(HrActionNotAllowed::class);
+    expect(fn () => $board->markReturned($this->employee, $own->fresh()))->toThrow(ActionNotAllowed::class, 'すでに帰社済です。')
+        ->and(fn () => $board->save($this->employee, ['reason' => '後から変更'], $own->fresh()))->toThrow(ActionNotAllowed::class)
+        ->and(fn () => $board->undoReturned($this->employee, $own->fresh()))->toThrow(ActionNotAllowed::class)
+        ->and(fn () => $board->delete($this->employee, $own->fresh()))->toThrow(ActionNotAllowed::class)
+        ->and(fn () => $board->delete($this->employee, $other))->toThrow(ActionNotAllowed::class)
+        ->and(fn () => $board->markReturned($this->employee, $other))->toThrow(ActionNotAllowed::class);
     expect($own->fresh()->returned_at)->not->toBeNull()->and($other->fresh()->returned_at)->toBeNull();
 
     // administrators: anyone's, after 帰社 too, and outings for another person
@@ -291,7 +291,7 @@ it('marks 帰社 only at or after 外出 — also when 外出 is changed afterwa
         ->assertSee('setTimeout(() => $wire.$refresh(), 1801000)', false)
         ->callAction(TestAction::make('return')->arguments(['outing' => $later->id]));
     expect($later->fresh()->returned_at)->toBeNull()
-        ->and(fn () => $board->markReturned($this->employee, $later->fresh()))->toThrow(HrActionNotAllowed::class, ActivityBoard::RETURN_BEFORE_DEPARTURE);
+        ->and(fn () => $board->markReturned($this->employee, $later->fresh()))->toThrow(ActionNotAllowed::class, ActivityBoard::RETURN_BEFORE_DEPARTURE);
 
     // the same minute is fine: the button turns on
     $this->travelTo(CarbonImmutable::parse('2026-12-03 10:30:20'));
@@ -303,7 +303,7 @@ it('marks 帰社 only at or after 外出 — also when 外出 is changed afterwa
 
     // an administrator cannot move the 外出 of a 帰社済 outing past its 帰社
     expect(fn () => $board->save($this->admin, ['departs_at' => '11:00', 'returns_on' => '2026-12-03', 'returns_at' => '12:00', 'reason' => '訪問'], $later->fresh()))
-        ->toThrow(HrActionNotAllowed::class, ActivityBoard::RETURN_BEFORE_DEPARTURE);
+        ->toThrow(ActionNotAllowed::class, ActivityBoard::RETURN_BEFORE_DEPARTURE);
     $board->save($this->admin, ['departs_at' => '10:15', 'returns_on' => '2026-12-03', 'returns_at' => '12:00', 'reason' => '訪問'], $later->fresh());
     expect(ActivitySchedule::hm($later->fresh()->departs_at))->toBe('10:15');
 
@@ -319,7 +319,7 @@ it('does not let administrators enter outings for people who left or スーパ�
     $board = app(ActivityBoard::class);
 
     expect($board->people())->toHaveKey($this->employee->id)->not->toHaveKey($left->id)->not->toHaveKey($root->id)
-        ->and(fn () => $board->save($this->admin, ['user_id' => $left->id, 'returns_at' => '17:00', 'reason' => 'x']))->toThrow(HrActionNotAllowed::class, 'この従業員の外出予定は登録できません。');
+        ->and(fn () => $board->save($this->admin, ['user_id' => $left->id, 'returns_at' => '17:00', 'reason' => 'x']))->toThrow(ActionNotAllowed::class, 'この従業員の外出予定は登録できません。');
 });
 
 it('lists 休暇・勤怠予定 of today, tomorrow and later, as the user may see the requests', function () {
@@ -403,9 +403,9 @@ it('lets others press 通知 once on the row of someone out, and tells them at �
         ->assertActionDisabled(TestAction::make('watch')->arguments(['outing' => $out->id]))
         ->assertSee('通知設定済');
     $board = app(ActivityBoard::class);
-    expect(fn () => $board->watch($this->colleague, $out->fresh()))->toThrow(HrActionNotAllowed::class, '通知はすでに設定済みです。')
-        ->and(fn () => $board->watch($this->employee, $out->fresh()))->toThrow(HrActionNotAllowed::class)
-        ->and(fn () => $board->watch($this->colleague, $planned->fresh()))->toThrow(HrActionNotAllowed::class);
+    expect(fn () => $board->watch($this->colleague, $out->fresh()))->toThrow(ActionNotAllowed::class, '通知はすでに設定済みです。')
+        ->and(fn () => $board->watch($this->employee, $out->fresh()))->toThrow(ActionNotAllowed::class)
+        ->and(fn () => $board->watch($this->colleague, $planned->fresh()))->toThrow(ActionNotAllowed::class);
     $board->watch($third, $out->fresh());
 
     // 帰社: everyone who pressed it is told, once

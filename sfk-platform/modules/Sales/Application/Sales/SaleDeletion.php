@@ -6,9 +6,9 @@ namespace Modules\Sales\Application\Sales;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Application\Records\DeletionGuard;
 use Modules\Sales\Application\Documents\SaleDocumentRefresh;
-use Modules\Sales\Application\SalesActionNotAllowed;
 use Modules\Sales\Filament\Resources\DeliveryNotes\DeliveryNoteResource;
 use Modules\Sales\Filament\Resources\Invoices\InvoiceResource;
 use Modules\Sales\Filament\Resources\Receipts\ReceiptResource;
@@ -69,7 +69,7 @@ final class SaleDeletion implements DeletionGuard
     public function cascade(Sale $sale): void
     {
         if (($reason = $this->blocker($sale)) !== null) {
-            throw new SalesActionNotAllowed($reason);
+            throw new ActionNotAllowed($reason);
         }
 
         DB::transaction(function () use ($sale): void {

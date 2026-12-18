@@ -6,10 +6,10 @@ namespace Modules\HumanResources\Application\LeaveRequests;
 
 use App\Models\User;
 use Modules\Core\Access\AppAccess;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Application\Notifications\Notice;
 use Modules\Core\Application\Notifications\Notifier;
 use Modules\Core\Domain\Apps\AppAbility;
-use Modules\HumanResources\Application\HrActionNotAllowed;
 use Modules\HumanResources\Domain\LeaveRequests\LeaveRequestStatus;
 use Modules\HumanResources\Models\LeaveRequest;
 
@@ -82,7 +82,7 @@ final class LeaveRequestWorkflow
     public function run(LeaveRequest $request, User $user, string $action, string $subject, string $url, ?int $approverId = null): LeaveRequest
     {
         if (! $this->canRun($request, $user, $action)) {
-            throw new HrActionNotAllowed('この操作を行う権限がありません。');
+            throw new ActionNotAllowed('この操作を行う権限がありません。');
         }
 
         $next = $request->status->actions()[$action];
@@ -90,7 +90,7 @@ final class LeaveRequestWorkflow
         $approver = null;
         if ($action === self::SUBMIT) {
             if ($approverId === null || ! array_key_exists($approverId, $this->approverOptions($request))) {
-                throw new HrActionNotAllowed('承認者（マネージャー）を選択してください。');
+                throw new ActionNotAllowed('承認者（マネージャー）を選択してください。');
             }
             $approver = User::query()->findOrFail($approverId);
             $changes['approver_id'] = $approver->id;

@@ -9,8 +9,8 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Filament\AppPages\AppViewRecord;
-use Modules\HumanResources\Application\HrActionNotAllowed;
 use Modules\HumanResources\Application\LeaveRequests\LeaveRequestWorkflow;
 use Modules\HumanResources\Domain\HrFields;
 use Modules\HumanResources\Filament\Resources\LeaveRequests\LeaveRequestResource;
@@ -106,7 +106,7 @@ final class ViewLeaveRequest extends AppViewRecord
                         LeaveRequestResource::getUrl('view', ['record' => $this->record]),
                         filled($data['approver_id'] ?? null) ? (int) $data['approver_id'] : null,
                     );
-                } catch (HrActionNotAllowed $exception) {
+                } catch (ActionNotAllowed $exception) {
                     Notification::make()->danger()->title($exception->getMessage())->send();
 
                     return;

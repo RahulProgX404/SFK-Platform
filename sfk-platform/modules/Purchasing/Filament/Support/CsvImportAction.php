@@ -10,9 +10,9 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Domain\Apps\AppAbility;
 use Modules\Core\Filament\AppResource;
-use Modules\Purchasing\Application\PurchasingActionNotAllowed;
 
 /**
  * 「…」 → ファイルから読み込む of a purchasing app list (legacy CSV import): a CSV file with the field labels as headers,
@@ -52,7 +52,7 @@ final class CsvImportAction
 
                 try {
                     $count = $import((string) $file->get());
-                } catch (PurchasingActionNotAllowed $exception) {
+                } catch (ActionNotAllowed $exception) {
                     Notification::make()->danger()->title('読み込めませんでした')->body($exception->getMessage())->persistent()->send();
                     $action->halt();
 

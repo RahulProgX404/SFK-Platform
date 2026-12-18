@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Modules\Core\Application\Apps\AppLifecycle;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Domain\Apps\AppStatus;
 use Modules\Core\Domain\Billing\ClosingDay;
 use Modules\Core\Domain\Calendar\YearMonth;
@@ -24,7 +25,6 @@ use Modules\Core\Models\Space;
 use Modules\MasterData\Models\Partner;
 use Modules\Sales\Application\Receivables\InvoiceBalances;
 use Modules\Sales\Application\Receivables\ReceivableLedger;
-use Modules\Sales\Application\SalesActionNotAllowed;
 use Modules\Sales\Domain\Receivables\ReceivableBasis;
 use Modules\Sales\Domain\Receivables\ReceivableGap;
 use Modules\Sales\Filament\Resources\Receivables\CycleReceivableResource;
@@ -236,7 +236,7 @@ it('refuses 請求書更新 over a gap instead of taking 0 as 前月売掛残', 
     expect(app(InvoiceBalances::class)->apply($month, $invoice)->previous_amount)->toBe(912419);
 
     DB::table('receivable_months')->where('basis', 'cycle')->where('customer_id', 629)->where('year_month', '2026-08')->delete();
-    expect(fn () => app(InvoiceBalances::class)->apply($month->fresh(), $invoice->fresh()))->toThrow(SalesActionNotAllowed::class, '売掛の月が欠落しています');
+    expect(fn () => app(InvoiceBalances::class)->apply($month->fresh(), $invoice->fresh()))->toThrow(ActionNotAllowed::class, '売掛の月が欠落しています');
 });
 
 it('shows the month lists relative to the chosen 基準月, the resolved month in the heading', function () {

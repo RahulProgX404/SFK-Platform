@@ -7,12 +7,12 @@
  */
 
 use Carbon\CarbonImmutable;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\MasterData\Models\Partner;
 use Modules\Orders\Models\Order;
 use Modules\Sales\Application\Documents\DeliveryNoteIssuer;
 use Modules\Sales\Application\Documents\InvoiceIssuer;
 use Modules\Sales\Application\Receivables\ReceivableLedger;
-use Modules\Sales\Application\SalesActionNotAllowed;
 use Modules\Sales\Domain\Receivables\ReceivableBasis;
 use Modules\Sales\Domain\Sales\SaleCheck;
 use Modules\Sales\Domain\Sales\SaleChecks;
@@ -112,14 +112,14 @@ it('creates one delivery note per customer with tax per rate on the note, then o
         ->and($note->tax_total)->toBe(201 + 80) // round(2,010 × 10%) + round(1,000 × 8%) on the note, not per line (1,005 → 101 each)
         ->and($a->fresh()->delivery_note_id)->toBe($note->id);
 
-    expect(fn () => app(DeliveryNoteIssuer::class)->issue([$a->fresh()]))->toThrow(SalesActionNotAllowed::class);
+    expect(fn () => app(DeliveryNoteIssuer::class)->issue([$a->fresh()]))->toThrow(ActionNotAllowed::class);
 
     // receipts of last cycle feed the next invoice: an earlier sale of September, paid in October
     $september = makeSale($customer, ['sold_on' => '2026-09-10', 'amount' => 50000]);
     $receipt = Receipt::query()->create(['customer_id' => $customer->id, 'closing_day' => '20日']);
     $receipt->lines()->create(['received_on' => '2026-10-15', 'amount' => 54000, 'fee' => 660, 'discount' => 340]);
 
-    expect(fn () => app(InvoiceIssuer::class)->issue([$september->fresh()]))->toThrow(SalesActionNotAllowed::class); // no delivery note
+    expect(fn () => app(InvoiceIssuer::class)->issue([$september->fresh()]))->toThrow(ActionNotAllowed::class); // no delivery note
 
     $invoices = app(InvoiceIssuer::class)->issue(Sale::query()->whereNotNull('delivery_note_id')->where('customer_id', $customer->id)->get());
     $invoice = $invoices[0];

@@ -21,8 +21,8 @@ use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\HtmlString;
 use Livewire\Attributes\Url;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\HumanResources\Application\ActivitySchedules\ActivityBoard;
-use Modules\HumanResources\Application\HrActionNotAllowed;
 use Modules\HumanResources\Domain\ActivitySchedules\OutingStatus;
 use Modules\HumanResources\Domain\LeaveRequests\LeaveRequestStatus;
 use Modules\HumanResources\Filament\Resources\LeaveRequests\LeaveRequestResource;
@@ -411,7 +411,7 @@ final class ActivityBoardPage extends Page
     {
         try {
             $change(app(ActivityBoard::class));
-        } catch (HrActionNotAllowed $error) {
+        } catch (ActionNotAllowed $error) {
             Notification::make()->title($error->getMessage())->danger()->send();
             $action?->halt();
 
@@ -428,7 +428,7 @@ final class ActivityBoardPage extends Page
     {
         $outing = ActivitySchedule::query()->find((int) ($arguments['outing'] ?? 0));
 
-        return $outing ?? throw new HrActionNotAllowed('この外出予定は見つかりません。');
+        return $outing ?? throw new ActionNotAllowed('この外出予定は見つかりません。');
     }
 
     /**

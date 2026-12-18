@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 use Livewire\Livewire;
 use Modules\Core\Application\Apps\AppDiscovery;
 use Modules\Core\Application\Apps\AppLifecycle;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Application\Records\RecordRules;
 use Modules\Core\Application\Records\RecordValidator;
 use Modules\Core\Domain\Apps\AccessSubject;
@@ -26,7 +27,6 @@ use Modules\Core\Models\AppListView;
 use Modules\Core\Models\BusinessApp;
 use Modules\Core\Models\Space;
 use Modules\HumanResources\Application\AlcoholChecks\AlcoholCheckRules;
-use Modules\HumanResources\Application\HrActionNotAllowed;
 use Modules\HumanResources\Application\LeaveRequests\LeaveRequestRules;
 use Modules\HumanResources\Application\LeaveRequests\LeaveRequestWorkflow;
 use Modules\HumanResources\Application\SafetyChecks\SafetyCheckRules;
@@ -203,7 +203,7 @@ it('sends a request to the マネージャー chosen on 申請する, who decide
     Livewire::test(ViewLeaveRequest::class, ['record' => $request->getRouteKey()])
         ->callAction(TestAction::make('submit'), data: ['approver_id' => $outsider->id])
         ->assertHasFormErrors(['approver_id']);
-    expect(fn () => app(LeaveRequestWorkflow::class)->run($request, $this->employee, '申請する', 's', 'u'))->toThrow(HrActionNotAllowed::class, '承認者（マネージャー）を選択してください。');
+    expect(fn () => app(LeaveRequestWorkflow::class)->run($request, $this->employee, '申請する', 's', 'u'))->toThrow(ActionNotAllowed::class, '承認者（マネージャー）を選択してください。');
     expect($request->fresh()->status)->toBe(LeaveRequestStatus::Draft);
 
     // ?action=submit (the dashboard's 申請する) opens the dialog with the choice

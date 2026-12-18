@@ -6,11 +6,11 @@ namespace Modules\Purchasing\Application\Freight;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Domain\Money\RoundingMode;
 use Modules\Core\Domain\Money\UnitPrice;
 use Modules\MasterData\Domain\Partners\PurchaseCategory;
 use Modules\MasterData\Models\Partner;
-use Modules\Purchasing\Application\PurchasingActionNotAllowed;
 use Modules\Purchasing\Models\FreightCharge;
 use Modules\Purchasing\Models\Purchase;
 
@@ -30,7 +30,7 @@ final class FreightPurchasePoster
     public function post(iterable $charges, Partner $carrier, ?PurchaseCategory $category = null, ?CarbonImmutable $today = null): array
     {
         if (! $carrier->is_supplier) {
-            throw new PurchasingActionNotAllowed('仕入先を選択してください。');
+            throw new ActionNotAllowed('仕入先を選択してください。');
         }
 
         $today ??= CarbonImmutable::today();

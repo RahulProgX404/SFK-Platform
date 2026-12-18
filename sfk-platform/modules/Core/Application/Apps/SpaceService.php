@@ -7,6 +7,7 @@ namespace Modules\Core\Application\Apps;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Access\DashboardAccess;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Domain\Apps\AppAbility;
 use Modules\Core\Domain\Apps\PermissionSubject;
 use Modules\Core\Models\BusinessApp;
@@ -34,7 +35,7 @@ final class SpaceService
     public function save(?Space $space, string $panelId, array $data, User $actor): Space
     {
         if (! $actor->user_type->isAdministrator()) {
-            throw new AppActionNotAllowed('スペースを管理できるのは管理者のみです。');
+            throw new ActionNotAllowed('スペースを管理できるのは管理者のみです。');
         }
 
         $userIds = array_values(array_unique(array_map('intval', $data['user_ids'] ?? [])));
@@ -98,7 +99,7 @@ final class SpaceService
 
         foreach ($rows as $row) {
             $subject = PermissionSubject::tryFrom((string) ($row['subject_type'] ?? ''))
-                ?? throw new AppActionNotAllowed('権限の対象を選択してください。');
+                ?? throw new ActionNotAllowed('権限の対象を選択してください。');
             $categoryId = $subject === PermissionSubject::Category ? (int) ($row['employee_category_id'] ?? 0) : null;
             $userId = $subject === PermissionSubject::User ? (int) ($row['user_id'] ?? 0) : null;
 
@@ -109,10 +110,10 @@ final class SpaceService
             };
 
             if ($categoryId !== null && ! EmployeeCategory::query()->whereKey($categoryId)->exists()) {
-                throw new AppActionNotAllowed('従業員カテゴリを選択してください。');
+                throw new ActionNotAllowed('従業員カテゴリを選択してください。');
             }
             if ($userId !== null && ! in_array($userId, $memberIds, true)) {
-                throw new AppActionNotAllowed('個人の権限はこのスペースのメンバーにのみ設定できます。');
+                throw new ActionNotAllowed('個人の権限はこのスペースのメンバーにのみ設定できます。');
             }
 
             $abilities = [];
@@ -129,10 +130,10 @@ final class SpaceService
         }
 
         if ($everyone > 1) {
-            throw new AppActionNotAllowed('「全員」の権限は1つだけ設定できます。');
+            throw new ActionNotAllowed('「全員」の権限は1つだけ設定できます。');
         }
         if (count($categories) !== count(array_unique($categories)) || count($users) !== count(array_unique($users))) {
-            throw new AppActionNotAllowed('同じ対象の権限は1つだけ設定できます。');
+            throw new ActionNotAllowed('同じ対象の権限は1つだけ設定できます。');
         }
 
         return $normalized;
@@ -146,7 +147,7 @@ final class SpaceService
     public function savePermissions(Space $space, array $rows, User $actor): void
     {
         if (! $actor->user_type->isAdministrator()) {
-            throw new AppActionNotAllowed('スペースを管理できるのは管理者のみです。');
+            throw new ActionNotAllowed('スペースを管理できるのは管理者のみです。');
         }
 
         $normalized = $this->permissionRows($rows, $space->users()->pluck('users.id')->map(fn (mixed $id): int => (int) $id)->all());
@@ -169,7 +170,7 @@ final class SpaceService
         $requested = array_values(array_unique(array_map('intval', $requested)));
         $known = $requested === [] ? [] : EmployeeCategory::query()->whereIn('id', $requested)->pluck('id')->map(fn (mixed $id): int => (int) $id)->all();
         if (count($known) !== count($requested)) {
-            throw new AppActionNotAllowed('従業員カテゴリを選択してください。');
+            throw new ActionNotAllowed('従業員カテゴリを選択してください。');
         }
 
         return $known;
@@ -178,7 +179,7 @@ final class SpaceService
     public function delete(Space $space, User $actor): void
     {
         if (! $actor->user_type->isAdministrator()) {
-            throw new AppActionNotAllowed('スペースを管理できるのは管理者のみです。');
+            throw new ActionNotAllowed('スペースを管理できるのは管理者のみです。');
         }
 
         // Its apps leave it (the placements go with the space); they stay in their other spaces.

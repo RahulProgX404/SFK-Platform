@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Modules\Purchasing\Application\Imports;
 
 use Illuminate\Support\Facades\DB;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Domain\Money\RoundingMode;
 use Modules\Core\Domain\Money\UnitPrice;
 use Modules\MasterData\Domain\Partners\PurchaseCategory;
 use Modules\MasterData\Models\Partner;
 use Modules\Orders\Models\Order;
-use Modules\Purchasing\Application\PurchasingActionNotAllowed;
 use Modules\Purchasing\Domain\Imports\CsvSheet;
 use Modules\Purchasing\Domain\PurchaseChoices;
 use Modules\Purchasing\Domain\PurchasingFields;
@@ -47,10 +47,10 @@ final class PurchaseCsvImport
             $missing[] = $labels['amount'];
         }
         if ($missing !== []) {
-            throw new PurchasingActionNotAllowed('必要な列がありません: '.implode('、', $missing));
+            throw new ActionNotAllowed('必要な列がありません: '.implode('、', $missing));
         }
         if ($sheet->rows === []) {
-            throw new PurchasingActionNotAllowed('読み込むレコードがありません。');
+            throw new ActionNotAllowed('読み込むレコードがありません。');
         }
 
         $suppliers = Partner::query()->where('is_supplier', true)->get()->groupBy('name');
@@ -149,7 +149,7 @@ final class PurchaseCsvImport
         if ($problems !== []) {
             $more = count($problems) > self::MAX_PROBLEMS ? ['ほか'.(count($problems) - self::MAX_PROBLEMS).'件'] : [];
 
-            throw new PurchasingActionNotAllowed(implode("\n", [...array_slice($problems, 0, self::MAX_PROBLEMS), ...$more]));
+            throw new ActionNotAllowed(implode("\n", [...array_slice($problems, 0, self::MAX_PROBLEMS), ...$more]));
         }
 
         DB::transaction(function () use ($records): void {

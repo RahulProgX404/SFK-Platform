@@ -8,12 +8,12 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Filament\AppPages\AppViewRecord;
 use Modules\Core\Filament\Support\AppFormat;
 use Modules\Core\Filament\Support\Done;
 use Modules\Sales\Application\Receivables\InvoiceBalances;
 use Modules\Sales\Application\Receivables\ReceivableLedger;
-use Modules\Sales\Application\SalesActionNotAllowed;
 use Modules\Sales\Domain\Documents\DocumentFields;
 use Modules\Sales\Domain\Receivables\ReceivableBasis;
 use Modules\Sales\Filament\Resources\Invoices\InvoiceResource;
@@ -91,7 +91,7 @@ abstract class ViewReceivableMonth extends AppViewRecord
 
                 try {
                     app(InvoiceBalances::class)->apply($this->record, $invoice);
-                } catch (SalesActionNotAllowed $exception) {
+                } catch (ActionNotAllowed $exception) {
                     Notification::make()->danger()->title($exception->getMessage())->send();
 
                     return;

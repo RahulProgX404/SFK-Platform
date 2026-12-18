@@ -7,8 +7,8 @@
  */
 
 use App\Models\User;
-use Modules\Core\Application\Apps\AppActionNotAllowed;
 use Modules\Core\Application\Apps\AppLifecycle;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Models\BusinessApp;
 
 it('renames an app for administrators, keeps the name through the sync and sets it back', function () {
@@ -33,6 +33,6 @@ it('renames an app for administrators, keeps the name through the sync and sets 
     expect($app->fresh()?->name_customized)->toBeFalse();
 
     // employees may not
-    expect(fn () => $lifecycle->rename($app->fresh(), '事故', '14. 事故報告管理', User::factory()->create()))->toThrow(AppActionNotAllowed::class);
+    expect(fn () => $lifecycle->rename($app->fresh(), '事故', '14. 事故報告管理', User::factory()->create()))->toThrow(ActionNotAllowed::class);
     expect($app->fresh()?->name)->toBe('14. 事故報告管理');
 });

@@ -12,6 +12,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Application\Filters\FilterField;
 use Modules\Core\Application\Search\SearchQuery;
 use Modules\Core\Application\Views\ListView;
@@ -25,7 +26,6 @@ use Modules\MasterData\Filament\Resources\Partners\PartnerResource;
 use Modules\MasterData\Models\Partner;
 use Modules\Orders\Models\Order;
 use Modules\Purchasing\Application\Freight\FreightPurchasePoster;
-use Modules\Purchasing\Application\PurchasingActionNotAllowed;
 use Modules\Purchasing\Filament\Resources\FreightCharges\FreightChargeLayout;
 use Modules\Purchasing\Filament\Resources\FreightCharges\FreightChargeResource;
 use Modules\Purchasing\Filament\Resources\Purchases\PurchaseLayout;
@@ -153,7 +153,7 @@ final class FreightChargesTable
                         $carrier,
                         PurchaseCategory::tryFrom((string) ($data['category'] ?? '')),
                     );
-                } catch (PurchasingActionNotAllowed $exception) {
+                } catch (ActionNotAllowed $exception) {
                     Notification::make()->danger()->title($exception->getMessage())->send();
 
                     return;

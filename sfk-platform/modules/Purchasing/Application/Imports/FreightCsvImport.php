@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Modules\Purchasing\Application\Imports;
 
 use Illuminate\Support\Facades\DB;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Orders\Models\Order;
-use Modules\Purchasing\Application\PurchasingActionNotAllowed;
 use Modules\Purchasing\Domain\Imports\CsvSheet;
 use Modules\Purchasing\Domain\PurchasingFields;
 use Modules\Purchasing\Models\FreightCharge;
@@ -31,10 +31,10 @@ final class FreightCsvImport
         $sheet = CsvSheet::parse($contents);
         $labels = PurchasingFields::FREIGHT;
         if (! $sheet->has($labels['amount'])) {
-            throw new PurchasingActionNotAllowed('必要な列がありません: '.$labels['amount']);
+            throw new ActionNotAllowed('必要な列がありません: '.$labels['amount']);
         }
         if ($sheet->rows === []) {
-            throw new PurchasingActionNotAllowed('読み込むレコードがありません。');
+            throw new ActionNotAllowed('読み込むレコードがありません。');
         }
 
         $orders = Order::query()->whereIn('order_number', array_filter(array_column($sheet->rows, $labels['order_id'])))->pluck('id', 'order_number');
@@ -87,7 +87,7 @@ final class FreightCsvImport
         if ($problems !== []) {
             $more = count($problems) > self::MAX_PROBLEMS ? ['ほか'.(count($problems) - self::MAX_PROBLEMS).'件'] : [];
 
-            throw new PurchasingActionNotAllowed(implode("\n", [...array_slice($problems, 0, self::MAX_PROBLEMS), ...$more]));
+            throw new ActionNotAllowed(implode("\n", [...array_slice($problems, 0, self::MAX_PROBLEMS), ...$more]));
         }
 
         DB::transaction(function () use ($records): void {

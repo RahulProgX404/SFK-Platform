@@ -12,9 +12,9 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
-use Modules\Core\Application\Apps\AppActionNotAllowed;
 use Modules\Core\Application\Apps\AppDiscovery;
 use Modules\Core\Application\Apps\AppLifecycle;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Domain\Apps\AppStatus;
 use Modules\Core\Filament\Support\Done;
 use Modules\Core\Models\BusinessApp;
@@ -86,7 +86,7 @@ final class AppsSettings extends Page
 
         try {
             app(AppLifecycle::class)->move($app, $to, self::actorOrFail());
-        } catch (AppActionNotAllowed $exception) {
+        } catch (ActionNotAllowed $exception) {
             Notification::make()->danger()->title($exception->getMessage())->send();
 
             return;
@@ -131,7 +131,7 @@ final class AppsSettings extends Page
 
     private static function actorOrFail(): User
     {
-        return self::actor() ?? throw new AppActionNotAllowed('ログインが必要です。');
+        return self::actor() ?? throw new ActionNotAllowed('ログインが必要です。');
     }
 
     public function commonPageKind(): string

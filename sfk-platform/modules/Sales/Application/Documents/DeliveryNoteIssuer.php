@@ -7,8 +7,8 @@ namespace Modules\Sales\Application\Documents;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Domain\Billing\ClosingDay;
-use Modules\Sales\Application\SalesActionNotAllowed;
 use Modules\Sales\Models\DeliveryNote;
 use Modules\Sales\Models\DeliveryNoteLine;
 use Modules\Sales\Models\Sale;
@@ -31,12 +31,12 @@ final class DeliveryNoteIssuer
     {
         $sales = new Collection(is_array($sales) ? $sales : iterator_to_array($sales));
         if ($sales->isEmpty()) {
-            throw new SalesActionNotAllowed('売上レコードを選択してください。');
+            throw new ActionNotAllowed('売上レコードを選択してください。');
         }
 
         $delivered = $sales->filter(fn (Sale $sale): bool => $sale->delivery_note_id !== null);
         if ($delivered->isNotEmpty()) {
-            throw new SalesActionNotAllowed('すでに納品書が作成されている売上が含まれています（売上No: '.$delivered->pluck('sales_number')->implode('、').'）。');
+            throw new ActionNotAllowed('すでに納品書が作成されている売上が含まれています（売上No: '.$delivered->pluck('sales_number')->implode('、').'）。');
         }
 
         return DB::transaction(fn (): array => $sales->load(['customer', 'assignees', 'order'])
@@ -58,7 +58,7 @@ final class DeliveryNoteIssuer
     {
         $sales = new Collection(is_array($sales) ? $sales : iterator_to_array($sales));
         if ($sales->isEmpty()) {
-            throw new SalesActionNotAllowed('売上レコードを選択してください。');
+            throw new ActionNotAllowed('売上レコードを選択してください。');
         }
 
         $groups = CustomerDocuments::of($sales->load(['customer', 'assignees', 'order', 'deliveryNote']), 'deliveryNote');
@@ -91,7 +91,7 @@ final class DeliveryNoteIssuer
             ->get();
 
         if ($sales->isEmpty()) {
-            throw new SalesActionNotAllowed('対象の売上がありません。');
+            throw new ActionNotAllowed('対象の売上がありません。');
         }
 
         return $this->issue($sales);

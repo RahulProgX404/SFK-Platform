@@ -11,10 +11,10 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Modules\Core\Access\UserType;
 use Modules\Core\Application\Cache\DataCache;
 use Modules\Core\Application\Cache\ReferenceCache;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Application\Notifications\Notice;
 use Modules\Core\Application\Notifications\Notifier;
 use Modules\Core\Domain\People\EmploymentStatus;
-use Modules\HumanResources\Application\HrActionNotAllowed;
 use Modules\HumanResources\Domain\ActivitySchedules\OutingStatus;
 use Modules\HumanResources\Domain\ActivitySchedules\Presence;
 use Modules\HumanResources\Domain\LeaveRequests\LeaveRequestStatus;
@@ -265,40 +265,40 @@ final class ActivityBoard
     public function save(User $viewer, array $data, ?ActivitySchedule $outing = null, ?CarbonImmutable $today = null): ActivitySchedule
     {
         if ($outing !== null && ! $this->canChange($viewer, $outing)) {
-            throw new HrActionNotAllowed('この外出予定は変更できません。');
+            throw new ActionNotAllowed('この外出予定は変更できません。');
         }
 
         $userId = $this->choosesAnyone($viewer) && filled($data['user_id'] ?? null)
             ? (int) $data['user_id']
             : ($outing !== null ? $outing->user_id : $viewer->id);
         if ($this->choosesAnyone($viewer) && $userId !== $outing?->user_id && ! array_key_exists($userId, $this->people())) {
-            throw new HrActionNotAllowed('この従業員の外出予定は登録できません。');
+            throw new ActionNotAllowed('この従業員の外出予定は登録できません。');
         }
 
         $reason = trim((string) $data['reason']);
         if ($reason === '' || mb_strlen($reason) > self::MAX_REASON) {
-            throw new HrActionNotAllowed('理由を入力してください（'.self::MAX_REASON.'文字まで）。');
+            throw new ActionNotAllowed('理由を入力してください（'.self::MAX_REASON.'文字まで）。');
         }
 
         // the day of the outing: today for a new one, kept for one being changed
         $leaves = $outing !== null ? $outing->scheduled_on : ($today ?? CarbonImmutable::today());
         $comesBack = filled($data['returns_on'] ?? null) ? CarbonImmutable::parse((string) $data['returns_on'])->startOfDay() : $leaves;
         if ($comesBack->lt($leaves)) {
-            throw new HrActionNotAllowed('戻り日付は外出の日より後にしてください。');
+            throw new ActionNotAllowed('戻り日付は外出の日より後にしてください。');
         }
 
         $departs = ActivitySchedule::hm($data['departs_at'] ?? null);
         // 戻り予定 is required (user 2026-12-03)
         $returns = ActivitySchedule::hm($data['returns_at'] ?? null);
         if ($returns === null) {
-            throw new HrActionNotAllowed('戻り予定を入力してください。');
+            throw new ActionNotAllowed('戻り予定を入力してください。');
         }
         if ($comesBack->isSameDay($leaves) && $departs !== null && $returns < $departs) {
-            throw new HrActionNotAllowed('戻り予定は外出時刻より後にしてください。');
+            throw new ActionNotAllowed('戻り予定は外出時刻より後にしてください。');
         }
         // an outing already 帰社済: its 外出 cannot move past the 帰社 (user 2026-12-03)
         if ($outing?->returned_at !== null && ! self::returnsAfterDeparture($leaves, $departs, $outing->returned_at)) {
-            throw new HrActionNotAllowed(self::RETURN_BEFORE_DEPARTURE);
+            throw new ActionNotAllowed(self::RETURN_BEFORE_DEPARTURE);
         }
 
         $outing ??= new ActivitySchedule(['created_by' => $viewer->id]);
@@ -319,15 +319,15 @@ final class ActivityBoard
     public function markReturned(User $viewer, ActivitySchedule $outing, ?CarbonImmutable $now = null): void
     {
         if ($outing->returned_at !== null) {
-            throw new HrActionNotAllowed('すでに帰社済です。');
+            throw new ActionNotAllowed('すでに帰社済です。');
         }
         if (! $this->marksReturn($viewer, $outing)) {
-            throw new HrActionNotAllowed('この外出予定は変更できません。');
+            throw new ActionNotAllowed('この外出予定は変更できません。');
         }
         $now ??= CarbonImmutable::now();
         // 帰社 at or after 外出 (user 2026-12-03)
         if (! self::returnsAfterDeparture($outing->scheduled_on, ActivitySchedule::hm($outing->departs_at), $now)) {
-            throw new HrActionNotAllowed(self::RETURN_BEFORE_DEPARTURE);
+            throw new ActionNotAllowed(self::RETURN_BEFORE_DEPARTURE);
         }
 
         $outing->forceFill(['returned_at' => $now, 'updated_by' => $viewer->id])->save();
@@ -357,17 +357,17 @@ final class ActivityBoard
     public function watch(User $viewer, ActivitySchedule $outing, ?CarbonImmutable $now = null): void
     {
         if (! $this->canWatch($viewer, $outing, $now)) {
-            throw new HrActionNotAllowed('外出中の人にだけ通知を設定できます。');
+            throw new ActionNotAllowed('外出中の人にだけ通知を設定できます。');
         }
         if (ActivityReturnWatch::query()->where('activity_schedule_id', $outing->id)->where('user_id', $viewer->id)->exists()) {
-            throw new HrActionNotAllowed('通知はすでに設定済みです。');
+            throw new ActionNotAllowed('通知はすでに設定済みです。');
         }
 
         try {
             ActivityReturnWatch::query()->create(['activity_schedule_id' => $outing->id, 'user_id' => $viewer->id]);
         } catch (UniqueConstraintViolationException) {
             // pressed twice at the same moment
-            throw new HrActionNotAllowed('通知はすでに設定済みです。');
+            throw new ActionNotAllowed('通知はすでに設定済みです。');
         }
     }
 
@@ -418,7 +418,7 @@ final class ActivityBoard
     public function undoReturned(User $viewer, ActivitySchedule $outing): void
     {
         if (! $this->canChange($viewer, $outing)) {
-            throw new HrActionNotAllowed('この外出予定は変更できません。');
+            throw new ActionNotAllowed('この外出予定は変更できません。');
         }
 
         $outing->forceFill(['returned_at' => null, 'updated_by' => $viewer->id])->save();
@@ -427,7 +427,7 @@ final class ActivityBoard
     public function delete(User $viewer, ActivitySchedule $outing): void
     {
         if (! $this->canChange($viewer, $outing)) {
-            throw new HrActionNotAllowed('この外出予定は削除できません。');
+            throw new ActionNotAllowed('この外出予定は削除できません。');
         }
 
         $outing->delete();

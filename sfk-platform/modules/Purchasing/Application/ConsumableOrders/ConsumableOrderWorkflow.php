@@ -6,9 +6,9 @@ namespace Modules\Purchasing\Application\ConsumableOrders;
 
 use App\Models\User;
 use Modules\Core\Access\AppAccess;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Application\Notifications\Notice;
 use Modules\Core\Application\Notifications\Notifier;
-use Modules\Purchasing\Application\PurchasingActionNotAllowed;
 use Modules\Purchasing\Domain\ConsumableOrders\ConsumableOrderStatus;
 use Modules\Purchasing\Models\ConsumableOrder;
 
@@ -42,7 +42,7 @@ final class ConsumableOrderWorkflow
     {
         $next = $order->status->next();
         if ($next === null || ! $this->canAdvance($order, $user)) {
-            throw new PurchasingActionNotAllowed('この操作を行う権限がありません。');
+            throw new ActionNotAllowed('この操作を行う権限がありません。');
         }
 
         $action = (string) $order->status->action();

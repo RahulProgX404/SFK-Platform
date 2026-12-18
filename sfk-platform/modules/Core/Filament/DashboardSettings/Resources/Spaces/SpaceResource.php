@@ -19,8 +19,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Livewire\Component;
 use Modules\Core\Access\UserType;
-use Modules\Core\Application\Apps\AppActionNotAllowed;
 use Modules\Core\Application\Apps\SpaceService;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Domain\Apps\AppAbility;
 use Modules\Core\Filament\DashboardSettings\DashboardSettingsPlugin;
 use Modules\Core\Filament\DashboardSettings\Resources\AppSettings\AccessEntryFields;
@@ -137,7 +137,7 @@ final class SpaceResource extends Resource
     {
         try {
             app(SpaceService::class)->savePermissions($space, array_values(array_filter((array) ($data['permissions'] ?? []), 'is_array')), self::actorOrFail());
-        } catch (AppActionNotAllowed $exception) {
+        } catch (ActionNotAllowed $exception) {
             Notification::make()->danger()->title($exception->getMessage())->send();
 
             throw new Halt; // keeps the modal open
@@ -172,7 +172,7 @@ final class SpaceResource extends Resource
 
     private static function actorOrFail(): User
     {
-        return DashboardSettingsPlugin::actor() ?? throw new AppActionNotAllowed('ログインが必要です。');
+        return DashboardSettingsPlugin::actor() ?? throw new ActionNotAllowed('ログインが必要です。');
     }
 
     public static function canViewAny(): bool

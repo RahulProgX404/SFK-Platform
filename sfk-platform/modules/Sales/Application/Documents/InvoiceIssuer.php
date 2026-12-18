@@ -7,11 +7,11 @@ namespace Modules\Sales\Application\Documents;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Domain\Billing\BillingCycle;
 use Modules\Core\Domain\Billing\ClosingDay;
 use Modules\Core\Domain\Calendar\YearMonth;
 use Modules\Sales\Application\Receivables\ReceivableLedger;
-use Modules\Sales\Application\SalesActionNotAllowed;
 use Modules\Sales\Domain\Receivables\ReceivableBasis;
 use Modules\Sales\Domain\Receivables\ReceivableGap;
 use Modules\Sales\Models\Invoice;
@@ -45,7 +45,7 @@ final class InvoiceIssuer
         $sales = $this->checked($sales);
         $adHoc = $sales->filter(fn (Sale $sale): bool => $sale->isAdHoc());
         if ($adHoc->isNotEmpty()) {
-            throw new SalesActionNotAllowed('随時請求の売上が含まれています（売上No: '.$adHoc->pluck('sales_number')->implode('、').'）。随時請求の請求書作成から作成してください。');
+            throw new ActionNotAllowed('随時請求の売上が含まれています（売上No: '.$adHoc->pluck('sales_number')->implode('、').'）。随時請求の請求書作成から作成してください。');
         }
 
         return $this->create($sales, fn (Sale $first): array => [
@@ -67,18 +67,18 @@ final class InvoiceIssuer
     {
         $sales = new Collection(is_array($sales) ? $sales : iterator_to_array($sales));
         if ($sales->isEmpty()) {
-            throw new SalesActionNotAllowed('売上レコードを選択してください。');
+            throw new ActionNotAllowed('売上レコードを選択してください。');
         }
 
         $undelivered = $sales->filter(fn (Sale $sale): bool => $sale->delivery_note_id === null);
         if ($undelivered->isNotEmpty()) {
-            throw new SalesActionNotAllowed('納品書番号が未設定のレコードが '.$undelivered->count().' 件あります。請求書を作成するには、すべての選択レコードに納品書番号が必要です。（未設定の売上No: '
+            throw new ActionNotAllowed('納品書番号が未設定のレコードが '.$undelivered->count().' 件あります。請求書を作成するには、すべての選択レコードに納品書番号が必要です。（未設定の売上No: '
                 .$undelivered->pluck('sales_number')->implode('、').'）');
         }
 
         $adHoc = $sales->filter(fn (Sale $sale): bool => $sale->isAdHoc());
         if ($adHoc->isNotEmpty()) {
-            throw new SalesActionNotAllowed('随時請求の売上レコードが選択されています。随時請求分は別途ボタンから実行してください。（随時請求の売上No: '
+            throw new ActionNotAllowed('随時請求の売上レコードが選択されています。随時請求分は別途ボタンから実行してください。（随時請求の売上No: '
                 .$adHoc->pluck('sales_number')->implode('、').'）');
         }
 
@@ -122,7 +122,7 @@ final class InvoiceIssuer
         $sales = $this->checked($sales);
         $regular = $sales->reject(fn (Sale $sale): bool => $sale->isAdHoc());
         if ($regular->isNotEmpty()) {
-            throw new SalesActionNotAllowed('随時請求ではない売上が含まれています（売上No: '.$regular->pluck('sales_number')->implode('、').'）。');
+            throw new ActionNotAllowed('随時請求ではない売上が含まれています（売上No: '.$regular->pluck('sales_number')->implode('、').'）。');
         }
 
         return $this->create($sales, fn (Sale $first): array => [
@@ -139,17 +139,17 @@ final class InvoiceIssuer
     {
         $sales = new Collection(is_array($sales) ? $sales : iterator_to_array($sales));
         if ($sales->isEmpty()) {
-            throw new SalesActionNotAllowed('売上レコードを選択してください。');
+            throw new ActionNotAllowed('売上レコードを選択してください。');
         }
 
         $undelivered = $sales->filter(fn (Sale $sale): bool => $sale->delivery_note_id === null);
         if ($undelivered->isNotEmpty()) {
-            throw new SalesActionNotAllowed('納品書が作成されていない売上が含まれています（売上No: '.$undelivered->pluck('sales_number')->implode('、').'）。');
+            throw new ActionNotAllowed('納品書が作成されていない売上が含まれています（売上No: '.$undelivered->pluck('sales_number')->implode('、').'）。');
         }
 
         $invoiced = $sales->filter(fn (Sale $sale): bool => $sale->invoice_id !== null);
         if ($invoiced->isNotEmpty()) {
-            throw new SalesActionNotAllowed('すでに請求書が作成されている売上が含まれています（売上No: '.$invoiced->pluck('sales_number')->implode('、').'）。');
+            throw new ActionNotAllowed('すでに請求書が作成されている売上が含まれています（売上No: '.$invoiced->pluck('sales_number')->implode('、').'）。');
         }
 
         return $sales->load(['customer', 'assignees', 'order', 'deliveryNote']);
@@ -188,7 +188,7 @@ final class InvoiceIssuer
         try {
             $previous = $withBalances ? app(ReceivableLedger::class)->openingBalance((int) $first->customer_id, ReceivableBasis::Cycle, YearMonth::parse($first->billing_month)) : 0;
         } catch (ReceivableGap $gap) {
-            throw new SalesActionNotAllowed($gap->getMessage(), previous: $gap);
+            throw new ActionNotAllowed($gap->getMessage(), previous: $gap);
         }
 
         $invoice = Invoice::query()->create([

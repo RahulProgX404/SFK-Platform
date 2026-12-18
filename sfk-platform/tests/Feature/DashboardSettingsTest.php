@@ -9,8 +9,8 @@ use App\Models\User;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
 use Modules\Core\Access\AppAccess;
-use Modules\Core\Application\Apps\AppActionNotAllowed;
 use Modules\Core\Application\Apps\SpaceService;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Application\Users\UserAccountService;
 use Modules\Core\Domain\Apps\AppAbility;
 use Modules\Core\Domain\Apps\AppStatus;
@@ -469,12 +469,12 @@ it('rejects a 個人 row for someone who is not a member, a second 全員 row an
     expect($space->permissions()->count())->toBe(0);
 
     expect(fn () => app(SpaceService::class)->savePermissions($space, [['subject_type' => 'user', 'user_id' => $outsider->id, 'can_view' => true]], $this->admin))
-        ->toThrow(AppActionNotAllowed::class, '個人の権限はこのスペースのメンバーにのみ設定できます。');
+        ->toThrow(ActionNotAllowed::class, '個人の権限はこのスペースのメンバーにのみ設定できます。');
     expect(fn () => app(SpaceService::class)->save(null, 'erp', [
         'name' => 'W',
         'user_ids' => [$this->employee->id],
         'permissions' => [['subject_type' => 'user', 'user_id' => $outsider->id, 'can_view' => true]],
-    ], $this->admin))->toThrow(AppActionNotAllowed::class, '個人の権限はこのスペースのメンバーにのみ設定できます。');
+    ], $this->admin))->toThrow(ActionNotAllowed::class, '個人の権限はこのスペースのメンバーにのみ設定できます。');
 });
 
 it('adds the rights of two spaces holding the same app (閲覧 + 閲覧・編集 = 閲覧・編集) and shows them on the app', function () {

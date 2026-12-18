@@ -7,10 +7,10 @@ namespace Modules\Sales\Filament\Resources\Sales\Pages;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Filament\AppPages\AppViewRecord;
 use Modules\Sales\Application\Documents\DeliveryNoteIssuer;
 use Modules\Sales\Application\Documents\SaleDocumentRefresh;
-use Modules\Sales\Application\SalesActionNotAllowed;
 use Modules\Sales\Domain\Sales\SaleFields;
 use Modules\Sales\Filament\Resources\DeliveryNotes\DeliveryNoteResource;
 use Modules\Sales\Filament\Resources\Sales\SaleResource;
@@ -76,7 +76,7 @@ final class ViewSale extends AppViewRecord
                 if ($note === null) {
                     try {
                         $note = app(DeliveryNoteIssuer::class)->issue([$this->record])[0];
-                    } catch (SalesActionNotAllowed $exception) {
+                    } catch (ActionNotAllowed $exception) {
                         Notification::make()->danger()->title($exception->getMessage())->send();
 
                         return;
@@ -125,7 +125,7 @@ final class ViewSale extends AppViewRecord
     {
         try {
             $result = $refresh(app(SaleDocumentRefresh::class));
-        } catch (SalesActionNotAllowed $exception) {
+        } catch (ActionNotAllowed $exception) {
             Notification::make()->warning()->title($exception->getMessage())->send();
 
             return false;

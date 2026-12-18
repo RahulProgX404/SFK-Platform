@@ -7,6 +7,7 @@ namespace Modules\Core\Application\Apps;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Access\AppAccess;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Domain\Apps\AppStatus;
 use Modules\Core\Models\BusinessApp;
 
@@ -69,7 +70,7 @@ final class AppLifecycle
     {
         // アプリの設定 → 設定: the app's administrators (administrators and アプリ管理 of this app)
         if (! AppAccess::manages($actor, $app->code)) {
-            throw new AppActionNotAllowed('アプリ名を変更する権限がありません。');
+            throw new ActionNotAllowed('アプリ名を変更する権限がありません。');
         }
 
         $name = trim((string) preg_replace('/\s+/u', ' ', (string) $name));
@@ -82,7 +83,7 @@ final class AppLifecycle
     public function updateIconText(BusinessApp $app, ?string $iconText, User $actor): BusinessApp
     {
         if (! $actor->isSuperAdmin()) {
-            throw new AppActionNotAllowed('アプリを編集できるのはスーパー管理者のみです。');
+            throw new ActionNotAllowed('アプリを編集できるのはスーパー管理者のみです。');
         }
 
         $app->update(['icon_text' => filled($iconText) ? $iconText : null]);
@@ -93,11 +94,11 @@ final class AppLifecycle
     public function move(BusinessApp $app, AppStatus $to, User $actor): BusinessApp
     {
         if (! $actor->user_type->isAdministrator()) {
-            throw new AppActionNotAllowed('アプリの状態を変更する権限がありません。');
+            throw new ActionNotAllowed('アプリの状態を変更する権限がありません。');
         }
 
         if (! $app->status->canMoveTo($to, $actor->isSuperAdmin())) {
-            throw new AppActionNotAllowed("「{$app->status->label()}」から「{$to->label()}」へは移動できません。");
+            throw new ActionNotAllowed("「{$app->status->label()}」から「{$to->label()}」へは移動できません。");
         }
 
         $app->forceFill(['status' => $to])->save();
@@ -114,7 +115,7 @@ final class AppLifecycle
     public function reorder(array $ids, User $actor): void
     {
         if (! $actor->user_type->isAdministrator()) {
-            throw new AppActionNotAllowed('アプリの並び順を変更する権限がありません。');
+            throw new ActionNotAllowed('アプリの並び順を変更する権限がありません。');
         }
 
         DB::transaction(function () use ($ids): void {

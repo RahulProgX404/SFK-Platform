@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Modules\Sales\Application\Documents;
 
 use Illuminate\Database\Eloquent\Collection;
-use Modules\Sales\Application\SalesActionNotAllowed;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Sales\Models\DeliveryNote;
 use Modules\Sales\Models\Invoice;
 use Modules\Sales\Models\Sale;
@@ -37,7 +37,7 @@ final class CustomerDocuments
             $documents = $group->map(fn (Sale $sale): DeliveryNote|Invoice|null => $sale->getRelation($relation))->filter()->unique('id')->sortBy('number')->values();
 
             if ($documents->count() > 1) {
-                throw new SalesActionNotAllowed('売上先「'.$customer.'」のレコードに、異なる「'.$label.'」が混在しています：'
+                throw new ActionNotAllowed('売上先「'.$customer.'」のレコードに、異なる「'.$label.'」が混在しています：'
                     .$documents->pluck('number')->implode('、').'。同じ売上先では同じ'.$label.'のレコードのみ選択してください。');
             }
 
@@ -45,7 +45,7 @@ final class CustomerDocuments
             if ($document !== null) {
                 $owner = $owners[$document->id] ?? $document->customer?->name;
                 if (isset($owners[$document->id]) || ($document->customer_id !== null && $document->customer_id !== $first->customer_id)) {
-                    throw new SalesActionNotAllowed($label.'「'.$document->number.'」が複数の売上先に設定されています：'.$owner.'、'.$customer);
+                    throw new ActionNotAllowed($label.'「'.$document->number.'」が複数の売上先に設定されています：'.$owner.'、'.$customer);
                 }
                 $owners[$document->id] = $customer;
             }

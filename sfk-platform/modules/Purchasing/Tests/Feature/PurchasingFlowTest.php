@@ -10,11 +10,11 @@
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\MasterData\Models\Partner;
 use Modules\Orders\Models\Order;
 use Modules\Purchasing\Application\ConsumableOrders\ConsumableOrderWorkflow;
 use Modules\Purchasing\Application\Payables\PayableLedger;
-use Modules\Purchasing\Application\PurchasingActionNotAllowed;
 use Modules\Purchasing\Domain\ConsumableOrders\ConsumableOrderStatus;
 use Modules\Purchasing\Models\ConsumableOrder;
 use Modules\Purchasing\Models\PayableMonth;
@@ -168,7 +168,7 @@ it('takes a consumable order through 承認依頼 and 承認する', function ()
     expect($order->fresh()->status)->toBe(ConsumableOrderStatus::Checking)
         ->and($admin->notifications()->count())->toBe(1);
 
-    expect(fn () => $workflow->advance($order->fresh(), $creator, '20. 消耗品発注', 'http://localhost/order'))->toThrow(PurchasingActionNotAllowed::class);
+    expect(fn () => $workflow->advance($order->fresh(), $creator, '20. 消耗品発注', 'http://localhost/order'))->toThrow(ActionNotAllowed::class);
 
     $workflow->advance($order->fresh(), $admin, '20. 消耗品発注', 'http://localhost/order');
     expect($order->fresh()->status)->toBe(ConsumableOrderStatus::Approved)

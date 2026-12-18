@@ -14,13 +14,13 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Domain\Billing\ClosingDay;
 use Modules\Core\Filament\AppPages\AppListRecords;
 use Modules\Core\Filament\Support\MenuButtons;
 use Modules\Orders\Models\Order;
 use Modules\Sales\Application\Documents\DeliveryNoteIssuer;
 use Modules\Sales\Application\Documents\InvoiceIssuer;
-use Modules\Sales\Application\SalesActionNotAllowed;
 use Modules\Sales\Filament\Resources\Sales\SaleResource;
 use Modules\Sales\Filament\Resources\Sales\Schemas\SaleForm;
 use Modules\Sales\Filament\Resources\Sales\Tables\SalesTable;
@@ -324,7 +324,7 @@ final class ListSales extends AppListRecords
         try {
             $documents = $create();
             Notification::make()->success()->title($done.'（'.count($documents).'件）')->send();
-        } catch (SalesActionNotAllowed $exception) {
+        } catch (ActionNotAllowed $exception) {
             Notification::make()->danger()->title($exception->getMessage())->persistent()->send();
         }
     }

@@ -11,14 +11,13 @@ use Modules\Analytics\Application\TeamDashboard;
 use Modules\Analytics\Filament\Dashboard\DashboardCard;
 use Modules\Core\Application\Apps\AppUsageLog;
 use Modules\Core\Application\Cache\DataCache;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Application\Realtime\DataPulse;
 use Modules\Core\Filament\AppResource;
 use Modules\Core\Models\AppUsage;
 use Modules\Core\Models\BusinessApp;
-use Modules\HumanResources\Application\HrActionNotAllowed;
 use Modules\HumanResources\Models\LeaveRequest;
 use Modules\MasterData\Models\Partner;
-use Modules\Purchasing\Application\PurchasingActionNotAllowed;
 use Modules\Purchasing\Models\ConsumableOrder;
 
 /**
@@ -66,7 +65,7 @@ final class QuickActionsCard extends DashboardCard
 
         try {
             $message = app(TeamDashboard::class)->run($key, $user);
-        } catch (HrActionNotAllowed|PurchasingActionNotAllowed $exception) {
+        } catch (ActionNotAllowed $exception) {
             Notification::make()->danger()->title($exception->getMessage())->send();
 
             return;

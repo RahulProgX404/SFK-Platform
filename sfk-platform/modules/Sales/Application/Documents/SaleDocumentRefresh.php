@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Modules\Sales\Application\Documents;
 
 use Illuminate\Support\Facades\DB;
-use Modules\Sales\Application\SalesActionNotAllowed;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Sales\Domain\Receivables\ReceivableBasis;
 use Modules\Sales\Models\Invoice;
 use Modules\Sales\Models\Receipt;
@@ -35,7 +35,7 @@ final class SaleDocumentRefresh
     {
         $note = $sale->deliveryNote;
         if ($note === null) {
-            throw new SalesActionNotAllowed('この売上データの納品レコードが作成されていません。先に納品レコードの作成を行ってください。');
+            throw new ActionNotAllowed('この売上データの納品レコードが作成されていません。先に納品レコードの作成を行ってください。');
         }
 
         return DB::transaction(function () use ($sale, $note): string {
@@ -58,7 +58,7 @@ final class SaleDocumentRefresh
     {
         $invoice = $sale->invoice;
         if ($invoice === null) {
-            throw new SalesActionNotAllowed('この売上データの請求レコードが作成されていません。先に請求レコードの作成を行ってください。');
+            throw new ActionNotAllowed('この売上データの請求レコードが作成されていません。先に請求レコードの作成を行ってください。');
         }
 
         return DB::transaction(function () use ($sale, $invoice): string {

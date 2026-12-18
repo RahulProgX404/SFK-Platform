@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Modules\Sales\Application\Receivables;
 
 use Illuminate\Database\Eloquent\Collection;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Domain\Calendar\YearMonth;
-use Modules\Sales\Application\SalesActionNotAllowed;
 use Modules\Sales\Domain\Receivables\ReceivableBasis;
 use Modules\Sales\Domain\Receivables\ReceivableGap;
 use Modules\Sales\Models\Invoice;
@@ -36,16 +36,16 @@ final class InvoiceBalances
     public function apply(ReceivableMonth $month, Invoice $invoice): Invoice
     {
         if ($month->basis !== ReceivableBasis::Cycle) {
-            throw new SalesActionNotAllowed('締日別の売掛レコードから更新してください。');
+            throw new ActionNotAllowed('締日別の売掛レコードから更新してください。');
         }
         if ((int) $invoice->customer_id !== $month->customer_id || $invoice->billing_month !== $month->year_month) {
-            throw new SalesActionNotAllowed('この売掛レコードの得意先・月度の請求書ではありません。');
+            throw new ActionNotAllowed('この売掛レコードの得意先・月度の請求書ではありません。');
         }
 
         try {
             $invoice->previous_amount = $this->ledger->openingBalance($month->customer_id, ReceivableBasis::Cycle, YearMonth::parse($month->year_month));
         } catch (ReceivableGap $gap) {
-            throw new SalesActionNotAllowed($gap->getMessage(), previous: $gap);
+            throw new ActionNotAllowed($gap->getMessage(), previous: $gap);
         }
         $invoice->received_amount = $month->received;
         $invoice->save();

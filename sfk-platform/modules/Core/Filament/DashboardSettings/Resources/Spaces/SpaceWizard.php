@@ -14,8 +14,8 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 use Modules\Core\Access\UserType;
-use Modules\Core\Application\Apps\AppActionNotAllowed;
 use Modules\Core\Application\Apps\SpaceService;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Domain\Search\SearchText;
 use Modules\Core\Filament\DashboardSettings\DashboardSettingsPlugin;
 use Modules\Core\Models\BusinessApp;
@@ -240,8 +240,8 @@ final class SpaceWizard extends Component
                 'user_ids' => $this->users,
                 'category_ids' => $this->categories,
                 'app_ids' => $this->apps,
-            ], DashboardSettingsPlugin::actor() ?? throw new AppActionNotAllowed('ログインが必要です。'));
-        } catch (AppActionNotAllowed $exception) {
+            ], DashboardSettingsPlugin::actor() ?? throw new ActionNotAllowed('ログインが必要です。'));
+        } catch (ActionNotAllowed $exception) {
             Notification::make()->danger()->title($exception->getMessage())->send();
 
             return;

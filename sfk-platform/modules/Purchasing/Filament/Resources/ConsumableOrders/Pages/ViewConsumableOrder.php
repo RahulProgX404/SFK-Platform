@@ -8,9 +8,9 @@ use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Filament\AppPages\AppViewRecord;
 use Modules\Purchasing\Application\ConsumableOrders\ConsumableOrderWorkflow;
-use Modules\Purchasing\Application\PurchasingActionNotAllowed;
 use Modules\Purchasing\Domain\PurchasingFields;
 use Modules\Purchasing\Filament\Resources\ConsumableOrders\ConsumableOrderResource;
 use Modules\Purchasing\Models\ConsumableOrder;
@@ -67,7 +67,7 @@ final class ViewConsumableOrder extends AppViewRecord
                         ConsumableOrderResource::displayName().' '.ConsumableOrderResource::titleOf($this->record),
                         ConsumableOrderResource::getUrl('view', ['record' => $this->record]),
                     );
-                } catch (PurchasingActionNotAllowed $exception) {
+                } catch (ActionNotAllowed $exception) {
                     Notification::make()->danger()->title($exception->getMessage())->send();
 
                     return;

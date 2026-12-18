@@ -12,8 +12,8 @@ use Livewire\Livewire;
 use Modules\Core\Access\AppAccess;
 use Modules\Core\Access\FieldAccess;
 use Modules\Core\Access\RecordAccess;
-use Modules\Core\Application\Apps\AppActionNotAllowed;
 use Modules\Core\Application\Apps\AppLifecycle;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Domain\Apps\AppAbility;
 use Modules\Core\Domain\Apps\AppStatus;
 use Modules\Core\Domain\Apps\FieldAccessLevel;
@@ -116,7 +116,7 @@ it('opens アプリの設定 of that app to アプリ管理, without the links i
     $this->get(MachineResource::getUrl('views'))->assertForbidden();
     expect(Livewire::test(ListMachines::class)->instance()->appChrome()['settings_menu'])->toBe([]);
     expect(fn () => app(AppLifecycle::class)->rename($this->machines, '機械', '03. 機械マスタ', $this->editor))
-        ->toThrow(AppActionNotAllowed::class);
+        ->toThrow(ActionNotAllowed::class);
 });
 
 it('lifts the レコード / フィールドのアクセス権 and opens the 帳票 for administrators to アプリ管理, in that app', function () {

@@ -7,13 +7,12 @@ namespace Modules\Analytics\Application;
 use App\Models\User;
 use Closure;
 use Modules\Core\Application\Cache\DataCache;
-use Modules\HumanResources\Application\HrActionNotAllowed;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\HumanResources\Application\LeaveRequests\LeaveRequestWorkflow;
 use Modules\HumanResources\Domain\LeaveRequests\LeaveRequestStatus;
 use Modules\HumanResources\Filament\Resources\LeaveRequests\LeaveRequestResource;
 use Modules\HumanResources\Models\LeaveRequest;
 use Modules\Purchasing\Application\ConsumableOrders\ConsumableOrderWorkflow;
-use Modules\Purchasing\Application\PurchasingActionNotAllowed;
 use Modules\Purchasing\Domain\ConsumableOrders\ConsumableOrderStatus;
 use Modules\Purchasing\Filament\Resources\ConsumableOrders\ConsumableOrderResource;
 use Modules\Purchasing\Models\ConsumableOrder;
@@ -112,15 +111,15 @@ final class TeamDashboard
      *
      * @return string the message to show
      *
-     * @throws HrActionNotAllowed|PurchasingActionNotAllowed when the user may not (any more)
+     * @throws ActionNotAllowed when the user may not (any more)
      */
     public function run(string $key, User $user): string
     {
         [$kind, $id, $variant] = array_pad(explode(':', $key, 3), 3, '');
 
         if ($kind === 'leave') {
-            $request = LeaveRequestResource::onlyVisible(LeaveRequest::query())->find((int) $id) ?? throw new HrActionNotAllowed('この操作を行う権限がありません。');
-            $step = $this->leaveStep($request, $user) ?? throw new HrActionNotAllowed('この操作を行う権限がありません。');
+            $request = LeaveRequestResource::onlyVisible(LeaveRequest::query())->find((int) $id) ?? throw new ActionNotAllowed('この操作を行う権限がありません。');
+            $step = $this->leaveStep($request, $user) ?? throw new ActionNotAllowed('この操作を行う権限がありません。');
             if ($variant === 'sendBack' && $step === LeaveRequestWorkflow::APPROVE) {
                 $step = LeaveRequestWorkflow::SEND_BACK;
             }
@@ -130,7 +129,7 @@ final class TeamDashboard
         }
 
         if ($kind === 'order') {
-            $order = ConsumableOrderResource::onlyVisible(ConsumableOrder::query())->find((int) $id) ?? throw new PurchasingActionNotAllowed('この操作を行う権限がありません。');
+            $order = ConsumableOrderResource::onlyVisible(ConsumableOrder::query())->find((int) $id) ?? throw new ActionNotAllowed('この操作を行う権限がありません。');
             $this->orderWorkflow->advance($order, $user, ConsumableOrderResource::displayName().' '.ConsumableOrderResource::titleOf($order), ConsumableOrderResource::getUrl('view', ['record' => $order]));
 
             return '「'.$order->status->value.'」にしました';

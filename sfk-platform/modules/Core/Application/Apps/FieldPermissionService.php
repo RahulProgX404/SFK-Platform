@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Application\Cache\ReferenceCache;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Domain\Apps\AccessSubject;
 use Modules\Core\Domain\Apps\FieldAccessLevel;
 use Modules\Core\Models\AppFieldPermission;
@@ -48,7 +49,7 @@ final class FieldPermissionService
     public function save(BusinessApp $app, array $fields, array $known, User $actor, string $statePath = 'fields'): void
     {
         if (! $actor->user_type->isAdministrator()) {
-            throw new AppActionNotAllowed('アクセス権を設定できるのは管理者のみです。');
+            throw new ActionNotAllowed('アクセス権を設定できるのは管理者のみです。');
         }
 
         $seen = [];

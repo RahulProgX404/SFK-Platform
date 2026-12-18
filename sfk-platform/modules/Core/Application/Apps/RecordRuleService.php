@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Application\Cache\ReferenceCache;
+use Modules\Core\Application\Failures\ActionNotAllowed;
 use Modules\Core\Application\Filters\FilterField;
 use Modules\Core\Domain\Apps\AccessSubject;
 use Modules\Core\Domain\Filters\FilterFieldType;
@@ -56,7 +57,7 @@ final class RecordRuleService
     public function save(BusinessApp $app, array $rules, array $fields, User $actor, string $statePath = 'rules'): void
     {
         if (! $actor->user_type->isAdministrator()) {
-            throw new AppActionNotAllowed('アクセス権を設定できるのは管理者のみです。');
+            throw new ActionNotAllowed('アクセス権を設定できるのは管理者のみです。');
         }
 
         $types = array_map(fn (FilterField $field): FilterFieldType => $field->type, $fields);
