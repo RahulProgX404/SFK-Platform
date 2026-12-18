@@ -75,8 +75,8 @@ it('puts a button to the 白石封筒 dashboard at the right of ダッシュボ�
 
 it('opens the 共通管理 home with the sidebar collapsed like the 白石封筒 home, its screens with the user\'s own state', function () {
     $this->actingAs(User::factory()->superAdmin()->create());
-    $collapse = AppSidebarState::script([PortalPage::class]);
+    $collapse = withoutNonces(AppSidebarState::script([PortalPage::class]));
 
-    $this->get('/settings')->assertOk()->assertSee($collapse, false);
-    $this->get('/settings/employee-categories')->assertOk()->assertDontSee($collapse, false);
+    expect(withoutNonces($this->get('/settings')->assertOk()->getContent()))->toContain($collapse);
+    expect(withoutNonces($this->get('/settings/employee-categories')->assertOk()->getContent()))->not->toContain($collapse);
 });

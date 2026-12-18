@@ -32,6 +32,12 @@ pest()->extend(TestCase::class)
 |--------------------------------------------------------------------------
 */
 
+/** A page or a script without its CSP nonces (a nonce is new on every response, Core CspNonce): to compare drawn HTML. */
+function withoutNonces(string $html): string
+{
+    return (string) preg_replace('/ nonce="[^"]*"/', ' nonce=""', $html);
+}
+
 /** Gives the user dashboards the way production does: through a 従業員カテゴリ that allows them. */
 function grantDashboards(User $user, string ...$panelIds): User
 {

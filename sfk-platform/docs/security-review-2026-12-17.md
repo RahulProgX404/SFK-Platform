@@ -138,7 +138,16 @@ below the lock are only in the log (R-3).
   locked; each lock notifies the administrators. Further options: count wrong passwords per account *and* address, or
   hide the account list from browsers that never signed in.
 - **R-2** CSP allows `'unsafe-inline'` and `'unsafe-eval'` (Livewire / Alpine): any future XSS runs; nonces would need
-  Livewire's CSP build.
+  Livewire's CSP build. **Partly fixed 2026-12-18**: `script-src 'self' 'nonce-…' 'unsafe-eval'` — inline scripts run
+  only with the response's nonce (Core `CspNonce`: a fresh value per response, set by `SecurityHeaders`; a Blade
+  precompiler gives it to every `<script>` written in a template, Livewire and Filament read it from Laravel's Vite);
+  the error pages' inline `onclick`s became one listener; `ContentSecurityPolicyTest` checks the login, portal,
+  dashboard, app list, record, edit, account switch and error pages. An injected `<script>` or `onclick="…"` no longer
+  runs. Left (decided 2026-12-18): `'unsafe-eval'` — Alpine evaluates every `x-on` / `wire:` expression with it, and
+  Filament's own views have ~80 the CSP build of Alpine cannot parse (arrow functions, template strings, `?.`), ours
+  ~160; dropping it means patched copies of Filament views on every upgrade. HTML injected into an Alpine attribute
+  would still run; Blade escaping keeps data out of attributes. `style-src 'unsafe-inline'` stays (Filament draws with
+  style attributes). Laravel's debug error page (`APP_DEBUG=true`, never in production) loses its script.
 - **R-3** No security event monitoring: locks notify administrators, but failed logins below the lock, refused hosts
   and 403s are not collected or alerted on.
 - **R-4** Filament uploads of 作業指示書 / 契約書 accept any file type (served sandboxed, as downloads).
@@ -276,7 +285,7 @@ brief asks not to add tools for their own sake); no `package.json`, so no `npm a
 
 ## Remaining risks
 
-- R-1 (repeat locks every 15 minutes), R-2 (CSP `unsafe-inline` / `unsafe-eval`), R-4, R-5, R-6,
+- R-1 (repeat locks every 15 minutes), R-2 (CSP `unsafe-eval`; `unsafe-inline` for scripts gone 2026-12-18), R-4, R-5, R-6,
   R-7 from the first pass.
 - The security log has no alerting and its retention is the platform's log retention (Render: short); nothing reads it
   automatically.
@@ -291,5 +300,6 @@ brief asks not to add tools for their own sake); no `package.json`, so no `npm a
 2. Ship the `security` log to a store with retention and alerts (e.g. 10+ `auth.failed` per minute, any
    `user.rights_changed` to admin, bulk `record.deleted`).
 3. A least-privilege PostgreSQL role for the app (no `CREATE` on the schema at runtime; migrations with a separate role).
-4. Livewire / Alpine CSP build with nonces to drop `unsafe-inline` / `unsafe-eval`.
+4. ~~Livewire / Alpine CSP build with nonces to drop `unsafe-inline` / `unsafe-eval`.~~ Nonces done 2026-12-18
+   (`unsafe-inline` gone from `script-src`); `unsafe-eval` kept, see R-2.
 5. Count wrong passwords per account and address (R-1).

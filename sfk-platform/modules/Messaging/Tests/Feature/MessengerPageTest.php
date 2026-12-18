@@ -253,8 +253,8 @@ it('opens the messenger with the sidebar closed and a home button instead of the
     grantDashboards($me, 'erp');
 
     expect(AppSidebarState::opensCollapsed([MessengerPage::class]))->toBeTrue();
-    $html = $this->actingAs($me)->get(MessengerPage::getUrl(panel: 'erp'))->assertOk()->getContent();
-    expect($html)->toContain(AppSidebarState::script([MessengerPage::class]))
+    $html = withoutNonces($this->actingAs($me)->get(MessengerPage::getUrl(panel: 'erp'))->assertOk()->getContent());
+    expect($html)->toContain(withoutNonces(AppSidebarState::script([MessengerPage::class])))
         ->and($html)->toContain('aria-label="ホーム"')
         ->and($html)->not->toContain('openSidebar()');
 });

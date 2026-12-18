@@ -34,6 +34,7 @@ use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Livewire\ComponentHookRegistry;
@@ -78,6 +79,7 @@ use Modules\Core\Filament\Records\RelatedLists;
 use Modules\Core\Filament\Support\AppRecordDirectory;
 use Modules\Core\Filament\Tables\RecordLink;
 use Modules\Core\Filament\Users\UserDetailWidgets;
+use Modules\Core\Http\CspNonce;
 use Modules\Core\Http\Middleware\ServerTiming;
 use Modules\Core\Http\Portal\DashboardDirectory;
 use Modules\Core\Http\Portal\DashboardEntry;
@@ -187,6 +189,8 @@ final class CoreServiceProvider extends ModuleServiceProvider
         if (ServerTiming::enabled()) {
             ServerTiming::listen();
         }
+        // every <script> written in a template carries the request's nonce, the only inline scripts the CSP runs (R-2)
+        Blade::precompiler(CspNonce::addToScripts(...));
         // table cells link to their record without a wire:navigate.hover each (RecordLink, docs/performance.md)
         RecordLink::register();
         // no made-up progress: Livewire's bar under the window creeps on its own; a screen being opened shows its

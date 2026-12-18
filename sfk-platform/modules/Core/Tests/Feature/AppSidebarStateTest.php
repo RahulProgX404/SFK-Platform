@@ -35,10 +35,11 @@ it('collapses the sidebar on the app screens and gives the other screens back th
     $this->actingAs(User::factory()->superAdmin()->create());
     $resource = collect(Filament::getPanel('erp')->getResources())
         ->first(fn (string $resource): bool => is_subclass_of($resource, AppResource::class) && $resource::hasPage('index'));
-    $page = $this->get($resource::getUrl('index', panel: 'erp'))->assertOk()->getContent();
+    $page = withoutNonces($this->get($resource::getUrl('index', panel: 'erp'))->assertOk()->getContent());
     expect($page)->toContain($app)
         ->and(strpos($page, $app))->toBeLessThan(strpos($page, '/livewire'));
-    $this->get('/settings/users')->assertOk()->assertSee($other, false)->assertDontSee($app, false);
+    $users = withoutNonces($this->get('/settings/users')->assertOk()->getContent());
+    expect($users)->toContain($other)->not->toContain($app);
 });
 
 it('opens the home of the dashboard (白石封筒) with the sidebar collapsed (user 2026-11-11)', function () {
@@ -47,8 +48,8 @@ it('opens the home of the dashboard (白石封筒) with the sidebar collapsed (u
         ->and(AppSidebarState::script([PortalPage::class]))->toBe(AppSidebarState::script([AppListRecords::class]));
 
     $this->actingAs(User::factory()->superAdmin()->create());
-    $page = $this->get('/erp')->assertOk()->getContent();
-    $collapse = AppSidebarState::script([PortalPage::class]);
+    $page = withoutNonces($this->get('/erp')->assertOk()->getContent());
+    $collapse = withoutNonces(AppSidebarState::script([PortalPage::class]));
     expect($page)->toContain($collapse)
         ->and(strpos($page, $collapse))->toBeLessThan(strpos($page, '/livewire'));
 });
@@ -69,7 +70,7 @@ it('opens プロフィール and ユーザーの登録 / 編集 with the sidebar
     $this->actingAs($admin);
     $user = User::factory()->create();
     foreach (['/erp/profile', '/settings/profile', '/settings/users/create', "/settings/users/{$user->id}/edit"] as $url) {
-        $page = $this->get($url)->assertOk()->getContent();
+        $page = withoutNonces($this->get($url)->assertOk()->getContent());
         // before Filament's scripts (which start Alpine)
         expect($page)->toContain($open)
             ->and(strpos($page, $open))->toBeLessThan(strpos($page, '/js/filament/'));

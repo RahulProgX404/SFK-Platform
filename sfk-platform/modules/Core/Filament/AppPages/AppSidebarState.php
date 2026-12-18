@@ -7,6 +7,7 @@ namespace Modules\Core\Filament\AppPages;
 use Modules\Core\Filament\AppPages\Concerns\HasAppChrome;
 use Modules\Core\Filament\Portal\PortalPage;
 use Modules\Core\Filament\Profile\ProfilePage;
+use Modules\Core\Http\CspNonce;
 
 /**
  * The sidebar on the app screens (user, 2026-11-09) and on the dashboard's home (PortalPage, e.g. 白石封筒; user,
@@ -71,7 +72,7 @@ final class AppSidebarState
         $store = "const t=window.Alpine&&window.Alpine.store?window.Alpine.store('sidebar'):null;"
             ."if(t){t.isOpenDesktop=JSON.parse(s.getItem('isOpenDesktop')??'true');t.isOpen=JSON.parse(s.getItem('isOpen')??'true')}";
 
-        return "<script>(()=>{try{const s=window.localStorage;{$body};{$store}}catch(e){}})()</script>";
+        return '<script'.CspNonce::attribute().">(()=>{try{const s=window.localStorage;{$body};{$store}}catch(e){}})()</script>";
     }
 
     /** @param  array<int, string>  $scopes  an app's screen, the dashboard's home or a page registered with collapseOn() */

@@ -72,12 +72,12 @@
         @if ($kind === \Modules\Core\Domain\Failures\FailureKind::Session)
             <a class="btn is-primary" href="{{ url()->current() }}">ログインし直す</a>
         @elseif ($kind->retryable())
-            <button type="button" class="btn is-primary" onclick="location.reload()">再試行</button>
+            <button type="button" class="btn is-primary" data-sfk-error="reload">再試行</button>
         @endif
         @if ($canAsk)
-            <button type="button" class="btn is-primary" onclick="document.getElementById('sfk-ask').classList.add('is-open'); document.getElementById('sfk-ask-reason').focus();">権限を依頼する</button>
+            <button type="button" class="btn is-primary" data-sfk-error="ask">権限を依頼する</button>
         @endif
-        <button type="button" class="btn" onclick="if (history.length > 1) { history.back(); } else { location.href = @js($home); }">前の画面に戻る</button>
+        <button type="button" class="btn" data-sfk-error="back" data-home="{{ $home }}">前の画面に戻る</button>
         <a class="btn" href="{{ $home }}">ホームへ</a>
     </div>
 
@@ -96,9 +96,38 @@
 
     <div class="ref">
         参照番号 <code id="sfk-ref">{{ $reference }}</code>
-        <button type="button" onclick="navigator.clipboard && navigator.clipboard.writeText(@js($reference)).then(() => { this.textContent = 'コピーしました'; });">コピー</button>
+        <button type="button" data-sfk-error="copy">コピー</button>
         <span>（エラー {{ $status }}・管理者への連絡時にお伝えください）</span>
     </div>
 </main>
+{{-- the buttons' behaviour (no inline onclick: the CSP runs only scripts with the page's nonce, CspNonce) --}}
+<script>
+    document.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-sfk-error]');
+        if (! button) {
+            return;
+        }
+        switch (button.dataset.sfkError) {
+            case 'reload':
+                location.reload();
+                break;
+            case 'ask':
+                document.getElementById('sfk-ask').classList.add('is-open');
+                document.getElementById('sfk-ask-reason').focus();
+                break;
+            case 'back':
+                if (history.length > 1) {
+                    history.back();
+                } else {
+                    location.href = button.dataset.home;
+                }
+                break;
+            case 'copy':
+                navigator.clipboard && navigator.clipboard.writeText(document.getElementById('sfk-ref').textContent)
+                    .then(() => { button.textContent = 'コピーしました'; });
+                break;
+        }
+    });
+</script>
 </body>
 </html>
