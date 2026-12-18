@@ -10,6 +10,7 @@ use Modules\Analytics\Application\DailyReportRanking;
 use Modules\Analytics\Domain\FiscalYear;
 use Modules\Analytics\Filament\Pages\Concerns\HasAnalysisChrome;
 use Modules\Core\Application\Realtime\DataPulse;
+use Modules\Core\Domain\Numbers\TrimmedNumber;
 use Modules\Core\Filament\Support\SummaryCard;
 use Modules\Production\Filament\Resources\DailyReports\DailyReportResource;
 use Modules\Production\Models\DailyReport;
@@ -102,6 +103,6 @@ final class DailyReportAnalysis extends Page
     /** 「12.5時間」 */
     public static function hours(float $hours): string
     {
-        return rtrim(rtrim(number_format($hours, 2), '0'), '.').'時間';
+        return TrimmedNumber::format($hours, 2).'時間';
     }
 }

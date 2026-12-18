@@ -6,6 +6,7 @@ namespace Modules\Orders\Filament\Resources\Orders;
 
 use DateTimeInterface;
 use Modules\Core\Domain\Money\UnitPrice;
+use Modules\Core\Domain\Numbers\TrimmedNumber;
 
 /**
  * How 04. 受注入力 shows its values, like the legacy app: amounts 「¥1,234」, numbers with thousands separators and no
@@ -52,10 +53,7 @@ final class OrderFormat
             return '';
         }
 
-        $text = number_format((float) $value, $decimals ?? 4, '.', ',');
-        if ($decimals === null) {
-            $text = rtrim(rtrim($text, '0'), '.');
-        }
+        $text = $decimals === null ? TrimmedNumber::format((float) $value, 4) : number_format((float) $value, $decimals, '.', ',');
 
         return $unit !== null ? $text.$unit : $text;
     }

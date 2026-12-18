@@ -19,6 +19,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\HtmlString;
 use Modules\Core\Domain\Money\UnitPrice;
+use Modules\Core\Domain\Numbers\TrimmedNumber;
 use Modules\Core\Filament\Support\Done;
 use Modules\Core\Filament\Support\UserPopup;
 use Modules\MasterData\Domain\Consumables\StockMovementReason;
@@ -126,7 +127,7 @@ final class ConsumableInfolist
             return null;
         }
 
-        return rtrim(rtrim(number_format((float) $value, 4, '.', ','), '0'), '.');
+        return TrimmedNumber::format((float) $value, 4);
     }
 
     private static function entry(string $name): Component

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Modules\Core\Filament\Support;
 
+use Modules\Core\Domain\Numbers\TrimmedNumber;
+
 /**
  * A summary card (core::filament.app-summary): the list summaries of the apps (AppListRecords::summaryCards()) and the
  * cards of a record page (Records\RecordTabs).
@@ -26,7 +28,7 @@ final class SummaryCard
                 $number === null => '—',
                 $kind === 'count' => number_format((int) $number).'件',
                 $kind === 'percent' => $number.'%',
-                $kind === 'number' => rtrim(rtrim(number_format($number, 2), '0'), '.'),
+                $kind === 'number' => TrimmedNumber::format($number, 2),
                 default => AppFormat::yen((int) round($number)),
             },
             'tone' => $tone ?? match (true) {

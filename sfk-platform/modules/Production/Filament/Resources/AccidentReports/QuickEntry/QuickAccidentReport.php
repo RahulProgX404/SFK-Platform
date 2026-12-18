@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Modules\Core\Application\Search\SearchQuery;
+use Modules\Core\Domain\Numbers\TrimmedNumber;
 use Modules\Core\Filament\QuickEntry\QuickEntry;
 use Modules\Core\Filament\QuickEntry\QuickField;
 use Modules\Core\Filament\QuickEntry\QuickPeople;
@@ -252,7 +253,7 @@ final class QuickAccidentReport extends QuickEntry
             return $this->defaults();
         }
 
-        $plain = fn (mixed $value): string => is_numeric($value) ? (str_contains((string) $value, '.') ? rtrim(rtrim((string) $value, '0'), '.') : (string) $value) : '';
+        $plain = fn (mixed $value): string => is_numeric($value) ? TrimmedNumber::decimal((string) $value) : '';
 
         return [
             'occurred_on' => $source->occurred_on->toDateString(),

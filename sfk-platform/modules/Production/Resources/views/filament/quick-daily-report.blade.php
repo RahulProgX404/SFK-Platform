@@ -142,7 +142,7 @@
                             @endif
                         @endforeach
                         @if (is_numeric($this->hours['overtime']) && ($data['work_type'] ?? null) === ProductionChoices::WORK_OVERTIME)
-                            <p class="sfk-qe-job">{{ $this->label('overtime_hours') }}　{{ rtrim(rtrim($this->hours['overtime'], '0'), '.') }}時間</p>
+                            <p class="sfk-qe-job">{{ $this->label('overtime_hours') }}　{{ \Modules\Core\Domain\Numbers\TrimmedNumber::decimal($this->hours['overtime']) }}時間</p>
                         @endif
                     @elseif ($screen === 'output')
                         {{-- 出来上 / 作業人数 / 回数 on one screen (user 2026-12-04) --}}

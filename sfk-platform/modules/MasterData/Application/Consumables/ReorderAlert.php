@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use Modules\Core\Application\Notifications\Notice;
 use Modules\Core\Application\Notifications\NotificationCheck;
 use Modules\Core\Application\Notifications\Notifier;
+use Modules\Core\Domain\Numbers\TrimmedNumber;
 use Modules\MasterData\Domain\Consumables\ConsumableFields;
 use Modules\MasterData\Models\Consumable;
 
@@ -59,6 +60,6 @@ final class ReorderAlert implements NotificationCheck
     /** 12.5000 → 12.5 */
     private static function number(?string $value): string
     {
-        return $value === null ? '' : rtrim(rtrim(number_format((float) $value, 4, '.', ','), '0'), '.');
+        return $value === null ? '' : TrimmedNumber::format((float) $value, 4);
     }
 }

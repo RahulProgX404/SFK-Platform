@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Modules\Core\Domain\Numbers\TrimmedNumber;
 use Modules\MasterData\Models\Partner;
 use Modules\Orders\Models\Order;
 use Modules\PartnerPortal\Domain\DocumentPublication;
@@ -337,8 +338,7 @@ final class PortalData
         if ($value === null || $value === '') {
             return '';
         }
-        $text = (string) $value;
 
-        return str_contains($text, '.') ? rtrim(rtrim($text, '0'), '.') : $text;
+        return TrimmedNumber::decimal((string) $value);
     }
 }

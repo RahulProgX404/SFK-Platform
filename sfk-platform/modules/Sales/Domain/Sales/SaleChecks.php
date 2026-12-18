@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Modules\Sales\Domain\Sales;
 
+use Modules\Core\Domain\Numbers\TrimmedNumber;
+
 /**
  * The save checks of a sale on a job (legacy Customine 06 page 2 「二重売上防止/売上制限」), with the job's figures
  * without this sale (other sales only). Administrators are exempt like the legacy privileged user.
@@ -63,6 +65,6 @@ final class SaleChecks
 
     private static function number(string $value): string
     {
-        return rtrim(rtrim(number_format((float) $value, 4, '.', ','), '0'), '.');
+        return TrimmedNumber::format((float) $value, 4);
     }
 }

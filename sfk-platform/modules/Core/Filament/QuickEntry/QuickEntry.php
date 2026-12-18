@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Application\History\HasRecordHistory;
 use Modules\Core\Application\History\RecordHistory;
+use Modules\Core\Domain\Numbers\TrimmedNumber;
 use Modules\Core\Domain\Search\SearchText;
 use Modules\Core\Filament\AppPages\AppCreateRecord;
 use Modules\Core\Filament\Support\Done;
@@ -377,7 +378,7 @@ abstract class QuickEntry extends StepPanel
         if (! is_numeric($value)) {
             return '';
         }
-        $plain = str_contains((string) $value, '.') ? rtrim(rtrim((string) $value, '0'), '.') : (string) $value;
+        $plain = TrimmedNumber::decimal((string) $value);
         $decimals = str_contains($plain, '.') ? strlen(explode('.', $plain)[1]) : 0;
 
         return number_format((float) $plain, $decimals).$unit;

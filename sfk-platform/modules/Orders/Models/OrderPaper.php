@@ -6,6 +6,7 @@ namespace Modules\Orders\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Modules\Core\Domain\Numbers\TrimmedNumber;
 use Modules\MasterData\Models\Partner;
 
 /**
@@ -71,7 +72,7 @@ final class OrderPaper extends Model
             return $this->cut;
         }
 
-        return $this->legacy_cut === null ? null : rtrim(rtrim($this->legacy_cut, '0'), '.');
+        return $this->legacy_cut === null ? null : TrimmedNumber::decimal($this->legacy_cut);
     }
 
     /** @return BelongsTo<Partner, $this> */

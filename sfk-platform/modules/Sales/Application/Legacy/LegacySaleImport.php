@@ -16,6 +16,7 @@ use Modules\Core\Application\Legacy\LegacyUsers;
 use Modules\Core\Domain\Billing\BillingCycle;
 use Modules\Core\Domain\Billing\ClosingDay;
 use Modules\Core\Domain\Money\RoundingMode;
+use Modules\Core\Domain\Numbers\TrimmedNumber;
 use Modules\Core\Domain\Tax\TaxRate;
 use Modules\MasterData\Domain\Partners\DocumentRecipient;
 use Modules\Sales\Application\Sales\SaleOrderTotals;
@@ -237,6 +238,6 @@ final class LegacySaleImport implements LegacyImporter
 
     private static function number(float $value): string
     {
-        return rtrim(rtrim(number_format($value, 4, '.', ''), '0'), '.');
+        return TrimmedNumber::format($value, 4, '');
     }
 }

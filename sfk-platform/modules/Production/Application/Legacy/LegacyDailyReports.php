@@ -11,6 +11,7 @@ use Modules\Core\Application\Legacy\LegacyImportLog;
 use Modules\Core\Application\Legacy\LegacyRecord;
 use Modules\Core\Application\Legacy\LegacyRows;
 use Modules\Core\Application\Legacy\LegacyUsers;
+use Modules\Core\Domain\Numbers\TrimmedNumber;
 use Modules\Orders\Domain\Orders\OrderChoices;
 use Modules\Production\Application\DailyReports\JobProduction;
 use Modules\Production\Domain\ProductionChoices;
@@ -216,6 +217,6 @@ abstract class LegacyDailyReports implements LegacyImporter
 
     private static function number(float $value): string
     {
-        return rtrim(rtrim(number_format($value, 4, '.', ''), '0'), '.');
+        return TrimmedNumber::format($value, 4, '');
     }
 }

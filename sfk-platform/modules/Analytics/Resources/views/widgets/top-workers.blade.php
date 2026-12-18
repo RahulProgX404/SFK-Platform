@@ -33,7 +33,7 @@
                     <span @class(['sfk-dash-rankno', 'is-'.($index + 1)])>{{ $index + 1 }}</span>
                     <span class="sfk-dash-ranking-name">
                         <strong>{{ $worker['name'] }}</strong>
-                        <small>{{ $worker['share'] }}%・{{ rtrim(rtrim(number_format($worker['total_hours'], 1), '0'), '.') }}時間</small>
+                        <small>{{ $worker['share'] }}%・{{ \Modules\Core\Domain\Numbers\TrimmedNumber::format($worker['total_hours'], 1) }}時間</small>
                     </span>
                     <span class="sfk-dash-ranking-figure"><strong>{{ AppFormat::yen($worker['total']) }}</strong></span>
                     <span class="sfk-dash-meter" aria-hidden="true"><i style="width: {{ max(2, (int) round($worker['total'] / $topTotal * 100)) }}%"></i></span>

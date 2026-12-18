@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Analytics\Filament\Dashboard;
 
 use Closure;
+use Modules\Core\Domain\Numbers\TrimmedNumber;
 use Modules\Core\Filament\Support\Tip;
 
 /**
@@ -158,7 +159,7 @@ final class TrendChart
 
     public static function trim(float $value): string
     {
-        return rtrim(rtrim(number_format($value, 2), '0'), '.');
+        return TrimmedNumber::format($value, 2);
     }
 
     /**

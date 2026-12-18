@@ -8,6 +8,7 @@ use BackedEnum;
 use DateTimeInterface;
 use Modules\Core\Domain\Calendar\YearMonth;
 use Modules\Core\Domain\Money\UnitPrice;
+use Modules\Core\Domain\Numbers\TrimmedNumber;
 
 /**
  * How app screens show values, like the legacy apps: amounts 「¥1,234」 (「-¥1,234」), unit prices with their
@@ -38,7 +39,7 @@ final class AppFormat
             return '';
         }
 
-        return rtrim(rtrim(number_format((float) $value, 4, '.', ','), '0'), '.');
+        return TrimmedNumber::format((float) $value, 4);
     }
 
     /** A choice as its label: the value of a choice cast to an enum, else as stored. */

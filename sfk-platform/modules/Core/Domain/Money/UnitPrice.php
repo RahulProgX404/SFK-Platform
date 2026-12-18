@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Modules\Core\Domain\Money;
 
+use Modules\Core\Domain\Numbers\TrimmedNumber;
+
 /**
  * A unit price in yen that may have decimals (e.g. a per-sheet processing rate of ¥0.35), kept as a decimal string.
  * Amounts computed from it are rounded to whole yen (amount()).
@@ -26,8 +28,6 @@ final class UnitPrice
             return '';
         }
 
-        $value = number_format((float) $price, self::SCALE, '.', ',');
-
-        return '¥'.rtrim(rtrim($value, '0'), '.');
+        return '¥'.TrimmedNumber::format((float) $price, self::SCALE);
     }
 }

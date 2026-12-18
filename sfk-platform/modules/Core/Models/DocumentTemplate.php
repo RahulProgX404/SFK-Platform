@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Modules\Core\Domain\Numbers\TrimmedNumber;
 
 /**
  * 帳票テンプレート of an app (アプリの設定 → 帳票出力): a background PDF uploaded by an administrator — or a blank sheet —
@@ -70,6 +71,6 @@ final class DocumentTemplate extends Model
 
         $page = $this->pages[0] ?? ['width' => 210, 'height' => 297];
 
-        return '白紙 '.rtrim(rtrim(number_format((float) $page['width'], 1), '0'), '.').' × '.rtrim(rtrim(number_format((float) $page['height'], 1), '0'), '.').' mm';
+        return '白紙 '.TrimmedNumber::format((float) $page['width'], 1).' × '.TrimmedNumber::format((float) $page['height'], 1).' mm';
     }
 }

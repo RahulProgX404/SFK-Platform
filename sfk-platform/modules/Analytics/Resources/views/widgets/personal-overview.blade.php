@@ -4,7 +4,7 @@
 @php
     use Modules\Core\Filament\Support\AppFormat;
 
-    $number = fn (float $value): string => rtrim(rtrim(number_format($value, 2), '0'), '.');
+    $number = fn (float $value): string => \Modules\Core\Domain\Numbers\TrimmedNumber::format($value, 2);
     $items = $figures === null ? [] : [
         ['label' => '勤務時間', 'icon' => 'heroicon-o-clock', 'value' => $number($figures['hours']), 'unit' => '時間'],
         ['label' => '出勤日数', 'icon' => 'heroicon-o-briefcase', 'value' => number_format($figures['work_days']), 'unit' => '日'],

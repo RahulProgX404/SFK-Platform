@@ -17,6 +17,7 @@ use Livewire\Attributes\Locked;
 use Modules\Core\Application\Calendar\CompanyCalendar;
 use Modules\Core\Application\History\RecordHistory;
 use Modules\Core\Application\Search\SearchQuery;
+use Modules\Core\Domain\Numbers\TrimmedNumber;
 use Modules\Core\Domain\People\EmploymentStatus;
 use Modules\Core\Filament\QuickEntry\StepPanel;
 use Modules\Core\Filament\Support\Done;
@@ -523,7 +524,7 @@ final class QuickDailyReport extends StepPanel
             $value = $source->getAttribute($field);
             $data[$field] = match (true) {
                 in_array($field, ['started_at', 'ended_at', 'break_time'], true) => is_string($value) ? substr($value, 0, 5) : $data[$field],
-                in_array($field, self::DECIMALS, true) => is_numeric($value) ? self::plain((string) $value) : '',
+                in_array($field, self::DECIMALS, true) => is_numeric($value) ? TrimmedNumber::decimal((string) $value) : '',
                 $field === 'quality_checks' => array_values((array) $value),
                 $field === 'gloves' => (bool) $value,
                 default => $value ?? $data[$field],
@@ -648,12 +649,6 @@ final class QuickDailyReport extends StepPanel
     /** 「3,000枚」 */
     private static function format(mixed $value, string $unit = ''): string
     {
-        return is_numeric($value) ? number_format((float) $value, str_contains(self::plain((string) $value), '.') ? strlen(explode('.', self::plain((string) $value))[1]) : 0).$unit : '';
-    }
-
-    /** 800.0000 → 800, 1.5000 → 1.5 */
-    private static function plain(string $value): string
-    {
-        return str_contains($value, '.') ? rtrim(rtrim($value, '0'), '.') : $value;
+        return is_numeric($value) ? number_format((float) $value, str_contains(TrimmedNumber::decimal((string) $value), '.') ? strlen(explode('.', TrimmedNumber::decimal((string) $value))[1]) : 0).$unit : '';
     }
 }

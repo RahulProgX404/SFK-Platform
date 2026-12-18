@@ -7,6 +7,7 @@ namespace Modules\Orders\Domain\Orders;
 use Modules\Core\Domain\Money\RoundingMode;
 use Modules\Core\Domain\Money\UnitPrice;
 use Modules\Core\Domain\Money\Yen;
+use Modules\Core\Domain\Numbers\TrimmedNumber;
 
 /**
  * The calculated fields of 04. 受注入力 (SYSTEM_BRAIN APP_04 formulas.md), from the record's own values: the estimate
@@ -212,7 +213,7 @@ final class JobCosting
             return (string) $value;
         }
         if (is_float($value)) {
-            return is_finite($value) ? rtrim(rtrim(sprintf('%.10F', $value), '0'), '.') : '0';
+            return is_finite($value) ? TrimmedNumber::decimal(sprintf('%.10F', $value)) : '0';
         }
         if (is_string($value)) {
             $value = trim(str_replace(',', '', $value));
