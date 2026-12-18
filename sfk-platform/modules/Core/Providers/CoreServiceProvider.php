@@ -29,6 +29,7 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\ConnectionEstablished;
 use Illuminate\Database\Events\MigrationsEnded;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Queue\Events\JobProcessed;
@@ -56,10 +57,12 @@ use Modules\Core\Application\Notifications\Notifier;
 use Modules\Core\Application\Notifications\PulseChannels;
 use Modules\Core\Application\Notifications\RecordDirectory;
 use Modules\Core\Application\Notifications\SystemNotification;
+use Modules\Core\Application\Notifications\UnreadNotificationCount;
 use Modules\Core\Application\Numbering\DocumentNumberGenerator;
 use Modules\Core\Application\Portal\PortalNoticePublisher;
 use Modules\Core\Application\Realtime\DataPulse;
 use Modules\Core\Application\Realtime\Realtime;
+use Modules\Core\Application\Realtime\RecordPulse;
 use Modules\Core\Application\Search\SearchQuery;
 use Modules\Core\Auth\CachedUserProvider;
 use Modules\Core\Console\ImportLegacyDataCommand;
@@ -207,6 +210,10 @@ final class CoreServiceProvider extends ModuleServiceProvider
         // any record saved or deleted: the dashboard's figures are added up afresh (DataCache), throttled, flushed at the end
         Event::listen(['eloquent.saved: *', 'eloquent.deleted: *'], function (string $event, array $payload): void {
             $record = $payload[0] ?? null;
+            // an open record page / edit page of it tells its user that someone else changed it (RecordPulse)
+            if ($record instanceof Model) {
+                RecordPulse::touched($record, str_starts_with($event, 'eloquent.deleted'));
+            }
             if (! $record instanceof OutsideDataCache) {
                 DataCache::changed();
                 // …and the open live pages showing its table redraw themselves (DataPulse)
@@ -255,6 +262,12 @@ final class CoreServiceProvider extends ModuleServiceProvider
             }
         });
         FilamentView::registerRenderHook(PanelsRenderHook::HEAD_END, fn (): string => self::notificationPulseTag().self::realtimeTag());
+
+        // the bell's unread count is kept in the cache (UnreadNotificationCount): every 通知 written, read or deleted one by
+        // one gives its user a new version (bulk updates: Core NotificationBell and the prune command)
+        foreach (['created', 'updated', 'deleted'] as $event) {
+            DatabaseNotification::{$event}(fn (DatabaseNotification $notification) => UnreadNotificationCount::changedFor($notification));
+        }
 
         // WebSockets (Realtime, docs/realtime.md): a user's own channel carries their 通知 and inbox
         Realtime::channel('sfk.user.{id}', fn (User $user, int|string $id): bool => (int) $id === $user->id);

@@ -6,6 +6,7 @@ use Modules\Core\Access\AppAccess;
 use Modules\Core\Access\DashboardAccess;
 use Modules\Core\Domain\Apps\AppStatus;
 use Modules\Core\Domain\People\EmploymentStatus;
+use Modules\Core\Http\AccountAssets;
 use Modules\Core\Models\BusinessApp;
 use Modules\Core\Models\PortalNotice;
 
@@ -39,7 +40,8 @@ it('shows a tapping hand on the first dashboard button only (user 2026-12-15)', 
     expect($buttons[1])->toBe(['is-main', 'is-secondary'])
         ->and($buttons[0][0])->toContain('sp-hand')->toContain('sp-ring')
         ->and($buttons[0][1])->not->toContain('sp-hand')->toContain('sp-arrow')
-        ->and($html)->toContain('prefers-reduced-motion: reduce');
+        // the portal's styles: the account pages' cached stylesheet (AccountAssets)
+        ->and(AccountAssets::bundle()['css'])->toContain('prefers-reduced-motion: reduce');
 });
 
 it('always highlights 重要 お知らせ and NEW ones, by animation only (user 2026-12-15)', function () {

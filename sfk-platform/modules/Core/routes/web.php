@@ -24,6 +24,10 @@ Route::withoutMiddleware('web')->group(function (): void {
     Route::get('core/{file}', [ThemeAssetController::class, 'states'])
         ->where('file', 'states\.(js|css)')
         ->name('core.states.asset');
+    // the account pages' stylesheet and script (AccountAssets): login, portal, password change, アカウントの切り替え
+    Route::get('core/account.{type}', [ThemeAssetController::class, 'account'])
+        ->where('type', 'css|js')
+        ->name('core.account.asset');
 });
 
 // 通知 in real time: a user's pulse (NotificationPulse), asked by their pages every few seconds — without the web

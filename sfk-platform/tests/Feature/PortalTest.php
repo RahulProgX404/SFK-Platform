@@ -15,6 +15,7 @@ use Modules\Core\Domain\Apps\AppStatus;
 use Modules\Core\Domain\Apps\PermissionSubject;
 use Modules\Core\Filament\Portal\PortalPage;
 use Modules\Core\Filament\Support\ThemeAssets;
+use Modules\Core\Http\AccountAssets;
 use Modules\Core\Models\BusinessApp;
 use Modules\Core\Models\PortalNotice;
 use Modules\Core\Models\Space;
@@ -144,8 +145,9 @@ it('shows the お知らせ in the text colours chosen in the editor', function (
 
     $this->actingAs($this->employee)->get('/portal')
         ->assertSee('赤い文字')
-        ->assertSee('style="--color: #e74c3c', escape: false)
-        ->assertSee('.sp-notice-content .color { color: var(--color); }', escape: false);
+        ->assertSee('style="--color: #e74c3c', escape: false);
+    // the portal's styles are in the account pages' cached stylesheet (AccountAssets)
+    expect(AccountAssets::bundle()['css'])->toContain('.sp-notice-content .color { color: var(--color); }');
 });
 
 it('links every space to its settings for administrators', function () {

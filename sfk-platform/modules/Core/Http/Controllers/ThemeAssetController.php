@@ -7,11 +7,12 @@ namespace Modules\Core\Http\Controllers;
 use Illuminate\Http\Response;
 use Modules\Core\Filament\Support\FilamentStylesheet;
 use Modules\Core\Filament\Support\ThemeAssets;
+use Modules\Core\Http\AccountAssets;
 use Modules\Core\Http\StateAssets;
 
 /**
- * The panels' stylesheet and script (ThemeAssets) and Filament's stylesheet (FilamentStylesheet): the URL carries the
- * version, so browsers keep them for a year.
+ * The panels' stylesheet and script (ThemeAssets), the account pages' (AccountAssets) and Filament's stylesheet
+ * (FilamentStylesheet): the URL carries the version, so browsers keep them for a year.
  */
 final class ThemeAssetController
 {
@@ -35,6 +36,12 @@ final class ThemeAssetController
     public function states(string $file): Response
     {
         return self::asset((string) file_get_contents(StateAssets::path($file)), str_ends_with($file, '.css') ? 'text/css' : 'application/javascript');
+    }
+
+    /** The account pages' stylesheet / script (AccountAssets). */
+    public function account(string $type): Response
+    {
+        return self::asset(AccountAssets::bundle()[$type === 'css' ? 'css' : 'js'], $type === 'css' ? 'text/css' : 'application/javascript');
     }
 
     private static function asset(string $body, string $type): Response

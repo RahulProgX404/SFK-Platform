@@ -58,6 +58,22 @@ server exists at no cost (local: `docker compose --profile realtime up -d`; Rend
 
 The rest of this page describes the optional push.
 
+## 「このレコードは更新されました」 (open records)
+
+User 2026-12-18: when a record is open in user A's browser — its record page or its edit page — and user B saves or
+deletes it, A's page shows a warning that stays until closed: who and when, 「最新の内容を表示するには再読み込みしてください。」
+and 再読み込み; on the edit page also 「このまま保存すると、その変更を上書きします。」; a deleted record says so and offers
+一覧に戻る. Core `Application\Realtime\RecordPulse`: every save / delete of an app record (models with
+`HasRecordHistory`, the Eloquent listener of CoreServiceProvider) writes a stamp to the cache after the commit —
+version, the user's id and name, the time, deleted or not. The record and edit pages (`Concerns\Records\RecordWatch`,
+drawn by `core::filament.app-header`) carry a hidden marker with the record, the version the page **opened** with (kept
+with the page: the edit form still holds that copy when the page is drawn again) and a signature of user + record. The
+page pulse sends the marked records (`r=table:id:signature`, at most 5) and answers their stamps (`x.r`) — cache reads
+only, and only for records signed for that user (a user who never opened the record gets nothing).
+`core::filament.record-watch-script` compares and shows the warning once per opened page; the user's own saves (this tab
+or another) say nothing. Delay: about the pulse interval (~4 s in view, at once when the tab comes back). Writes outside
+Eloquent stamp nothing; nothing stops A from saving over B's change — the warning tells them first.
+
 ## How it works
 
 ```

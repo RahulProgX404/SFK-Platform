@@ -25,6 +25,10 @@ server {
 
     location ~ ^/(css|js|fonts)/filament/ {
         expires 1y;
+        # immutable: not asked again even on a reload (the version changes the URL); an add_header here replaces the
+        # server's, so nosniff is repeated
+        add_header Cache-Control "public, immutable";
+        add_header X-Content-Type-Options "nosniff";
         access_log off;
         try_files $uri =404;
     }
@@ -32,6 +36,7 @@ server {
     location ^~ /fonts/noto-sans-jp/ {
         expires 1y;
         add_header Cache-Control "public, immutable";
+        add_header X-Content-Type-Options "nosniff";
         access_log off;
         try_files $uri =404;
     }

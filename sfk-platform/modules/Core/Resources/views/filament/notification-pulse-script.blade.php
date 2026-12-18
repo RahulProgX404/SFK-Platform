@@ -90,8 +90,17 @@
             state.busy = true;
             state.last = Date.now();
             try {
-                const idle = Date.now() - state.active > IDLE_AFTER ? (url.includes('?') ? '&' : '?') + 'idle=1' : '';
-                const response = await fetch(url + idle, { cache: 'no-store', credentials: 'omit', headers: { Accept: 'application/json' } });
+                const query = [];
+                if (Date.now() - state.active > IDLE_AFTER) {
+                    query.push('idle=1');
+                }
+                /* the records this page has open (record / edit page, core::filament.record-watch-script): their stamps come back in x.r */
+                const watched = Array.from(document.querySelectorAll('[data-sfk-record-watch]'), (marker) => marker.dataset.sfkRecordWatch).filter(Boolean);
+                if (watched.length > 0) {
+                    query.push('r=' + encodeURIComponent(watched.slice(0, 5).join(',')));
+                }
+                const extra = query.length > 0 ? (url.includes('?') ? '&' : '?') + query.join('&') : '';
+                const response = await fetch(url + extra, { cache: 'no-store', credentials: 'omit', headers: { Accept: 'application/json' } });
                 if (response.ok) {
                     const pulse = await response.json();
                     /* other modules read their channels (PulseChannels, pulse.x) */

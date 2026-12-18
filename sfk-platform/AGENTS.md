@@ -37,7 +37,10 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
   must survive running again, and elements appended to the body must check `isConnected`. A new cache gets a test with
   `config(['core.reference_cache' => true])` that changes are seen (`ReferenceCacheTest`).
 - Speed: nothing large goes into every page — panel CSS / JS live in the theme views served as one cached file
-  (`ThemeAssets`), big data of a dialog is fetched when it opens (e.g. 絞り込む). A screen drawn by a Livewire component
+  (`ThemeAssets`), the account pages' (login, portal, password, アカウントの切り替え) in `AccountAssets` (2026-12-18: no
+  `<style>` / static `<script>` inline there either), big data of a dialog is fetched when it opens (e.g. 絞り込む). The
+  bell's unread count comes from the cache (`UnreadNotificationCount`): a bulk write to `notifications` outside the bell
+  must call `UnreadNotificationCount::changed($userId)`. A screen drawn by a Livewire component
   (dashboard, quick entries, wizards, 分析) keeps its styles in a view of their own in the theme (`ThemeAssets::SCREEN_STYLES`,
   other modules `ThemeAssets::extend()`), scoped to its own classes — never a `<style>` inside the component, which every
   Livewire update would send again (the dashboard's were ~40 KB, 2026-11-25). CSS: no `:has()` whose argument
@@ -303,6 +306,9 @@ Requirements come from the reverse-engineered knowledge base `../SYSTEM_BRAIN` (
   the marker in its own root (a new card goes into `DashboardCard::CARDS`); the page redraws on `DataPulse::REFERENCE`;
   writes without model events that a card shows stamp themselves (`DataPulse::touchedBy()` for a user's own
   `@me:` channel, e.g. `AppUsageLog`).
+  An open record / edit page tells its user when someone else saves or deletes the record (user 2026-12-18, Core
+  `RecordPulse` + `Concerns\Records\RecordWatch`, pulse `x.r`): app records (HasRecordHistory) are stamped on every
+  Eloquent save / delete — a write without model events must call `RecordPulse::touched($record)`.
 - 社内メッセージ (Messaging module, `docs/messaging.md`): every read / write / download asks `MessagingAccess` (404 for
   ids that are not the user's); real time = cache pulses (`Signals`), optionally pushed through Realtime; models that change no
   dashboard figure implement Core `Cache\OutsideDataCache`; a module adds to every page's script only through

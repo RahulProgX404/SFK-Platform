@@ -173,7 +173,9 @@ it('reads the ログインID of an e-mail address', function () {
 
 it('keeps the browser history to hints: no password, session or token is stored', function () {
     $history = file_get_contents(base_path('modules/Core/Resources/views/auth/account-history-script.blade.php'));
-    $picker = file_get_contents(base_path('modules/Core/Resources/views/auth/account-picker.blade.php'));
+    // the selector: its markup and its script (in the account pages' cached script, AccountAssets)
+    $picker = file_get_contents(base_path('modules/Core/Resources/views/auth/account-picker.blade.php'))
+        .file_get_contents(base_path('modules/Core/Resources/views/auth/account-picker-script.blade.php'));
 
     // what the history stores: ログインID, last, count, pinned
     expect($history)->toContain('JSON.stringify({ v: VERSION, accounts: accounts.slice(0, MAX) })')
@@ -187,7 +189,9 @@ it('keeps the browser history to hints: no password, session or token is stored'
 });
 
 it('shows a browser that never signed in no names until something is typed (user 2026-12-10)', function () {
-    $picker = file_get_contents(base_path('modules/Core/Resources/views/auth/account-picker.blade.php'));
+    // the selector: its markup and its script (in the account pages' cached script, AccountAssets)
+    $picker = file_get_contents(base_path('modules/Core/Resources/views/auth/account-picker.blade.php'))
+        .file_get_contents(base_path('modules/Core/Resources/views/auth/account-picker-script.blade.php'));
 
     // no history and nothing typed: the list is not even asked for, and nothing is drawn in it
     expect($picker)->toContain("if (state.query === '' && known.length === 0) {")

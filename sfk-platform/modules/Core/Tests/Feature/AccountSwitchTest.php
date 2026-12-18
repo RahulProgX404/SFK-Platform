@@ -12,6 +12,7 @@ use Modules\Core\Application\Auth\LoginHint;
 use Modules\Core\Application\Auth\LoginLock;
 use Modules\Core\Domain\People\EmploymentStatus;
 use Modules\Core\Filament\Support\ThemeAssets;
+use Modules\Core\Http\AccountAssets;
 use Modules\Core\Http\Controllers\LoginController;
 
 beforeEach(function () {
@@ -173,8 +174,9 @@ it('switches back with one tap to an account kept signed in on this device', fun
 
     // the selector marks it: the signed-in account is left out
     $this->withCookie(DeviceAccounts::COOKIE, $cookie)->get('/account/switch')->assertOk()
-        ->assertSee('data-kept="first"', false)
-        ->assertSee('ログイン中');
+        ->assertSee('data-kept="first"', false);
+    // the selector's script (the account pages' cached script, AccountAssets) labels it
+    expect(AccountAssets::bundle()['js'])->toContain('ログイン中');
 
     $before = session()->getId();
     $this->withCookie(DeviceAccounts::COOKIE, $cookie)

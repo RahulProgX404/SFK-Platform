@@ -178,4 +178,10 @@
             @endforeach
         </nav>
     @endif
+
+    {{-- someone else saves / deletes the open record: the page says so (RecordWatch, core::filament.record-watch-script) --}}
+    @if (in_array($kind, ['view', 'edit'], true) && method_exists($page, 'recordWatch') && ($watch = $page->recordWatch()) !== null)
+        <span hidden data-sfk-record-watch="{{ $watch['key'] }}" data-version="{{ $watch['version'] }}" data-user="{{ $watch['user'] }}"
+              data-kind="{{ $kind }}" data-list="{{ $watch['list'] }}"></span>
+    @endif
 </header>

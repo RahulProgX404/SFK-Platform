@@ -16,6 +16,7 @@ use Filament\View\PanelsRenderHook;
 use Livewire\Livewire;
 use Modules\Core\Filament\Calendar\CompanyCalendarPage;
 use Modules\Core\Filament\Portal\PortalPage;
+use Modules\Core\Livewire\NotificationBell;
 
 /**
  * The main ERP panel (/erp, dashboard 白石封筒). Its home is the dashboard (PortalPage), the one screen with the top bar:
@@ -43,7 +44,7 @@ final class ErpPanelProvider extends BasePanelProvider
             ->globalSearch(position: GlobalSearchPosition::Sidebar)
             ->renderHook(PanelsRenderHook::GLOBAL_SEARCH_BEFORE, fn (): string => self::onHome() ? view('core::filament.app-launcher-button')->render() : '')
             ->userMenu(position: fn (): UserMenuPosition => self::onHome() ? UserMenuPosition::Topbar : UserMenuPosition::Sidebar)
-            ->databaseNotifications(position: fn (): DatabaseNotificationsPosition => self::onHome() ? DatabaseNotificationsPosition::Topbar : DatabaseNotificationsPosition::Sidebar)
+            ->databaseNotifications(livewireComponent: NotificationBell::class, position: fn (): DatabaseNotificationsPosition => self::onHome() ? DatabaseNotificationsPosition::Topbar : DatabaseNotificationsPosition::Sidebar)
             ->navigationGroups(NavigationGroup::labels())
             ->pages([
                 PortalPage::class,

@@ -31,6 +31,7 @@ use Modules\Core\Filament\AppPages\Concerns\Records\CommentsPanel;
 use Modules\Core\Filament\AppPages\Concerns\Records\HistoryPanel;
 use Modules\Core\Filament\AppPages\Concerns\Records\RecordExports;
 use Modules\Core\Filament\AppPages\Concerns\Records\RecordNavigation;
+use Modules\Core\Filament\AppPages\Concerns\Records\RecordWatch;
 use Modules\Core\Filament\Records\DetailGroups;
 use Modules\Core\Filament\Support\DeleteImpact;
 use Modules\Core\Filament\Support\GuardedDelete;
@@ -56,6 +57,7 @@ abstract class AppViewRecord extends ViewRecord
     use HistoryPanel;
     use RecordExports;
     use RecordNavigation;
+    use RecordWatch;
 
     /** Print view (印刷する) */
     #[Url(as: 'print')]

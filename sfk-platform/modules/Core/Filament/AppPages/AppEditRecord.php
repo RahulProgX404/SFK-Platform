@@ -16,6 +16,7 @@ use Modules\Core\Application\History\RecordHistory;
 use Modules\Core\Application\Records\RecordValidator;
 use Modules\Core\Application\Records\RecordVersion;
 use Modules\Core\Filament\AppPages\Concerns\HasAppChrome;
+use Modules\Core\Filament\AppPages\Concerns\Records\RecordWatch;
 use Modules\Core\Filament\Support\Done;
 
 /**
@@ -29,6 +30,7 @@ use Modules\Core\Filament\Support\Done;
 abstract class AppEditRecord extends EditRecord
 {
     use HasAppChrome;
+    use RecordWatch;
 
     /** 更新日時 of the record when the form was opened (RecordVersion) */
     #[Locked]

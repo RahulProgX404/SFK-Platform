@@ -1,7 +1,59 @@
 # Performance
 
-Three passes so far: 2026-11-24 (the whole system, every click), 2026-11-20 (clicks that take seconds — browser, round
+Four passes so far: 2026-12-18 (caching what every visit asks again), 2026-11-24 (the whole system, every click), 2026-11-20 (clicks that take seconds — browser, round
 trips, workers) and 2026-11-18 (big lists, below). Every number was measured; nothing is estimated unless it says so.
+
+## Pass 2026-12-18: caching what every visit asks again
+
+User brief: keep the often-visited screens and data in the browser or Redis so the system answers at once.
+
+### What was measured
+
+Every query of the most visited pages (in-process probe, reference cache on, first and repeat visit), the HTML of the
+login page and the portal, and their bytes on the development stack (`curl`, with and without gzip).
+
+| Page (repeat visit) | Queries | Finding |
+|---|---:|---|
+| /login, /portal | 0 | already none — but **~72 KB (login) / ~61 KB (portal) of inline CSS / JS** in every response, sent again on every visit |
+| every dashboard page (/erp, lists, records, profile) | 1 of them | **the bell's unread count** (`count(*)` of the user's 通知), again when the bell loaded |
+| /erp | 4 | app usages (よく使うアプリ, 最近表示した項目) and the bell |
+| 受注 list | 5 | count / rows / summary (money: not cached on purpose), the bell, the app-usage write (after the response) |
+| 受注 record | 14 | the record and its tables, comments, 変更履歴, ‹ ›, the bell |
+
+### Changes
+
+| Change | Where |
+|---|---|
+| The bell's unread count from the cache: a version per user, renewed after the commit of every write to their 通知 (model events, the bell's bulk updates, the prune); a count is kept under the version it was read for, so it is never stale. Off where the cache store is the database (Render). The bell is now Core's component (`NotificationBell`, Filament's panel component underneath: trigger and polling unchanged) | `Core\Application\Notifications\UnreadNotificationCount`, `Core\Livewire\NotificationBell` |
+| The account pages (login, portal, password change, アカウントの切り替え) take their look and scripts from one cached file, as the panels do (`/core/account.css|js?v=`, a year, immutable); the script runs after the page is parsed (`defer`) and the account selector shows only when it is ready, so the plain form never flashes | `Core\Http\AccountAssets`, `Core\Http\ViewAssetBundle` (shared with `ThemeAssets`) |
+| The portal fetches a dashboard while the pointer rests on its button (Speculation Rules `prefetch`, moderate) — the click opens the copy | `core::portal` |
+| Filament's versioned files are `immutable` (not asked again on a reload); `nosniff` kept on those locations | `docker/nginx/default.conf`, `docker/render/nginx.conf.template` |
+
+### Results
+
+| What | Before | After |
+|---|---:|---:|
+| /login HTML | 80.4 KB (19.1 KB gzip) | **9.7 KB (3.2 KB gzip)** |
+| /portal HTML | 71.0 KB (17.6 KB gzip) | **~14 KB** |
+| login / portal styles and scripts | in every response | `account.css` 12.3 KB + `account.js` 8.1 KB gzip, **once per version** (browser cache: 0 bytes on later visits) |
+| Bell count on every dashboard page | 1 query (~80 ms to Neon) | **0** (cache) — 1 after the user's 通知 change |
+
+Tests: `NotificationBellCacheTest` (every way a count changes is seen at once; rolled back writes never), and the
+account-page tests read `AccountAssets::bundle()`.
+
+### Not cached, on purpose
+
+- **Pages with people's data are not stored in the browser or the service worker** (it keeps only the offline page):
+  pages carry a CSRF token and data under access rights — a stored copy would show another user's data on a shared PC or
+  fail at the next save. The speed comes from the stored frame of states.js, SPA swaps, prefetch and small HTML instead.
+- **Money** (list counts and summary cards) is read every time (decision of 2026-11-20: never stale).
+- `login/accounts` stays `no-store` (names of users).
+
+### Left
+
+- /erp reads the user's app usages in 3 queries (よく使うアプリ ×2, 最近表示した項目): one query could serve both; they
+  change on every app visit, so a cache would rarely help.
+- A record page reads its comments and 変更履歴 while the side panel is closed (2 queries), as before.
 
 ## Pass 2026-11-24: the whole system
 

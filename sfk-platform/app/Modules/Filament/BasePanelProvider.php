@@ -35,6 +35,7 @@ use Modules\Core\Filament\Support\ThemeAssets;
 use Modules\Core\Http\Middleware\EnsureAccountIsActive;
 use Modules\Core\Http\Middleware\EnsurePasswordIsChanged;
 use Modules\Core\Http\StateAssets;
+use Modules\Core\Livewire\NotificationBell;
 
 /**
  * Common configuration for every Filament panel in the platform (ERP panel and extension panels):
@@ -106,7 +107,8 @@ abstract class BasePanelProvider extends PanelProvider
             ->globalSearch(position: GlobalSearchPosition::Sidebar)
             ->userMenu(position: UserMenuPosition::Sidebar)
             // 通知 (bell), sent through Modules\Core\Application\Notifications\Notifier (docs/notifications.md)
-            ->databaseNotifications(position: DatabaseNotificationsPosition::Sidebar)
+            // its unread count from the cache (NotificationBell, caching pass 2026-12-18), not a query on every page
+            ->databaseNotifications(livewireComponent: NotificationBell::class, position: DatabaseNotificationsPosition::Sidebar)
             // no polling of the bell (two database queries every 30 s per open page): Core's NotificationPulse refreshes
             // it the moment a 通知 arrives (core::filament.notification-pulse-script)
             ->databaseNotificationsPolling(null)
