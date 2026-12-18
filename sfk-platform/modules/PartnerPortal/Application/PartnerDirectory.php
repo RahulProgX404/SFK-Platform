@@ -17,10 +17,13 @@ final class PartnerDirectory
 {
     private const KEY = 'partner-portal:partners-with-accounts';
 
+    /** Kept at most this long; an account change forgets it at once. */
+    private const CACHE_SECONDS = 3600;
+
     /** @return array<int, true> partner ids with at least one account that can sign in */
     public static function partnerIds(): array
     {
-        return Cache::remember(self::KEY, 3600, fn (): array => array_fill_keys(
+        return Cache::remember(self::KEY, self::CACHE_SECONDS, fn (): array => array_fill_keys(
             PartnerAccount::query()->where('is_active', true)->whereNotNull('password')->distinct()->pluck('partner_id')
                 ->map(fn (mixed $id): int => (int) $id)->all(),
             true,

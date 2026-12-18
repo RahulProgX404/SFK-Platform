@@ -15,6 +15,12 @@ interface LegacyImporter
 {
     public const TAG = 'legacy.importers';
 
+    /** Ids an importer puts into one `IN (…)` list (well below the database's parameter limits). */
+    public const IDS_PER_QUERY = 300;
+
+    /** Rows an importer writes before it reports progress and frees memory. */
+    public const ROWS_PER_BATCH = 300;
+
     /** The legacy app id of the export it reads (app.appId, also the number before the file name: 0009_… = 9). */
     public function legacyAppId(): string;
 

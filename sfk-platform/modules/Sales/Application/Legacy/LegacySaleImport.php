@@ -213,7 +213,7 @@ final class LegacySaleImport implements LegacyImporter
      */
     private function refreshJobs(array $orderIds, LegacyImportLog $log): void
     {
-        foreach (array_chunk($orderIds, 300) as $chunk) {
+        foreach (array_chunk($orderIds, LegacyImporter::IDS_PER_QUERY) as $chunk) {
             DB::transaction(function () use ($chunk, $log): void {
                 $before = DB::table('orders')->whereIn('id', $chunk)->pluck('sold_quantity', 'id')->all();
                 foreach ($chunk as $orderId) {

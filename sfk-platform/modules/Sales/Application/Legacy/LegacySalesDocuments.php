@@ -68,7 +68,7 @@ abstract class LegacySalesDocuments implements LegacyImporter
         try {
             foreach ($export->records() as $record) {
                 $this->importRecord($record, $log);
-                if (++$batch % 300 === 0) {
+                if (++$batch % LegacyImporter::ROWS_PER_BATCH === 0) {
                     DB::commit();
                     DB::beginTransaction();
                 }

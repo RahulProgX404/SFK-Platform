@@ -41,6 +41,9 @@ final class PartnerMessaging
 
     private const AWAITING = 'partner-portal:awaiting';
 
+    /** The awaiting count is kept at most this long; a new message forgets it at once. */
+    private const AWAITING_SECONDS = 3600;
+
     public function __construct(
         private readonly Notifier $notifier,
         private readonly PartnerNotifier $partners,
@@ -214,7 +217,7 @@ final class PartnerMessaging
     /** 返信待ち: chats whose last message is the 取引先's — the badge of the staff page, one cache read. */
     public static function awaitingCount(): int
     {
-        return (int) Cache::remember(self::AWAITING, 3600, fn (): int => PartnerThread::query()->where('last_sender', PartnerThread::FROM_PARTNER)->count());
+        return (int) Cache::remember(self::AWAITING, self::AWAITING_SECONDS, fn (): int => PartnerThread::query()->where('last_sender', PartnerThread::FROM_PARTNER)->count());
     }
 
     /**

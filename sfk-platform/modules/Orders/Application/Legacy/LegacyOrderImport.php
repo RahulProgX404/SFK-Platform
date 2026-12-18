@@ -75,7 +75,7 @@ final class LegacyOrderImport implements LegacyImporter
                 $this->importRecord($record, $record->text('注番'), $log, $machineByCode, $machineByName);
 
                 // commit every few hundred orders: a long run keeps what it has done
-                if (++$batch % 300 === 0) {
+                if (++$batch % LegacyImporter::ROWS_PER_BATCH === 0) {
                     DB::commit();
                     DB::beginTransaction();
                 }
