@@ -15,26 +15,46 @@ namespace Modules\Sales\Domain\Sales;
 final class SaleChecks
 {
     /**
+     * The checks a sale breaks, each judged on its own (the form warns about them while it is filled in).
+     *
      * @param  string  $remaining  売上残数量 of the job without this sale
      * @param  int  $soldAmount  現在売上済金額 of the job without this sale
      * @param  int  $plannedAmount  売上金額 of the job
-     * @return list<string> messages (empty = may be saved)
+     * @return list<SaleCheck>
      */
-    public static function problems(string $kind, ?string $quantity, int $amount, string $remaining, int $soldAmount, int $plannedAmount): array
+    public static function broken(string $kind, ?string $quantity, int $amount, string $remaining, int $soldAmount, int $plannedAmount): array
     {
         if ($kind === SaleChoices::KIND_CREDIT) {
             return [];
         }
 
-        if (bccomp($remaining, '0', 4) <= 0) {
+        return array_values(array_filter([
+            bccomp($remaining, '0', 4) <= 0 ? SaleCheck::FullySold : null,
+            $quantity !== null && $quantity !== '' && bccomp($quantity, $remaining, 4) > 0 ? SaleCheck::QuantityOverRemaining : null,
+            $plannedAmount > 0 && $soldAmount + $amount > $plannedAmount ? SaleCheck::AmountOverPlanned : null,
+        ]));
+    }
+
+    /**
+     * The messages that stop the save (empty = may be saved): a fully sold job says only that.
+     *
+     * @param  string  $remaining  売上残数量 of the job without this sale
+     * @param  int  $soldAmount  現在売上済金額 of the job without this sale
+     * @param  int  $plannedAmount  売上金額 of the job
+     * @return list<string>
+     */
+    public static function problems(string $kind, ?string $quantity, int $amount, string $remaining, int $soldAmount, int $plannedAmount): array
+    {
+        $broken = self::broken($kind, $quantity, $amount, $remaining, $soldAmount, $plannedAmount);
+        if (in_array(SaleCheck::FullySold, $broken, true)) {
             return ['この注番はすでに全数売上済みです（売上残数量 0）。マイナス処理以外は登録できません。'];
         }
 
         $problems = [];
-        if ($quantity !== null && $quantity !== '' && bccomp($quantity, $remaining, 4) > 0) {
+        if (in_array(SaleCheck::QuantityOverRemaining, $broken, true)) {
             $problems[] = '売上数量が売上残数量（'.self::number($remaining).'）を超えています。';
         }
-        if ($plannedAmount > 0 && $soldAmount + $amount > $plannedAmount) {
+        if (in_array(SaleCheck::AmountOverPlanned, $broken, true)) {
             $problems[] = '売上金額の合計（¥'.number_format($soldAmount + $amount).'）が注番の売上金額（¥'.number_format($plannedAmount).'）を超えています。';
         }
 

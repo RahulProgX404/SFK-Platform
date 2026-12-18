@@ -481,6 +481,24 @@ it('warns while a sale is filled in and needs 売上先 before 注番 (Customine
         ->assertNotified('受注数よりも多い数量で売上を作成できません。');
 });
 
+it('warns while a sale is filled in when its job is fully sold or its amounts pass the job\'s 売上金額 (BR-SA-02, BR-SA-04)', function () {
+    $soldOut = Order::query()->create(['customer_id' => $this->customer->id, 'product_name' => '長3封筒', 'quantity' => '1000', 'sales_amount' => 20000]);
+    screenSale($this->customer, ['order_id' => $soldOut->id, 'quantity' => '1000', 'amount' => 10000]);
+    $open = Order::query()->create(['customer_id' => $this->customer->id, 'product_name' => '角2封筒', 'quantity' => '1000', 'sales_amount' => 20000]);
+    $this->actingAs($this->admin);
+
+    Livewire::test(CreateSale::class)
+        ->fillForm(['customer_id' => $this->customer->id])
+        ->fillForm(['order_id' => $soldOut->id])
+        ->assertNotified('この注番は既に売上済となっています。管理者以外はレコードの保存はできません。');
+
+    Livewire::test(CreateSale::class)
+        ->fillForm(['customer_id' => $this->customer->id])
+        ->fillForm(['order_id' => $open->id])
+        ->fillForm(['amount' => '25000'])
+        ->assertNotified('売上合計金額（過去の売上履歴含）が注番に入力された売上金額より大きいです。この状態ではレコード保存できません。');
+});
+
 it('fills 売上金額 = 売上単価 × 売上数量 by the customer\'s 端数区分 while a sale is typed (BR-TX-01)', function () {
     $this->actingAs($this->admin);
 

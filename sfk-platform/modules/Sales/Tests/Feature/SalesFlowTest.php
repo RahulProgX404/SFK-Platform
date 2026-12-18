@@ -14,6 +14,7 @@ use Modules\Sales\Application\Documents\InvoiceIssuer;
 use Modules\Sales\Application\Receivables\ReceivableLedger;
 use Modules\Sales\Application\SalesActionNotAllowed;
 use Modules\Sales\Domain\Receivables\ReceivableBasis;
+use Modules\Sales\Domain\Sales\SaleCheck;
 use Modules\Sales\Domain\Sales\SaleChecks;
 use Modules\Sales\Models\DeliveryNote;
 use Modules\Sales\Models\Invoice;
@@ -85,7 +86,10 @@ it('keeps the job sales totals equal to the sum of its sales and checks over-sel
         ->and(SaleChecks::problems('通常売上', '50', 15000, '100', 6000, 20000))->toHaveCount(1)
         ->and(SaleChecks::problems('通常売上', '10', 100, '0', 6000, 20000)[0])->toContain('全数売上済み')
         ->and(SaleChecks::problems('マイナス処理', '10', -100, '0', 6000, 20000))->toBe([])
-        ->and(SaleChecks::problems('通常売上', '50', 1000, '100', 6000, 20000))->toBe([]);
+        ->and(SaleChecks::problems('通常売上', '50', 1000, '100', 6000, 20000))->toBe([])
+        // each check judged on its own, as the form warns about them
+        ->and(SaleChecks::broken('通常売上', '10', 15000, '0', 6000, 20000))->toBe([SaleCheck::FullySold, SaleCheck::QuantityOverRemaining, SaleCheck::AmountOverPlanned])
+        ->and(SaleChecks::broken('マイナス処理', '10', 15000, '0', 6000, 20000))->toBe([]);
 });
 
 it('creates one delivery note per customer with tax per rate on the note, then one invoice with the balances', function () {

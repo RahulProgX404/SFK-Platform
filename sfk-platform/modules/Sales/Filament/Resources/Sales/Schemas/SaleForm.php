@@ -31,6 +31,8 @@ use Modules\MasterData\Models\Partner;
 use Modules\Orders\Filament\Resources\Orders\OrderResource;
 use Modules\Orders\Models\Order;
 use Modules\Sales\Application\Sales\SaleOrderTotals;
+use Modules\Sales\Domain\Sales\SaleCheck;
+use Modules\Sales\Domain\Sales\SaleChecks;
 use Modules\Sales\Domain\Sales\SaleChoices;
 use Modules\Sales\Filament\Resources\Sales\SaleLayout;
 use Modules\Sales\Filament\Resources\Sales\SaleResource;
@@ -112,17 +114,17 @@ final class SaleForm
             'quantity' => TextInput::make($name)->label($label)->numeric()->step('any')->rule('decimal:0,4')->minValue(-999999999999)->maxValue(999999999999)
                 ->live(onBlur: true)->afterStateUpdated(function (Get $get, Set $set, ?Sale $record): void {
                     self::fillAmount($get, $set);
-                    self::warn($get, $record, ['quantity', 'amount']);
+                    self::warn($get, $record, [SaleCheck::QuantityOverRemaining, SaleCheck::AmountOverPlanned]);
                 }),
             'unit' => Select::make($name)->label($label)->placeholder('-----')->options(SaleChoices::options(SaleChoices::UNITS))
                 ->default(SaleChoices::DEFAULT_UNIT)->native(false),
             'unit_price' => TextInput::make($name)->label($label)->numeric()->step('any')->rule('decimal:0,4')->minValue(-9999999999)->maxValue(9999999999)
                 ->prefix('¥')->live(onBlur: true)->afterStateUpdated(function (Get $get, Set $set, ?Sale $record): void {
                     self::fillAmount($get, $set);
-                    self::warn($get, $record, ['amount']);
+                    self::warn($get, $record, [SaleCheck::AmountOverPlanned]);
                 }),
             'amount' => TextInput::make($name)->label($label)->numeric()->integer()->required()->minValue(-99999999999)->maxValue(99999999999)
-                ->prefix('¥')->live(onBlur: true)->afterStateUpdated(fn (Get $get, ?Sale $record) => self::warn($get, $record, ['amount'])),
+                ->prefix('¥')->live(onBlur: true)->afterStateUpdated(fn (Get $get, ?Sale $record) => self::warn($get, $record, [SaleCheck::AmountOverPlanned])),
             'tax_rate' => FieldTip::add(Select::make($name)->label($label)->options(array_combine(
                 array_map(fn (TaxRate $rate): string => $rate->value, TaxRate::cases()),
                 array_map(fn (TaxRate $rate): string => $rate->value, TaxRate::cases()),
@@ -146,7 +148,7 @@ final class SaleForm
                 ->live()
                 ->afterStateUpdated(function (Get $get, Set $set, ?Sale $record): void {
                     self::copyOrder($get, $set);
-                    self::warn($get, $record, ['remaining', 'amount']);
+                    self::warn($get, $record, [SaleCheck::FullySold, SaleCheck::AmountOverPlanned]);
                 }), '売上先を入力しないと注番の選択はできません。'),
             'order_customer' => $entry(fn (Get $get): ?string => $order($get)?->customer?->name),
             'product_name' => FieldTip::add(TextInput::make($name)->label($label)->maxLength(255)
@@ -227,29 +229,29 @@ final class SaleForm
     }
 
     /**
-     * The legacy warnings while the form is filled in (Customine 06 page 2: actions 13, 14, 225); saving is then refused for
-     * employees (ChecksSale). マイナス処理 is not checked.
+     * The legacy warnings while the form is filled in (Customine 06 page 2: actions 13, 14, 225) for the checks of
+     * SaleChecks; saving is then refused for employees (ChecksSale). マイナス処理 is not checked.
      *
-     * @param  list<'remaining'|'quantity'|'amount'>  $checks
+     * @param  list<SaleCheck>  $checks
      */
     private static function warn(Get $get, ?Sale $record, array $checks): void
     {
         $order = self::order($get('order_id'));
-        if ($order === null || $get('kind') === SaleChoices::KIND_CREDIT) {
+        if ($order === null) {
             return;
         }
 
         $figures = app(SaleOrderTotals::class)->withoutSale($order, $record?->id);
         $quantity = $get('quantity');
+        $broken = SaleChecks::broken(is_scalar($get('kind')) ? (string) $get('kind') : '', is_numeric($quantity) ? (string) $quantity : null, (int) $get('amount'),
+            $figures['remaining'], $figures['sold_amount'], $figures['planned_amount']);
         foreach ($checks as $check) {
-            $message = match ($check) {
-                'remaining' => bccomp($figures['remaining'], '0', 4) <= 0 ? 'この注番は既に売上済となっています。管理者以外はレコードの保存はできません。' : null,
-                'quantity' => is_numeric($quantity) && bccomp((string) $quantity, $figures['remaining'], 4) > 0 ? '受注数よりも多い数量で売上を作成できません。' : null,
-                'amount' => $figures['planned_amount'] > 0 && $figures['planned_amount'] < $figures['sold_amount'] + (int) $get('amount')
-                    ? '売上合計金額（過去の売上履歴含）が注番に入力された売上金額より大きいです。この状態ではレコード保存できません。' : null,
-            };
-            if ($message !== null) {
-                Notification::make()->warning()->title($message)->send();
+            if (in_array($check, $broken, true)) {
+                Notification::make()->warning()->title(match ($check) {
+                    SaleCheck::FullySold => 'この注番は既に売上済となっています。管理者以外はレコードの保存はできません。',
+                    SaleCheck::QuantityOverRemaining => '受注数よりも多い数量で売上を作成できません。',
+                    SaleCheck::AmountOverPlanned => '売上合計金額（過去の売上履歴含）が注番に入力された売上金額より大きいです。この状態ではレコード保存できません。',
+                })->send();
             }
         }
     }
