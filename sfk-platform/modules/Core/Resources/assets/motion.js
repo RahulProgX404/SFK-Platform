@@ -12,6 +12,9 @@
  *    200 ms, the item settles into the gap on drop.
  * 6. Success — draw the win: the ✓ of a success toast (sent only after the server saved, Core `Done`) is drawn: the
  *    circle in 300 ms, then the tick in 170 ms.
+ * 7. Side panel — in from the right, out to the right (user 2026-12-18, 売上分析 → 売上先別 明細): the panel slides in
+ *    while its backdrop fades in; on close both go back the same way, and only then does the server drop the panel
+ *    (sfkMotion.openPanel / closePanel, called by the page).
  * Not built (no natural place): 2. pull to refresh (lists and dashboards refresh themselves through the page pulse,
  * the phone browser's own pull reloads the page) and 5. card expand (no card opens into a larger view; dialogs and
  * panels open from buttons).
@@ -35,6 +38,7 @@
             shadow: '0 12px 28px rgb(15 23 42 / 0.16), 0 3px 8px rgb(15 23 42 / 0.10)',
         },
         success: { circle: 300, tick: 170, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' },
+        panel: { open: 280, close: 220, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', closeEasing: 'cubic-bezier(0.4, 0, 1, 1)' },
     };
 
     const root = document.documentElement.style;
@@ -464,5 +468,36 @@
         document.addEventListener('DOMContentLoaded', watchToasts, { once: true });
     }
 
-    window.sfkMotion = { MOTION, roll, finish, settle, drawWin };
+    /* ----------------------------------------------------------------- 7. side panel: in and out at the right ---- */
+    /*
+     * openPanel(panel, backdrop) when the panel is drawn; closePanel(panel, backdrop) resolves when it is out of sight
+     * (the page then tells the server to drop it). Each starts from where the panel is now. Reduced motion: a fade.
+     */
+    const openPanel = (panel, backdrop) => {
+        if (!(panel instanceof Element)) return;
+        if (reduced.matches) {
+            fadeIn(panel);
+            backdrop && fadeIn(backdrop);
+            return;
+        }
+        panel.animate([{ transform: 'translateX(100%)' }, { transform: 'translateX(0)' }], { duration: MOTION.panel.open, easing: MOTION.panel.easing });
+        backdrop?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: MOTION.panel.open, easing: 'ease-out' });
+    };
+    const closePanel = (panel, backdrop) => {
+        if (!(panel instanceof Element)) return Promise.resolve();
+        if (backdrop) backdrop.style.pointerEvents = 'none';
+        const from = getComputedStyle(panel).transform;
+        const out = reduced.matches
+            ? panel.animate([{ opacity: 1 }, { opacity: 0 }], { duration: MOTION.fade, easing: 'ease-in', fill: 'forwards' })
+            : panel.animate([{ transform: from === 'none' ? 'translateX(0)' : from }, { transform: 'translateX(100%)' }], {
+                duration: MOTION.panel.close, easing: MOTION.panel.closeEasing, fill: 'forwards',
+            });
+        backdrop?.animate([{ opacity: getComputedStyle(backdrop).opacity }, { opacity: 0 }], {
+            duration: reduced.matches ? MOTION.fade : MOTION.panel.close, easing: 'ease-in', fill: 'forwards',
+        });
+        // the panel leaves the page with the server's answer; a cancelled animation still closes it
+        return out.finished.then(() => undefined, () => undefined);
+    };
+
+    window.sfkMotion = { MOTION, roll, finish, settle, drawWin, openPanel, closePanel };
 })();

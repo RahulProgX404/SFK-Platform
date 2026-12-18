@@ -111,46 +111,56 @@
         @endif
 
         @if (($detail = $sales['detail']) !== null)
-            <div class="sfk-an-drawer-bg" wire:click="closeDetail"></div>
-            <aside class="sfk-an-drawer" role="dialog" aria-label="売上先別 明細" x-data x-on:keydown.escape.window="$wire.closeDetail()">
-                <div class="sfk-an-drawer-head">
-                    <div>
-                        <h2>売上先別 明細</h2>
-                        <p>{{ $detail['staffName'] }}・{{ $detail['year'] }}年度 {{ $detail['month'] }}月（{{ $detail['calendarYear'] }}年{{ $detail['month'] }}月）</p>
-                        <p class="sfk-an-drawer-total">{{ $yen($detail['total']) }}</p>
-                    </div>
-                    <button type="button" class="sfk-an-close" wire:click="closeDetail" title="閉じる">
-                        <x-filament::icon :icon="Heroicon::XMark" class="h-5 w-5" />
-                        <span class="fi-sr-only">閉じる</span>
-                    </button>
-                </div>
-                <div class="sfk-an-drawer-body">
-                    @forelse ($detail['customers'] as $index => $customer)
-                        <div class="sfk-an-customer" x-data="{ open: false }" x-bind:class="{ 'is-open': open }" wire:key="customer-{{ $index }}-{{ $customer['code'] }}">
-                            <button type="button" x-on:click="open = ! open" x-bind:aria-expanded="open ? 'true' : 'false'">
-                                <x-filament::icon :icon="Heroicon::ChevronRight" />
-                                <span class="sfk-an-customer-name">
-                                    @if (filled($customer['code']))
-                                        <small>{{ $customer['code'] }}</small>
-                                    @endif
-                                    {{ $customer['name'] }}
-                                </span>
-                                <span class="sfk-an-customer-amount">{{ $yen($customer['amount']) }}</span>
-                            </button>
-                            <table class="sfk-an-lines" x-show="open" x-cloak>
-                                <thead><tr><th class="is-date">売上日</th><th>品名</th><th class="is-amount">売上金額</th></tr></thead>
-                                <tbody>
-                                    @foreach ($customer['lines'] as $line)
-                                        <tr><td class="is-date">{{ $line['date'] }}</td><td>{{ $line['product'] ?? '－' }}</td><td class="is-amount">{{ $yen($line['amount']) }}</td></tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
+            {{-- slides in from the right and back out to the right (Core motion.js, 7. side panel); the server drops it after --}}
+            <div class="sfk-an-drawer-ctn" wire:key="sales-detail" x-data="{
+                    closing: false,
+                    close() {
+                        if (this.closing) return;
+                        this.closing = true;
+                        (window.sfkMotion?.closePanel(this.$refs.panel, this.$refs.backdrop) ?? Promise.resolve()).then(() => $wire.closeDetail());
+                    },
+                }" x-init="window.sfkMotion?.openPanel($refs.panel, $refs.backdrop)" x-on:keydown.escape.window="close()">
+                <div class="sfk-an-drawer-bg" x-ref="backdrop" x-on:click="close()"></div>
+                <aside class="sfk-an-drawer" role="dialog" aria-label="売上先別 明細" x-ref="panel">
+                    <div class="sfk-an-drawer-head">
+                        <div>
+                            <h2>売上先別 明細</h2>
+                            <p>{{ $detail['staffName'] }}・{{ $detail['year'] }}年度 {{ $detail['month'] }}月（{{ $detail['calendarYear'] }}年{{ $detail['month'] }}月）</p>
+                            <p class="sfk-an-drawer-total">{{ $yen($detail['total']) }}</p>
                         </div>
-                    @empty
-                        <x-core::empty-state class="sfk-an-empty" title="この月の売上はありません" why="この月を売上日とする売上がないため、集計できません。ほかの月を選ぶか、売上を入力すると表示されます。" action="売上を入力する" :href="\Modules\Sales\Filament\Resources\Sales\SaleResource::newRecordUrl()" />
-                    @endforelse
-                </div>
-            </aside>
+                        <button type="button" class="sfk-an-close" x-on:click="close()" title="閉じる">
+                            <x-filament::icon :icon="Heroicon::XMark" class="h-5 w-5" />
+                            <span class="fi-sr-only">閉じる</span>
+                        </button>
+                    </div>
+                    <div class="sfk-an-drawer-body">
+                        @forelse ($detail['customers'] as $index => $customer)
+                            <div class="sfk-an-customer" x-data="{ open: false }" x-bind:class="{ 'is-open': open }" wire:key="customer-{{ $index }}-{{ $customer['code'] }}">
+                                <button type="button" x-on:click="open = ! open" x-bind:aria-expanded="open ? 'true' : 'false'">
+                                    <x-filament::icon :icon="Heroicon::ChevronRight" />
+                                    <span class="sfk-an-customer-name">
+                                        @if (filled($customer['code']))
+                                            <small>{{ $customer['code'] }}</small>
+                                        @endif
+                                        {{ $customer['name'] }}
+                                    </span>
+                                    <span class="sfk-an-customer-amount">{{ $yen($customer['amount']) }}</span>
+                                </button>
+                                <table class="sfk-an-lines" x-show="open" x-cloak>
+                                    <thead><tr><th class="is-date">売上日</th><th>品名</th><th class="is-amount">売上金額</th></tr></thead>
+                                    <tbody>
+                                        @foreach ($customer['lines'] as $line)
+                                            <tr><td class="is-date">{{ $line['date'] }}</td><td>{{ $line['product'] ?? '－' }}</td><td class="is-amount">{{ $yen($line['amount']) }}</td></tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        @empty
+                            <x-core::empty-state class="sfk-an-empty" title="この月の売上はありません" why="この月を売上日とする売上がないため、集計できません。ほかの月を選ぶか、売上を入力すると表示されます。" action="売上を入力する" :href="\Modules\Sales\Filament\Resources\Sales\SaleResource::newRecordUrl()" />
+                        @endforelse
+                    </div>
+                </aside>
+            </div>
         @endif
     </div>
 </x-filament-panels::page>
