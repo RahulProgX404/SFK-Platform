@@ -85,6 +85,34 @@
         ],
         "lint": [
             "@php vendor/bin/pint"
+        ],
+        "check": [
+            "Composer\\Config::disableProcessTimeout",
+            "@check:static",
+            "@check:sqlite",
+            "@check:pgsql"
+        ],
+        "check:static": [
+            "@php vendor/bin/pint --test",
+            "@php vendor/bin/phpstan analyse --memory-limit=1G --no-progress",
+            "@php -r \"is_dir('resources/views') || mkdir('resources/views', 0777, true);\"",
+            "@php artisan optimize --ansi",
+            "@php artisan config:clear --ansi",
+            "@php artisan route:clear --ansi",
+            "@php artisan event:clear --ansi",
+            "@php artisan view:clear --ansi"
+        ],
+        "check:sqlite": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php artisan config:clear --ansi",
+            "@php vendor/bin/pest --parallel --exclude-testsuite=Browser",
+            "@php vendor/bin/pest --testsuite=Browser"
+        ],
+        "check:pgsql": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php artisan config:clear --ansi",
+            "@php vendor/bin/pest -c phpunit.pgsql.xml --parallel --processes=4 --exclude-testsuite=Browser",
+            "@php vendor/bin/pest -c phpunit.pgsql.xml --testsuite=Browser"
         ]
     },
     "extra": {

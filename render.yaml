@@ -10,6 +10,8 @@ services:
     plan: free
     region: singapore
     branch: main
+    # deploy a commit of main only once its GitHub checks (.github/workflows/ci.yml) have passed (user 2026-12-18)
+    autoDeployTrigger: checksPass
     dockerContext: ./sfk-platform
     dockerfilePath: ./sfk-platform/docker/render/Dockerfile
     healthCheckPath: /up

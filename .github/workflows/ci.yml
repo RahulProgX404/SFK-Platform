@@ -1,0 +1,104 @@
+name: CI
+
+# Every push and pull request runs the checks of `sh sfk-platform/check.sh` (the same composer scripts), split into
+# jobs that run side by side. Branch protection of main requires the job "checks" (docs/testing.md); Render deploys a
+# commit of main only after it passed (render.yaml autoDeployTrigger: checksPass).
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    working-directory: sfk-platform
+
+# CI has no Redis: .env.example's Redis cache / sessions / queue would stop PHPStan's and artisan's boot
+env:
+  CACHE_STORE: array
+  SESSION_DRIVER: array
+  QUEUE_CONNECTION: sync
+  BROADCAST_CONNECTION: log
+
+jobs:
+  static:
+    name: style, static analysis, views
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_pgsql, intl, bcmath, zip, gd, redis, sockets
+          coverage: none
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Prepare environment
+        run: cp .env.example .env && php artisan key:generate
+      - name: Pint, PHPStan, Blade views
+        run: composer check:static
+
+  tests:
+    name: tests (${{ matrix.database }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [sqlite, pgsql]
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: sfk_test
+          POSTGRES_USER: sfk
+          POSTGRES_PASSWORD: secret
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U sfk -d sfk_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # used by phpunit.pgsql.xml only; phpunit.xml forces SQLite in memory (tests never touch a real database)
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_USERNAME: sfk
+      DB_PASSWORD: secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_pgsql, intl, bcmath, zip, gd, redis, sockets
+          coverage: none
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Install Playwright's Chromium (browser tests, tests/Browser)
+        run: npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
+      - name: Prepare environment
+        run: cp .env.example .env && php artisan key:generate
+      - name: Tests
+        run: composer check:${{ matrix.database }}
+
+  build:
+    name: production image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build docker/render/Dockerfile (the image Render deploys)
+        run: docker build -f docker/render/Dockerfile -t sfk-platform-check .
+
+  checks:
+    name: checks
+    if: always()
+    needs: [static, tests, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: All checks passed
+        working-directory: .
+        run: |
+          [ "${{ needs.static.result }}" = success ] && [ "${{ needs.tests.result }}" = success ] && [ "${{ needs.build.result }}" = success ]

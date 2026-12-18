@@ -23,8 +23,9 @@ LOCAL database; `-e DB_URL=` is what keeps it off Neon). The container sees only
   more run out of shared memory). A full run takes ~8 min: run it in the background. One file:
   `D php vendor/bin/pest path/to/Test.php`.
 - Format: `D vendor/bin/pint` (check only: `--test`). Static analysis: `D php vendor/bin/phpstan analyse --memory-limit=1G`.
-- Migrate the local database: `D php artisan migrate`. CI (`.github/workflows/ci.yml`) runs Pint, PHPStan, then Pest
-  on SQLite and PostgreSQL.
+- Migrate the local database: `D php artisan migrate`.
+- Everything before a push, in one command: `sh check.sh` (Pint, PHPStan, views, Pest on SQLite and PostgreSQL with
+  the browser tests, production image). CI (`../.github/workflows/ci.yml`) runs the same; `docs/testing.md`.
 
 ## Map
 - `modules/<Name>/` = one feature area (`php artisan module:list`; new ones only via `php artisan make:module <Name>`):
@@ -57,7 +58,8 @@ LOCAL database; `-e DB_URL=` is what keeps it off Neon). The container sees only
   `YYYY_MM_DD_00000N_<what>.php` in the module. Cite the SYSTEM_BRAIN id (BR-xx, APP_xx) in docblocks and tests.
 - Tests: Pest feature tests in the module's `Tests/Feature`; page speed is tested by counting queries
   (`modules/Orders/Tests/Feature/OrderRecordQueriesTest.php`). A test keeps one container across its requests, so
-  call `app()->forgetScopedInstances()` before the request you count (a real request starts empty).
+  call `app()->forgetScopedInstances()` before the request you count (a real request starts empty). A critical flow
+  also gets a browser test in `tests/Browser` (`docs/testing.md`); a new test must be seen failing once.
 
 ## House rules that change how code is written
 - Speed first: every query is ~80 ms (Neon from Japan). Count the queries of a page before and after a change; no new
@@ -89,7 +91,7 @@ LOCAL database; `-e DB_URL=` is what keeps it off Neon). The container sees only
 ## Done means
 - It runs: the page or command was used in the dev stack, on desktop width and on a phone width (390 px) for screens.
 - Tests cover the new behaviour (and the bug, for a fix); the query count of touched pages is no worse.
-- Pint, PHPStan and Pest on SQLite AND PostgreSQL all pass.
+- `sh check.sh` passes (Pint, PHPStan, Pest on SQLite AND PostgreSQL, the image build).
 - The empty, loading and error states of a touched screen work (`docs/ux-states.md`).
 - The feature doc in `docs/` (and `docs/conventions.md` if a rule changed) is updated.
 - The report to the user says plainly what was NOT tested or checked, and why.
