@@ -495,6 +495,13 @@
         return user + ':' + path + (view ? '?view=' + view : '');
     };
     const STRIP = /^(wire:|x-|@|:|id$|name$|for$|href$|action$|autofocus$|tabindex$|data-sfk-busy|aria-busy|aria-describedby|aria-controls|aria-labelledby)/;
+    /*
+     * The stylesheets of this page (paths, without versions). A frame is drawn only on a page that has all those of the
+     * page it was taken on: a dashboard's frame drawn on /portal (no panel styles) showed its icons huge and unstyled
+     * (user 2026-12-18); there the drawn skeleton (states.css, on every page) shows instead.
+     */
+    const pageStyles = () => [...document.querySelectorAll('link[rel="stylesheet"][href]')]
+        .map((link) => new URL(link.href, location.href).pathname);
     const takeFrame = () => {
         const area = contentArea();
         const key = frameKey(location.href);
@@ -529,11 +536,12 @@
             }
         }
         const html = copy.outerHTML;
+        const entry = JSON.stringify({ styles: pageStyles(), html });
         frames.delete(key);
-        frames.set(key, html);
+        frames.set(key, entry);
         while (frames.size > FRAME_KEEP) frames.delete(frames.keys().next().value);
         try {
-            if (html.length <= FRAME_STORE_MAX) sessionStorage.setItem(FRAME_STORE + key, html);
+            if (html.length <= FRAME_STORE_MAX) sessionStorage.setItem(FRAME_STORE + key, entry);
         } catch (e) {
             // storage full: the memory copy is enough for this tab
         }
@@ -541,11 +549,14 @@
     const frameOf = (url) => {
         const key = frameKey(url);
         if (!key) return null;
-        if (frames.has(key)) return frames.get(key);
+        let entry = frames.get(key) ?? null;
         try {
-            return sessionStorage.getItem(FRAME_STORE + key);
+            entry ??= sessionStorage.getItem(FRAME_STORE + key);
+            const frame = entry === null ? null : JSON.parse(entry);
+            const here = new Set(pageStyles());
+            return frame && typeof frame.html === 'string' && Array.isArray(frame.styles) && frame.styles.every((path) => here.has(path)) ? frame.html : null;
         } catch (e) {
-            return null;
+            return null; // storage blocked, or a frame stored before 2026-12-18 (plain HTML): the skeleton instead
         }
     };
     let frameTimer = null;
