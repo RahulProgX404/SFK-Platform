@@ -14,7 +14,9 @@ it('signs an employee in: search the name, pick it, type the password, land on t
     $page = visit('/login')
         ->type('[data-role="search"]', '試験')
         ->click('試験 太郎')
-        ->type('#sfk-login-password', 'Browser-1234');
+        ->type('#sfk-login-password', 'Browser-1234')
+        ->assertValue('#sfk-login-id', 'shiken')
+        ->assertAttribute('#sfk-login-id', 'readonly', '');   // not changed on the login screen (user 2026-12-18)
     $page->script("document.querySelector('[data-role=\"form\"] button[type=\"submit\"]').click()");
 
     $page->assertSee('個人の概要')

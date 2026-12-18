@@ -367,7 +367,14 @@
                 step('pick', true);
             });
 
-            /* a ログインID the password manager filled in (or typed without the list) */
+            /*
+             * The ログインID is the chosen account's and is not changed here (user 2026-12-18): 「別のアカウント」 chooses
+             * another one. Without script the form alone is shown and the ログインID is typed.
+             */
+            login.readOnly = true;
+            login.tabIndex = -1;
+
+            /* a ログインID the password manager filled in */
             ['input', 'change'].forEach((type) => login.addEventListener(type, () => {
                 showError('');
                 renderWho();

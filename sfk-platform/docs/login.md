@@ -71,8 +71,9 @@ password, session id or token; read values are validated and clamped, and they o
 
 ## Password managers
 
-Plain forms: employee `name="login" autocomplete="username"` (visible; filled by the selection, and a value the
-password manager fills selects that account) + `autocomplete="current-password"`; スーパー管理者 `email`
+Plain forms: employee `name="login" autocomplete="username"` (visible; filled by the selection and read-only —
+user 2026-12-18: the ログインID is not changed on the login screen; 「別のアカウント」 chooses another. Without script it is
+typed) + `autocomplete="current-password"`; スーパー管理者 `email`
 `autocomplete="username"` + `current-password`. No hidden username field; the application never reads or writes
 the browser's saved passwords. 「このアカウントをこの端末に記憶する」 has no `name` (stays in the browser).
 

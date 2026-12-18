@@ -12,7 +12,7 @@
        A browser that remembered exactly one account opens here directly.
 
     The form is a plain one the browser's password manager knows: ログインID (autocomplete="username", filled by the
-    choice; a value the password manager fills chooses that account) and パスワード (current-password). It sends nothing
+    choice and read-only — user 2026-12-18: not changed on the login screen) and パスワード (current-password). It sends nothing
     else of the selector; 「この端末に記憶する」 is kept by the browser only. Without script the form alone is shown and the
     ログインID is typed. Data from the server is put into the page as text (textContent), never as HTML. Statements end
     with ";" (Blade).

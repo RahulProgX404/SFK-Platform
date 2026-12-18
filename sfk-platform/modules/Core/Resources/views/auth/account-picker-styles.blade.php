@@ -51,7 +51,8 @@
     .sfk-acct-id { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--kt-muted); }
     .sfk-acct-id { gap: 2px; }
     .sfk-acct-id input { width: 10em; field-sizing: content; min-width: 3em; max-width: 16em; height: 26px !important; padding: 0 4px; border: 1px solid transparent; border-radius: var(--sfk-radius); background: transparent; font: inherit; font-size: 13px !important; color: var(--kt-muted); }
-    .sfk-acct-id input:hover, .sfk-acct-id input:focus { border-color: var(--kt-border); background: #fff; outline: none; color: var(--sfk-ink); }
+    .sfk-acct-id input:not([readonly]):hover, .sfk-acct-id input:not([readonly]):focus { border-color: var(--kt-border); background: #fff; outline: none; color: var(--sfk-ink); }
+    .sfk-acct-id input[readonly] { cursor: default; outline: none; }
     .sfk-acct-nojs { display: grid; gap: 6px; }
     .sfk-acct-nojs label, .sfk-acct-password-label { font-size: 14px; }
     .sfk-acct-password { position: relative; }
