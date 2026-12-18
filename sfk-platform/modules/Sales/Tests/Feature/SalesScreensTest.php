@@ -481,6 +481,16 @@ it('warns while a sale is filled in and needs 売上先 before 注番 (Customine
         ->assertNotified('受注数よりも多い数量で売上を作成できません。');
 });
 
+it('fills 売上金額 = 売上単価 × 売上数量 by the customer\'s 端数区分 while a sale is typed (BR-TX-01)', function () {
+    $this->actingAs($this->admin);
+
+    // 12.345 × 101 = 1,246.845 → 切捨 (the customer's 端数区分) = 1,246
+    Livewire::test(CreateSale::class)
+        ->fillForm(['customer_id' => $this->customer->id])
+        ->fillForm(['unit_price' => '12.345', 'quantity' => '101'])
+        ->assertSchemaStateSet(['amount' => 1246]);
+});
+
 it('sums the receivables list and creates the missing months from 「…」 (Customine 23 pages 1 / 4 / 6, 23-2 pages 3 / 6 / 8)', function () {
     screenInvoice($this->customer);
     $this->actingAs($this->admin);

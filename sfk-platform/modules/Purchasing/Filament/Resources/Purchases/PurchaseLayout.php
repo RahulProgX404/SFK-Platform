@@ -18,7 +18,7 @@ use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\HtmlString;
 use Modules\Core\Domain\Money\RoundingMode;
-use Modules\Core\Domain\Money\Yen;
+use Modules\Core\Domain\Money\UnitPrice;
 use Modules\Core\Filament\Records\RecordSections;
 use Modules\Core\Filament\Support\AppFormat;
 use Modules\Core\Filament\Support\FieldTip;
@@ -218,7 +218,7 @@ final class PurchaseLayout
             return;
         }
 
-        $set('amount', Yen::round(Yen::multiply((string) $quantity, (string) $price), self::rounding(self::partner($get('supplier_id')))));
+        $set('amount', UnitPrice::amount((string) $quantity, (string) $price, self::rounding(self::partner($get('supplier_id')))));
     }
 
     /** 端数区分(仕入) of the supplier (blank ⇒ 切捨, BR-TX-02). */

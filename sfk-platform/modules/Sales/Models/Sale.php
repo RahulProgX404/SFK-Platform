@@ -148,7 +148,7 @@ final class Sale extends Model implements DeletesWith, HasRecordComments, HasRec
             }
 
             $sale->amount = (int) $sale->amount;
-            $sale->tax = self::taxRateOf($sale->tax_rate)->taxOn($sale->amount, $sale->roundingMode());
+            $sale->tax = self::taxOf($sale->tax_rate, $sale->amount, $sale->roundingMode());
             $sale->billing_month = BillingCycle::monthFor($sale->sold_on, $sale->effectiveClosingDay())->key();
         });
 
@@ -216,6 +216,12 @@ final class Sale extends Model implements DeletesWith, HasRecordComments, HasRec
     public static function taxRateOf(?string $label): TaxRate
     {
         return TaxRate::tryFrom((string) $label) ?? TaxRate::Standard;
+    }
+
+    /** 消費税 of a sale: its 売上金額 × 税率 (blank ⇒ 10%), rounded by the customer's 端数区分 (BR-TX-01). */
+    public static function taxOf(?string $taxRate, int $amount, RoundingMode $rounding): int
+    {
+        return self::taxRateOf($taxRate)->taxOn($amount, $rounding);
     }
 
     /**

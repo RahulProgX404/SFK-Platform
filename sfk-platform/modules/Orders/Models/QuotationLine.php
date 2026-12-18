@@ -7,7 +7,7 @@ namespace Modules\Orders\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Domain\Money\RoundingMode;
-use Modules\Core\Domain\Money\Yen;
+use Modules\Core\Domain\Money\UnitPrice;
 
 /**
  * A quantity tier of 見積内容 (SYSTEM_BRAIN APP_09): 枚数, 単価; 金額 = 単価 × 枚数 in whole yen (.5 away from zero). Its
@@ -53,7 +53,7 @@ final class QuotationLine extends Model
             return 0;
         }
 
-        return Yen::round(Yen::multiply((string) $unitPrice, (string) $sheets), RoundingMode::HalfUp);
+        return UnitPrice::amount((string) $sheets, (string) $unitPrice, RoundingMode::HalfUp);
     }
 
     /** @return BelongsTo<Quotation, $this> */

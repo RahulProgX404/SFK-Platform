@@ -7,7 +7,7 @@ namespace Modules\Purchasing\Application\Freight;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Domain\Money\RoundingMode;
-use Modules\Core\Domain\Money\Yen;
+use Modules\Core\Domain\Money\UnitPrice;
 use Modules\MasterData\Domain\Partners\PurchaseCategory;
 use Modules\MasterData\Models\Partner;
 use Modules\Purchasing\Application\PurchasingActionNotAllowed;
@@ -46,7 +46,7 @@ final class FreightPurchasePoster
 
                 $amount = $charge->amount;
                 if ($amount === null && $charge->quantity !== null && $charge->unit_price !== null) {
-                    $amount = Yen::round(Yen::multiply($charge->quantity, $charge->unit_price), $rounding);
+                    $amount = UnitPrice::amount($charge->quantity, $charge->unit_price, $rounding);
                 }
 
                 $purchase = Purchase::query()->create([

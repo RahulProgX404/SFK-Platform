@@ -7,7 +7,7 @@ namespace Modules\Production\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Domain\Money\RoundingMode;
-use Modules\Core\Domain\Money\Yen;
+use Modules\Core\Domain\Money\UnitPrice;
 
 /**
  * A row of 損害 (SYSTEM_BRAIN APP_14): 項目 (紙 / 印刷), 枚数, 原価, 数量; 小計 = 原価 × 数量 in whole yen (.5 away from
@@ -56,7 +56,7 @@ final class AccidentDamage extends Model
             return 0;
         }
 
-        return Yen::round(Yen::multiply((string) $cost, (string) $quantity), RoundingMode::HalfUp);
+        return UnitPrice::amount((string) $quantity, (string) $cost, RoundingMode::HalfUp);
     }
 
     /** @return BelongsTo<AccidentReport, $this> */

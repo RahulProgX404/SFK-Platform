@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Orders\Domain\Orders;
 
 use Modules\Core\Domain\Money\RoundingMode;
+use Modules\Core\Domain\Money\UnitPrice;
 use Modules\Core\Domain\Money\Yen;
 
 /**
@@ -33,7 +34,7 @@ final class JobCosting
     /** 断裁金額 = 束 × 断裁単価; 金額(刷版) = 版数 × 単価; 製袋 = 単価 × 数量; トムソン… = 単価 × 通し数 (BR-OR-03). */
     public static function product(mixed $a, mixed $b, RoundingMode $mode): int
     {
-        return Yen::round(Yen::multiply(self::decimal($a), self::decimal($b)), $mode);
+        return UnitPrice::amount(self::decimal($a), self::decimal($b), $mode);
     }
 
     /** 印刷 金額 = 通し数 × 色数 × 単価 (BR-OR-03). */

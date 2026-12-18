@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Modules\Core\Access\AppAccess;
 use Modules\Core\Domain\Billing\ClosingDay;
 use Modules\Core\Domain\Money\RoundingMode;
-use Modules\Core\Domain\Money\Yen;
+use Modules\Core\Domain\Money\UnitPrice;
 use Modules\Core\Domain\Tax\TaxRate;
 use Modules\Core\Filament\Records\RecordTable;
 use Modules\Core\Filament\Support\AppFormat;
@@ -206,7 +206,7 @@ final class SaleForm
             return;
         }
 
-        $set('amount', Yen::round(Yen::multiply((string) $quantity, (string) $price), self::rounding($get, null)));
+        $set('amount', UnitPrice::amount((string) $quantity, (string) $price, self::rounding($get, null)));
     }
 
     /** Choosing a job copies 品名, 見積原価合計, 見積経費 and 担当者 (and the customer while none is chosen). */
@@ -256,7 +256,7 @@ final class SaleForm
 
     private static function tax(Get $get, ?Sale $record): int
     {
-        return Sale::taxRateOf(is_scalar($get('tax_rate')) ? (string) $get('tax_rate') : null)->taxOn((int) $get('amount'), self::rounding($get, $record));
+        return Sale::taxOf(is_scalar($get('tax_rate')) ? (string) $get('tax_rate') : null, (int) $get('amount'), self::rounding($get, $record));
     }
 
     /** The record's copy while its customer is unchanged, else the chosen customer's master value. */

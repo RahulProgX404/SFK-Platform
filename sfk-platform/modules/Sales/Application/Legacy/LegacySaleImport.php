@@ -116,7 +116,7 @@ final class LegacySaleImport implements LegacyImporter
         $rounding = $record->text('端数区分') ?? DB::table('partners')->where('id', $customerId)->value('rounding');
         $taxRate = $log->choice($record->text('税率'), array_map(fn (TaxRate $rate): string => $rate->value, TaxRate::cases()), $label, '税率') ?? TaxRate::Standard->value;
         $amount = $record->int('売上金額') ?? 0;
-        $tax = Sale::taxRateOf($taxRate)->taxOn($amount, RoundingMode::fromLabel(is_string($rounding) ? $rounding : null));
+        $tax = Sale::taxOf($taxRate, $amount, RoundingMode::fromLabel(is_string($rounding) ? $rounding : null));
 
         if (($stored = $record->int('消費税')) !== null && $stored !== $tax) {
             $log->warn("{$label}: 消費税 {$stored} は再計算で {$tax} になりました");

@@ -6,7 +6,7 @@ namespace Modules\Purchasing\Application\Imports;
 
 use Illuminate\Support\Facades\DB;
 use Modules\Core\Domain\Money\RoundingMode;
-use Modules\Core\Domain\Money\Yen;
+use Modules\Core\Domain\Money\UnitPrice;
 use Modules\MasterData\Domain\Partners\PurchaseCategory;
 use Modules\MasterData\Models\Partner;
 use Modules\Orders\Models\Order;
@@ -107,7 +107,7 @@ final class PurchaseCsvImport
             $price = $decimal('unit_price');
             $amount = $decimal('amount');
             if ($amount === null && $quantity !== null && $price !== null) {
-                $amount = (string) Yen::round(Yen::multiply($quantity, $price), RoundingMode::fromLabel($supplier?->supplier_rounding?->value));
+                $amount = (string) UnitPrice::amount($quantity, $price, RoundingMode::fromLabel($supplier?->supplier_rounding?->value));
             }
             if ($amount === null) {
                 $problem($labels['amount'].'がありません。');
