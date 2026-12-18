@@ -66,7 +66,9 @@
                 this.help = this.help && this.open
                 try {
                     localStorage.setItem(this.key, this.open ? 'open' : 'closed')
-                } catch (e) {}
+                } catch (e) {
+                    // storage blocked (private mode): the panel is open or closed until the page is left
+                }
             },
         })
 

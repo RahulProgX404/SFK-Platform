@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Modules\Core\Domain\Documents;
 
+use DateMalformedStringException;
 use DateTimeImmutable;
 use DateTimeInterface;
-use Exception;
 
 /**
  * 書式 of a field placed on a 帳票: as shown on the record page, or the stored value as a number, an amount or a date
@@ -85,8 +85,8 @@ enum ValueFormat: string
         if (is_string($raw) && preg_match('/^\d{4}-\d{2}-\d{2}/', $raw) === 1) {
             try {
                 $raw = new DateTimeImmutable($raw);
-            } catch (Exception) {
-                return null;
+            } catch (DateMalformedStringException) {
+                return null; // a date PHP cannot read (e.g. 2026-01-01 with text after it): printed blank
             }
         }
         if (! $raw instanceof DateTimeInterface) {

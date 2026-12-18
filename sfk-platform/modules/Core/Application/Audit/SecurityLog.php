@@ -56,8 +56,9 @@ final class SecurityLog
                 'ip' => $request?->ip(),
                 ...$context,
             ]);
-        } catch (Throwable) {
-            // a log that cannot be written never stops the work it records
+        } catch (Throwable $exception) {
+            // a log that cannot be written never stops the work it records; the default log still gets it
+            report($exception);
         }
     }
 }

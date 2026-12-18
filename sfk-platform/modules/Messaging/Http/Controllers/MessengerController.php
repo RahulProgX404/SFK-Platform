@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Messaging\Http\Controllers;
 
 use App\Models\User;
+use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -140,8 +141,8 @@ final class MessengerController
         if ($request->filled('since')) {
             try {
                 $since = Carbon::parse((string) $request->query('since'));
-            } catch (\Throwable) {
-                $since = null;
+            } catch (InvalidFormatException) {
+                $since = null; // a malformed `since` from the browser: everything is sent
             }
         }
 

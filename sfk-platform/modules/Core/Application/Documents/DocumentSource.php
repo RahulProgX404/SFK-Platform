@@ -135,7 +135,9 @@ final class DocumentSource
     {
         try {
             return ModelValues::plain((string) $this->resource::getRecordTitle($record));
-        } catch (Throwable) {
+        } catch (Throwable $exception) {
+            report($exception); // the document still prints, titled by the record's key
+
             return (string) $record->getKey();
         }
     }
@@ -297,7 +299,9 @@ final class DocumentSource
             }
 
             return new DocumentValue(self::text($entry, $state), ModelValues::raw($state));
-        } catch (Throwable) {
+        } catch (Throwable $exception) {
+            report($exception); // the field as stored, without the page's formatting
+
             return ModelValues::of($record, $entry->getName());
         }
     }

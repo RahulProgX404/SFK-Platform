@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Modules\Core\Application\Notifications\RecordDirectory;
 use Modules\Core\Filament\AppResource;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
 /**
@@ -82,7 +83,9 @@ final class RecordLinks
             }
 
             return ['url' => $url, 'app' => $resource::displayName(), 'title' => trim(strip_tags((string) $resource::getRecordTitle($record)))];
-        } catch (Throwable) {
+        } catch (Throwable $exception) {
+            report($exception); // shown as a plain link
+
             return null;
         }
     }
@@ -108,7 +111,10 @@ final class RecordLinks
                     }
                 }
             }
-        } catch (Throwable) {
+        } catch (HttpExceptionInterface) {
+            $found = null; // an address of no page of this site: a plain link
+        } catch (Throwable $exception) {
+            report($exception);
             $found = null;
         }
 

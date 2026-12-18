@@ -15,6 +15,7 @@ use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\QueryException;
 use Livewire\Attributes\Locked;
 use Modules\Core\Application\Access\AccessRequests;
 use Modules\Core\Domain\Search\SearchCorrection;
@@ -171,8 +172,10 @@ trait ListEmptyState
         $exists = false;
         try {
             $exists = $model::query()->exists();
-        } catch (Throwable) {
+        } catch (QueryException) {
             // a list without its own table (e.g. calculated rows): treated as having none
+        } catch (Throwable $exception) {
+            report($exception);
         }
 
         if ($exists && $this->activeFilter()->hasConditions()) {
@@ -230,8 +233,10 @@ trait ListEmptyState
                 $values = [...$values, ...$related->getRelated()->newQuery()
                     ->whereIn($related->getOwnerKeyName(), (clone $base)->reorder()->toBase()->select($model->qualifyColumn($related->getForeignKeyName())))
                     ->distinct()->limit(self::CORRECTION_VALUES)->pluck($attribute)->all()];
-            } catch (Throwable) {
+            } catch (QueryException) {
                 // a column this list cannot read this way: not compared
+            } catch (Throwable $exception) {
+                report($exception);
             }
         }
 

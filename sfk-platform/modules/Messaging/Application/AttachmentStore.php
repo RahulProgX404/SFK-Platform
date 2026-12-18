@@ -12,6 +12,7 @@ use Modules\Core\Application\Files\Uploads;
 use Modules\Messaging\Domain\AttachmentKind;
 use Modules\Messaging\Models\MessageAttachment;
 use Modules\Messaging\Models\Participant;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -141,7 +142,7 @@ final class AttachmentStore
                     'ResponseContentType' => $mime,
                     'ResponseContentDisposition' => $disposition,
                 ]));
-            } catch (\Throwable) {
+            } catch (RuntimeException) {
                 // a disk without signed addresses: streamed below
             }
         }

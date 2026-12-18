@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Modules\Core\Application\Legacy;
 
 use Carbon\CarbonImmutable;
-use Throwable;
+use Carbon\Exceptions\InvalidFormatException;
 
 /**
  * One record of a legacy export (or one row of its table / サブテーブル): field code => {type, value}. The values as
@@ -92,8 +92,8 @@ final readonly class LegacyRecord
 
         try {
             return CarbonImmutable::parse($value)->format('Y-m-d');
-        } catch (Throwable) {
-            return null;
+        } catch (InvalidFormatException) {
+            return null; // an unreadable date in the export is imported blank
         }
     }
 
@@ -115,8 +115,8 @@ final readonly class LegacyRecord
 
         try {
             return CarbonImmutable::parse($value)->setTimezone((string) config('app.timezone'))->format('Y-m-d H:i:s');
-        } catch (Throwable) {
-            return null;
+        } catch (InvalidFormatException) {
+            return null; // an unreadable date and time in the export is imported blank
         }
     }
 

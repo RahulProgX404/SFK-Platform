@@ -6,6 +6,7 @@ namespace Modules\Core\Http;
 
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
+use InvalidArgumentException;
 
 /**
  * The states of every screen (user 2026-12-16): Core Resources/assets/states.js and states.css — error box, offline,
@@ -57,7 +58,7 @@ final class StateAssets
         $id = null;
         try {
             $id = Auth::guard($guard)->id();
-        } catch (\Throwable) {
+        } catch (InvalidArgumentException) {
             // a guard this installation does not have
         }
 

@@ -36,14 +36,18 @@ final class ModelValues
         if ($relation !== null) {
             try {
                 return self::value($record->getRelationValue($relation));
-            } catch (Throwable) {
+            } catch (Throwable $exception) {
+                report($exception); // the document prints the field blank
+
                 return DocumentValue::empty();
             }
         }
 
         try {
             return self::value($record->getAttribute($field));
-        } catch (Throwable) {
+        } catch (Throwable $exception) {
+            report($exception); // the document prints the field blank
+
             return DocumentValue::empty();
         }
     }

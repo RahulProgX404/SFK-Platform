@@ -126,7 +126,9 @@ final class TemplateBackgrounds
             }
 
             return $pages;
-        } catch (Throwable) {
+        } catch (Throwable $exception) {
+            report($exception); // a PDF the reader cannot open: the upload is refused with a message
+
             return null;
         }
     }
@@ -144,7 +146,9 @@ final class TemplateBackgrounds
             }
 
             return rename($rewritten, $file);
-        } catch (Throwable) {
+        } catch (Throwable $exception) {
+            report($exception); // not rewritten: the original file is kept
+
             return false;
         } finally {
             if (is_file($rewritten)) {

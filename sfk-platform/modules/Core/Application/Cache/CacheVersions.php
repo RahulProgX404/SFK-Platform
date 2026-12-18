@@ -67,8 +67,10 @@ final class CacheVersions
                 ['name'],
                 ['version', 'updated_at'],
             );
-        } catch (Throwable) {
-            return; // before the migration
+        } catch (Throwable $exception) {
+            report($exception); // e.g. before the migration: nothing to bump
+
+            return;
         }
         self::$perRequest = null;
         if (! app()->runningInConsole() || app()->runningUnitTests()) {
@@ -81,8 +83,9 @@ final class CacheVersions
             DB::afterCommit(static function (): void {
                 try {
                     Cache::put(self::STORE_KEY, self::stored(self::read()), self::STALE_SECONDS);
-                } catch (Throwable) {
+                } catch (Throwable $exception) {
                     // the store is only a shortcut: requests read the database again after STORE_SECONDS
+                    report($exception);
                 }
             });
         }
@@ -127,7 +130,9 @@ final class CacheVersions
             }
 
             return $versions;
-        } catch (Throwable) {
+        } catch (Throwable $exception) {
+            report($exception); // the store is only a shortcut: the database answers
+
             return self::read();
         }
     }
@@ -147,8 +152,8 @@ final class CacheVersions
             if ($currentAt === null || $currentAt === $at) {
                 Cache::put(self::STORE_KEY, self::stored($versions), self::STALE_SECONDS);
             }
-        } catch (Throwable) {
-            // the store is only a shortcut
+        } catch (Throwable $exception) {
+            report($exception); // the store is only a shortcut
         }
     }
 
@@ -177,8 +182,10 @@ final class CacheVersions
             }
 
             return $versions;
-        } catch (Throwable) {
-            return []; // before the migration
+        } catch (Throwable $exception) {
+            report($exception); // e.g. before the migration: no versions yet
+
+            return [];
         }
     }
 }

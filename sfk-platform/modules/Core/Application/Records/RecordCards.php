@@ -80,7 +80,9 @@ final class RecordCards
 
         try {
             $record = $resource::getModel()::query()->find($id);
-        } catch (Throwable) {
+        } catch (Throwable $exception) {
+            report($exception); // shown as a card of a missing record
+
             $record = null;
         }
         if (! $record instanceof Model) {
@@ -155,7 +157,9 @@ final class RecordCards
                         'detail' => implode('・', array_map(fn (array $field): string => (string) $field['value'], array_slice($fields, 1, 3))),
                     ];
                 })->all();
-        } catch (Throwable) {
+        } catch (Throwable $exception) {
+            report($exception); // no suggestions rather than a broken picker
+
             return [];
         } finally {
             $previous !== null ? $guard->setUser($previous) : $guard->forgetUser();

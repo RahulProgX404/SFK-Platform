@@ -93,8 +93,9 @@ final class DataPulse
             $stamp = (string) Str::ulid();
             try {
                 Cache::putMany(array_fill_keys(array_map(fn (string $table): string => self::KEY.$table, $tables), $stamp), self::TTL_SECONDS);
-            } catch (Throwable) {
+            } catch (Throwable $exception) {
                 // the cache is down: open pages keep what they show until the next change
+                report($exception);
             }
         });
     }
@@ -112,8 +113,9 @@ final class DataPulse
         DB::afterCommit(static function () use ($channel, $userId): void {
             try {
                 Cache::put(self::key($channel, $userId), (string) Str::ulid(), self::TTL_SECONDS);
-            } catch (Throwable) {
+            } catch (Throwable $exception) {
                 // the cache is down: open pages keep what they show until the next change
+                report($exception);
             }
         });
     }
@@ -141,7 +143,9 @@ final class DataPulse
 
         try {
             $values = $keys === [] ? [] : Cache::many(array_values($keys));
-        } catch (Throwable) {
+        } catch (Throwable $exception) {
+            report($exception); // the cache is down: no versions, open pages keep what they show
+
             return array_fill_keys($tables, '');
         }
 

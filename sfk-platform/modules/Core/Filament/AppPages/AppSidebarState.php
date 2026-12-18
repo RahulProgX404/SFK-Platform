@@ -72,7 +72,7 @@ final class AppSidebarState
         $store = "const t=window.Alpine&&window.Alpine.store?window.Alpine.store('sidebar'):null;"
             ."if(t){t.isOpenDesktop=JSON.parse(s.getItem('isOpenDesktop')??'true');t.isOpen=JSON.parse(s.getItem('isOpen')??'true')}";
 
-        return '<script'.CspNonce::attribute().">(()=>{try{const s=window.localStorage;{$body};{$store}}catch(e){}})()</script>";
+        return '<script'.CspNonce::attribute().">(()=>{try{const s=window.localStorage;{$body};{$store}}catch(e){/* storage blocked: the sidebar opens as Filament decides */}})()</script>";
     }
 
     /** @param  array<int, string>  $scopes  an app's screen, the dashboard's home or a page registered with collapseOn() */

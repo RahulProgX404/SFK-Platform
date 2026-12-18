@@ -384,7 +384,9 @@ final class RecordDeletion
         $state = Cache::remember('core:migration-state:'.$connection, now()->addMinutes(self::MIGRATION_STATE_MINUTES), function (): string {
             try {
                 return (string) DB::table('migrations')->max('id');
-            } catch (Throwable) {
+            } catch (Throwable $exception) {
+                report($exception); // e.g. before the first migration: the foreign keys are read again later
+
                 return '0';
             }
         });

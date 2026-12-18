@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Orders\Filament\Resources\Orders\Schemas;
 
 use App\Models\User;
+use Exception;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
@@ -167,8 +168,8 @@ final class OrderForm
 
         try {
             return spl_object_id($livewire).':'.$record.':'.md5(serialize($livewire->data));
-        } catch (\Throwable) {
-            return null;
+        } catch (Exception) {
+            return null; // form data PHP cannot serialize (e.g. a closure): not memoized
         }
     }
 

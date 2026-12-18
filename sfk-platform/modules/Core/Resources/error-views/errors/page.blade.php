@@ -23,6 +23,7 @@
     try {
         $token = csrf_token();
     } catch (\Throwable) {
+        // no session on this request: the page offers no access request
     }
     $canAsk = $status === 403 && $signedIn && $token !== null && \Illuminate\Support\Facades\Route::has('core.access-request');
 @endphp

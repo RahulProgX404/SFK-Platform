@@ -215,7 +215,9 @@ final class PortalAuthController
     {
         try {
             return PartnerResource::getUrl('view', ['record' => $partnerId, 'tab' => 'partner-portal'], panel: 'erp');
-        } catch (\Throwable) {
+        } catch (\Throwable $exception) {
+            report($exception); // the notice goes out without the link
+
             return null;
         }
     }

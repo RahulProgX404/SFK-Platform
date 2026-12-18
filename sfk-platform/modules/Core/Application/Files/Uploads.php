@@ -6,7 +6,7 @@ namespace Modules\Core\Application\Files;
 
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Storage;
-use Throwable;
+use RuntimeException;
 
 /**
  * The disk of the files users upload (契約書, 作業指示書, 見積書 / 納品書 / 請求書の PDF, 帳票テンプレートの背景): config
@@ -121,7 +121,7 @@ final class Uploads
                 if (isset($parts['scheme'], $parts['host'])) {
                     $origin = $parts['scheme'].'://'.$parts['host'].(isset($parts['port']) ? ':'.$parts['port'] : '');
                 }
-            } catch (Throwable) {
+            } catch (RuntimeException) {
                 // a disk without temporary URLs: Filament falls back to its public URLs, served from where the disk says
             }
         }
