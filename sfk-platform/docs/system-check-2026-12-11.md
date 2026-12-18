@@ -109,7 +109,7 @@ The existing 844 tests cover the rest app by app: 01 / 02 / 03 / 19 masters, 09 
 | Concurrency | max+1 numbering; last save wins | locked sequences; 「他のユーザーがこのレコードを更新しました」 (R5) |
 | Documents | PrintCreator SaaS, token in browser (R-02) | own 帳票出力 (PDF template designer), per app |
 | Permissions | not exported (U-01) | app / record / field rights, spaces, ユーザー種別 |
-| Audit | kintone history | 変更履歴 + コメント on every app, 通知 bell + e-mail |
+| Audit | legacy history | 変更履歴 + コメント on every app, 通知 bell + e-mail |
 | New, not in legacy | — | 取引先ポータル (customers / suppliers see orders, documents, money; chat), 社内メッセージ, 行先掲示板, 会社カレンダー, ERP dashboard (live), account-selection login with 3-strike lock, quick entries, CSV export on every list, folded search (全角/半角, カナ, romaji) |
 | Removed | — | FAX送信 (user 2026-12-03) |
 

@@ -1,0 +1,1 @@
+@sfk-platform/AGENTS.md
