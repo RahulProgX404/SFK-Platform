@@ -122,8 +122,8 @@ it('draws the whiteboard: everyone with where they are, the viewer first, a coar
     $this->actingAs($this->employee);
     $this->get('/erp/schedule')->assertOk()
         ->assertSeeInOrder(['あなた', '在社', '帰社 09:15'])
-        ->assertSeeInOrder(['在席状況', 'すべて', '在社', '外出中'])
-        // 外出中 is chosen when someone is out
+        // 外出中 first and chosen at first, then 在社 and すべて (user 2026-12-18)
+        ->assertSeeInOrder(['在席状況', '外出中', '在社', 'すべて'])
         ->assertSee("show: 'out'", false)
         ->assertSee(['管理 次郎', '午後休', '展示会'])
         ->assertDontSee('有給休暇')
@@ -346,7 +346,10 @@ it('lists 休暇・勤怠予定 of today, tomorrow and later, as the user may se
 
     // an employee sees only their own requests (16. 申請管理's rule)
     $this->actingAs($this->employee);
-    $this->get('/erp/schedule')->assertOk()->assertDontSee('有給休暇');
+    $this->get('/erp/schedule')->assertOk()->assertDontSee('有給休暇')
+        // empty tables: the short message only (user 2026-12-18)
+        ->assertSee('この期間の休暇・勤怠の予定はありません')
+        ->assertDontSee('申請管理で申請・承認された休暇や遅刻・早退があると');
 });
 
 it('draws the board with the same number of queries for one outing or many', function () {

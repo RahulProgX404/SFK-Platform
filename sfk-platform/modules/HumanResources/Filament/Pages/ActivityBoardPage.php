@@ -35,7 +35,7 @@ use Modules\HumanResources\Models\LeaveRequest;
  * the sidebar's company-wide items (with 会社カレンダー and メッセージ) and the labelled button next to the bell on the
  * dashboard's home (HumanResourcesPlugin) — both with the number of people out now. On top: the user's own status with
  * their next step (外出を登録 / 帰社しました), then the whiteboard — a card per person (ActivityBoard::whiteboard(),
- * filtered by すべて / 在社 / 外出中 and a name in the browser — 外出中 first when someone is out, else 在社), each card with
+ * filtered by 外出中 / 在社 / すべて and a name in the browser — 外出中 first and chosen at first, user 2026-12-18), each card with
  * the buttons of its outing (no list of outings, user 2026-12-04). 外出予定 of one day (‹ 今日 ›, ?date=): who is out of the
  * company, why and when they come back (ActivityBoard), with 外出予定を追加 (always today) / 編集 / 帰社 / 削除 — after 帰社
  * only for administrators. Below it 休暇・勤怠予定 from 16. 申請管理: today, tomorrow and later (as far as the user may see

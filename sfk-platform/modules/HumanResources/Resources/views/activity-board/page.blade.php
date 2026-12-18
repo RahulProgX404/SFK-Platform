@@ -1,8 +1,8 @@
 {{--
     行先掲示板 (Modules\HumanResources\Filament\Pages\ActivityBoardPage; whiteboard design 2026-12-04): the day bar (‹ date ›
     今日), the user's own status with 外出を登録 / 帰社 (today), 在席状況 — a card per person, coloured by where they are
-    (Presence), filtered by すべて / 在社 / 外出中 and a name in the browser (Alpine, no request; 外出中 first when someone
-    is out, else 在社 — user 2026-12-04) — and 休暇・勤怠予定 (今日 / 明日 / 今後の予定). No list of outings (user
+    (Presence), filtered by 外出中 / 在社 / すべて and a name in the browser (Alpine, no request; 外出中 first and chosen
+    at first — user 2026-12-18) — and 休暇・勤怠予定 (今日 / 明日 / 今後の予定). No list of outings (user
     2026-12-04): each card carries the buttons of its outing (通知, 帰社, 帰社を取り消す, 編集, 削除), as the board's own
     permission flags say (no query per card; after 帰社 administrators only). Styles: hr::activity-board.styles (theme).
     $date, $today, $isToday, $cards, $me, $counts, $absences, $requestsUrl, $liveTables
@@ -22,7 +22,7 @@
 
 <x-filament-panels::page>
 <div class="sfk-board" x-data="{
-    show: @js($counts['out'] > 0 ? 'out' : ($isToday ? 'in' : 'all')),
+    show: 'out',
     q: '',
     shown(el) {
         return (this.show === 'all' || el.dataset.group === this.show) && (this.q.trim() === '' || el.dataset.name.includes(this.q.trim()));
@@ -93,7 +93,7 @@
         </header>
         <div class="sfk-wb-tools">
             <div class="sfk-wb-filters" role="group" aria-label="表示">
-                @foreach (['all' => 'すべて', 'in' => '在社', 'out' => '外出中'] as $group => $groupLabel)
+                @foreach (['out' => '外出中', 'in' => '在社', 'all' => 'すべて'] as $group => $groupLabel)
                     @continue($group === 'in' && ! $isToday)
                     <button type="button" class="sfk-wb-filter sfk-wb-filter-{{ $group }}" x-on:click="show = @js($group)"
                         x-bind:class="{ 'is-active': show === @js($group) }" x-bind:aria-pressed="show === @js($group)">
@@ -201,7 +201,7 @@
                             </tr>
                         @empty
                             <tr class="sfk-board-empty">
-                                <td colspan="5"><x-core::empty-state compact title="この期間の休暇・勤怠の予定はありません" why="申請管理で申請・承認された休暇や遅刻・早退があると、ここに表示されます。" :action="($leaveUrl = \Modules\HumanResources\Filament\Resources\LeaveRequests\LeaveRequestResource::newRecordUrl()) !== null ? '休暇を申請する' : null" :href="$leaveUrl" /></td>
+                                <td colspan="5"><x-core::empty-state compact title="この期間の休暇・勤怠の予定はありません" :action="($leaveUrl = \Modules\HumanResources\Filament\Resources\LeaveRequests\LeaveRequestResource::newRecordUrl()) !== null ? '休暇を申請する' : null" :href="$leaveUrl" /></td>
                             </tr>
                         @endforelse
                     </tbody>

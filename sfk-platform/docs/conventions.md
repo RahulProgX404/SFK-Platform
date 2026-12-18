@@ -451,7 +451,7 @@ entered it and administrators change it; once 帰社済 only administrators — 
 on every write). While someone is out (外出中 / 戻り予定超過) every other user has 通知 on their row — pressed once per row and user
 (`activity_return_watches`, unique), then greyed out 通知設定済; 帰社 sends them a 通知 (`ActivityBoard::NOTIFICATION`) once. Whiteboard design (user 2026-12-04): the user's own status with 外出を登録 / 帰社, then 在席状況 — a card
 per person (`ActivityBoard::whiteboard()`, `Presence`; colour only for those away, 在社 cards stay white), filtered in
-the browser (すべて / 在社 / 外出中 + name; 外出中 chosen when someone is out, else 在社), then 休暇・勤怠予定. No list of
+the browser (外出中 / 在社 / すべて + name; 外出中 first and chosen at first, user 2026-12-18), then 休暇・勤怠予定. No list of
 outings: each card carries its outing's buttons (通知, 帰社, 帰社を取り消す, 編集, 削除). 休暇 of 16. 申請管理 shows on the cards to
 everyone as a coarse label only (休暇 / 午前休 / 午後休 / 遅刻 / 早退 — user decision), never category or reason. Own icon
 (`hr::activity-board.icon`, `ActivityBoardPage::icon()`); reached from the sidebar item after 会社カレンダー and the
@@ -574,14 +574,16 @@ after changing a user's categories or type outside `UserAccountService`).
 Motion (user 2026-12-18): Core `Resources/assets/motion.js` / `motion.css` (served with the states, StateAssets, on every
 panel, the login pages and the 取引先ポータル) is the one place of every timing (`MOTION`) and of the shared motions —
 button press (95 %, spring back), rolling numbers on live pages, drag to reorder (every `x-sortable`: lift 105 %, gap
-200 ms, settle) and the drawn ✓ of a success toast. Never a press `:active { transform }`, a Sortable animation
+200 ms, settle), the drawn ✓ of a success toast and the side panel (in from the right, out to the right before the
+server drops it: `sfkMotion.openPanel` / `closePanel`, 売上分析 → 売上先別 明細, user 2026-12-18). Never a press `:active { transform }`, a Sortable animation
 value or a timing of its own elsewhere; animate transforms / opacity only; reduced motion = a quick fade.
 Not built on purpose: pull to refresh (pages refresh themselves) and card expand (no card opens into a view).
 
 ## The 10 states of every screen
 
 The 10 states of every screen (user 2026-12-16, `docs/ux-states.md`) are Core, one shared part each — use them, never a
-copy: empty = `<x-core::empty-state>` (why + one action; app lists get it from `ListEmptyState`); errors = Core
+copy: empty = `<x-core::empty-state>` (why + one action — dashboard cards and 行先掲示板 tables: the title alone, user
+2026-12-18; app lists get it from `ListEmptyState`); errors = Core
 `Failures` / `FailureKind` (Japanese error pages in `Resources/error-views`, Livewire failures as `sfkError` JSON with
 the 参照番号 of `X-Sfk-Ref`, never a stack trace); no results = `SearchCorrection` (lists, 取引先ポータル, アプリ panel);
 success = `Filament\Support\Done` (done · safe · next); loading, offline (saves held until the user resends them),
