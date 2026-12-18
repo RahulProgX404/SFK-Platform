@@ -50,7 +50,7 @@ final class FilamentStylesheet
         }
 
         $source = self::source();
-        $key = 'core:filament-css:'.md5($source.':'.(int) @filemtime($source).':'.md5(serialize(self::PATCHES)));
+        $key = 'core:filament-css:'.md5($source.':'.(int) @filemtime($source) /* a missing file only changes the key */.':'.md5(serialize(self::PATCHES)));
 
         return self::$bundle = Cache::remember($key, now()->addDay(), static function () use ($source): array {
             $css = self::patch((string) file_get_contents($source));

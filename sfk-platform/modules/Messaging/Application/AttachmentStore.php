@@ -79,7 +79,7 @@ final class AttachmentStore
 
         $width = $height = null;
         if ($kind === AttachmentKind::Image) {
-            $info = @getimagesize((string) $file->getRealPath());
+            $info = @getimagesize((string) $file->getRealPath()); // warns (not throws) on a file it cannot read: no size then
             if ($info === false) {
                 throw ValidationException::withMessages(['file' => '画像を読み込めませんでした。']);
             }

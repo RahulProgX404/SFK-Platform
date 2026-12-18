@@ -152,7 +152,7 @@ final class TemplateBackgrounds
             return false;
         } finally {
             if (is_file($rewritten)) {
-                @unlink($rewritten);
+                @unlink($rewritten); // a temp file: one that cannot be removed is cleared with the temp folder
             }
         }
     }

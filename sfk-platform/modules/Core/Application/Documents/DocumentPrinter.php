@@ -99,7 +99,7 @@ final class DocumentPrinter
         $zip->close();
 
         $contents = (string) file_get_contents($path);
-        @unlink($path);
+        @unlink($path); // a temp file: one that cannot be removed is cleared with the temp folder
 
         return new PrintedFile(
             (FileNamePattern::clean($output->name.'_'.CarbonImmutable::now()->format('Ymd_His')) ?? 'documents').'.zip',

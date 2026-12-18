@@ -109,6 +109,6 @@ final class ServerTiming
             memory_get_peak_usage(true) / 1048576,
             implode(' ', $calls),
         ).implode('', array_map(fn (string $sql): string => "\t\t".$sql."\n", self::$sql));
-        @file_put_contents(storage_path('logs/server-timing.log'), $line, FILE_APPEND | LOCK_EX);
+        @file_put_contents(storage_path('logs/server-timing.log'), $line, FILE_APPEND | LOCK_EX); // a measuring aid: never fails the request
     }
 }

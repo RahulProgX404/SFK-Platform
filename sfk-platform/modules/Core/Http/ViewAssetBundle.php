@@ -56,7 +56,7 @@ final class ViewAssetBundle
         $parts = [];
         foreach ($sources as $view) {
             $path = $finder->find($view);
-            $parts[] = $path.':'.(int) @filemtime($path);
+            $parts[] = $path.':'.(int) @filemtime($path); // a missing file only changes the version
         }
 
         return md5(implode('|', $parts));

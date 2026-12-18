@@ -58,7 +58,7 @@ final class Uploads
         }
 
         if (! is_dir(dirname($copy))) {
-            @mkdir(dirname($copy), 0775, true);
+            @mkdir(dirname($copy), 0775, true); // another request may create it at the same moment; the write below fails loudly
         }
         // written under another name first: another request never reads a half-written copy
         $partial = $copy.'.'.bin2hex(random_bytes(4));
@@ -97,7 +97,7 @@ final class Uploads
     {
         self::storage()->delete($path);
         if (! self::isLocal() && is_file($copy = self::copyPath($path))) {
-            @unlink($copy);
+            @unlink($copy); // the local copy only spares a download: one left behind is harmless
         }
     }
 

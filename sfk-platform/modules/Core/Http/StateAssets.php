@@ -32,7 +32,7 @@ final class StateAssets
 
     public static function version(string $file): string
     {
-        return self::$versions[$file] ??= substr(md5((string) @file_get_contents(self::path($file))), 0, 12);
+        return self::$versions[$file] ??= substr(md5((string) @file_get_contents(self::path($file)) /* a missing file only changes the version */), 0, 12);
     }
 
     public static function url(string $file): string

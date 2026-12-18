@@ -344,7 +344,7 @@ final class Conversations
 
         $old = $conversation->avatar_path;
         if ($file !== null) {
-            $info = @getimagesize((string) $file->getRealPath());
+            $info = @getimagesize((string) $file->getRealPath()); // warns (not throws) on a file it cannot read: no size then
             if ($info === false || ! in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP, IMAGETYPE_GIF], true) || $file->getSize() > 5 * 1024 * 1024) {
                 throw ValidationException::withMessages(['avatar' => '5MB以下の画像（JPG / PNG / WEBP / GIF）を選んでください。']);
             }
