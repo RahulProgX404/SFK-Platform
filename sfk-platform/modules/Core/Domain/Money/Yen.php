@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Core\Domain\Money;
 
 use InvalidArgumentException;
+use OverflowException;
 
 /**
  * Exact yen arithmetic. Amounts are integers (whole yen); intermediate values are decimal strings
@@ -29,7 +30,12 @@ final class Yen
             RoundingMode::HalfUp => $fraction !== '' && $fraction[0] >= '5',
         };
 
-        $result = (int) ($roundAway ? bcadd($integer, '1', 0) : $integer);
+        $whole = $roundAway ? bcadd($integer, '1', 0) : $integer;
+        // never a wrong amount: (int) would silently cap anything above PHP_INT_MAX (≈ ¥9.2 × 10^18)
+        if (bccomp($whole, (string) PHP_INT_MAX, 0) > 0) {
+            throw new OverflowException("Amount [{$value}] is too large for whole yen.");
+        }
+        $result = (int) $whole;
 
         return $negative ? -$result : $result;
     }
