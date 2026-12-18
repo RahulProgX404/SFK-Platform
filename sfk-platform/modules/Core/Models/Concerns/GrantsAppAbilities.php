@@ -6,9 +6,11 @@ namespace Modules\Core\Models\Concerns;
 
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Domain\Apps\AppAbility;
 use Modules\Core\Domain\Apps\PermissionSubject;
+use Modules\Core\Models\EmployeeCategory;
 
 /**
  * A permission row for 全員, one 従業員カテゴリ or one user with the legacy abilities (`can_*`, AppAbility) — the rows
@@ -24,6 +26,13 @@ trait GrantsAppAbilities
 {
     /** The column of the app / space the row belongs to. */
     abstract protected static function ownerColumn(): string;
+
+    /** The subject columns and the ability columns (AppAbility::columns()), fillable and cast like the table stores them. */
+    public function initializeGrantsAppAbilities(): void
+    {
+        $this->mergeFillable(['subject_type', 'employee_category_id', 'user_id', ...AppAbility::columns()]);
+        $this->mergeCasts(['subject_type' => PermissionSubject::class, ...array_fill_keys(AppAbility::columns(), 'boolean')]);
+    }
 
     protected static function bootGrantsAppAbilities(): void
     {
@@ -60,6 +69,18 @@ trait GrantsAppAbilities
                 throw ValidationException::withMessages(['subject_type' => '「全員」の権限は1つだけ設定できます。']);
             }
         });
+    }
+
+    /** @return BelongsTo<EmployeeCategory, $this> */
+    public function employeeCategory(): BelongsTo
+    {
+        return $this->belongsTo(EmployeeCategory::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
     public function allows(AppAbility $ability): bool

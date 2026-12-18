@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Modules\Core\Models;
 
-use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Domain\Apps\PermissionSubject;
@@ -31,25 +30,6 @@ final class AppPermission extends Model
 {
     use GrantsAppAbilities;
 
-    protected $fillable = [
-        'subject_type', 'employee_category_id', 'user_id',
-        'can_view', 'can_create', 'can_update', 'can_delete', 'can_import', 'can_export', 'can_manage',
-    ];
-
-    protected function casts(): array
-    {
-        return [
-            'subject_type' => PermissionSubject::class,
-            'can_view' => 'boolean',
-            'can_create' => 'boolean',
-            'can_update' => 'boolean',
-            'can_delete' => 'boolean',
-            'can_import' => 'boolean',
-            'can_export' => 'boolean',
-            'can_manage' => 'boolean',
-        ];
-    }
-
     protected static function ownerColumn(): string
     {
         return 'business_app_id';
@@ -59,17 +39,5 @@ final class AppPermission extends Model
     public function app(): BelongsTo
     {
         return $this->belongsTo(BusinessApp::class, 'business_app_id');
-    }
-
-    /** @return BelongsTo<EmployeeCategory, $this> */
-    public function employeeCategory(): BelongsTo
-    {
-        return $this->belongsTo(EmployeeCategory::class);
-    }
-
-    /** @return BelongsTo<User, $this> */
-    public function user(): BelongsTo
-    {
-        return $this->belongsTo(User::class);
     }
 }
