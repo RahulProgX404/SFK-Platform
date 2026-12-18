@@ -42,7 +42,7 @@
                     </ol>
                 @endif
             @empty
-                <x-core::empty-state class="sfk-dash-empty" compact why="選択期間に日報がないため、作業者の順位を出せません。期間を広げるか、日報を入力すると表示されます。" action="日報を入力する" :href="\Modules\Production\Filament\Resources\DailyReports\DailyReportResource::newRecordUrl()" />
+                <x-core::empty-state class="sfk-dash-empty" title="この期間の日報はありません" />
             @endforelse
         </div>
     </section>

@@ -276,6 +276,15 @@ it('escapes what the user typed in a success toast', function () {
     expect(Done::make('x', '<script>alert(1)</script>')->toArray()['body'])->toBe('&lt;script&gt;alert(1)&lt;/script&gt;');
 });
 
+it('draws an empty state of a title alone where the screen wants no long message (dashboard cards, 行先掲示板)', function () {
+    $html = Blade::render('<x-core::empty-state title="この期間の売上はありません" />');
+
+    expect($html)->toContain('role="status"')
+        ->toContain('この期間の売上はありません')
+        ->not->toContain('sfk-empty-state-why')
+        ->not->toContain('sfk-empty-state-action');
+});
+
 it('draws an empty state with its reason and one next step, read out by screen readers', function () {
     $html = Blade::render('<x-core::empty-state title="受注はまだありません" why="最初の受注を登録すると、ここに並びます。" action="受注を登録する" href="/erp/orders/create" />');
 

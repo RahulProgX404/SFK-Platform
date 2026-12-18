@@ -38,8 +38,7 @@
             @elseif ($actions === [])
                 <div class="sfk-quick-done">
                     <x-filament::icon icon="heroicon-o-check-circle" />
-                    <span>対応が必要な作業はありません。承認待ちや期限の近い作業が届くと、ここに表示されます。</span>
-                    <a class="sfk-empty-state-action" href="{{ \Modules\Analytics\Filament\Pages\ActivityPage::getUrl() }}">アクティビティを見る</a>
+                    <span>対応が必要な作業はありません</span>
                 </div>
             @else
                 <ul class="sfk-quick">

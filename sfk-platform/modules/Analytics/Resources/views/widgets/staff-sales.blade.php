@@ -50,7 +50,7 @@
                         </ul>
                     @endif
                 @empty
-                    <x-core::empty-state class="sfk-dash-empty" compact title="この期間の売上はありません" why="選択期間に売上日がある売上がないため、担当者別に集計できません。期間を広げるか、売上を入力すると表示されます。" action="売上を入力する" :href="\Modules\Sales\Filament\Resources\Sales\SaleResource::newRecordUrl()" />
+                    <x-core::empty-state class="sfk-dash-empty" title="この期間の売上はありません" />
                 @endforelse
             </div>
         @else
@@ -77,7 +77,7 @@
                         </ol>
                     @endif
                 @empty
-                    <x-core::empty-state class="sfk-dash-empty" compact title="この期間の売上はありません" why="選択期間に売上日がある売上がないため、担当者別に集計できません。期間を広げるか、売上を入力すると表示されます。" action="売上を入力する" :href="\Modules\Sales\Filament\Resources\Sales\SaleResource::newRecordUrl()" />
+                    <x-core::empty-state class="sfk-dash-empty" title="この期間の売上はありません" />
                 @endforelse
             </div>
         @endif

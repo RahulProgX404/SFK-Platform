@@ -48,8 +48,8 @@ LOCAL database; `-e DB_URL=` is what keeps it off Neon). The container sees only
   `RecordRules` class (`modules/HumanResources/Application/LeaveRequests/LeaveRequestRules.php`); step-by-step entry
   extends `QuickEntry` (`.../LeaveRequests/QuickEntry/QuickLeaveRequest.php`).
 - Errors and states: Core `Failures` / `FailureKind` (Japanese error page with 参照番号, no stack trace); empty =
-  `<x-core::empty-state>` (why + one action); success = `Filament\Support\Done`; deletes = `RecordDeletion`;
-  notifications = `Notifier::send()`. Details: `docs/ux-states.md`.
+  `<x-core::empty-state>` (why + one action; dashboard cards: title only); success = `Filament\Support\Done`;
+  deletes = `RecordDeletion`; notifications = `Notifier::send()`. Details: `docs/ux-states.md`.
 - Style: only the `--sfk-*` tokens of `core::filament.design`; components in `core::filament.ui`; a Livewire screen's
   CSS in its own theme view (`ThemeAssets::SCREEN_STYLES`), never a `<style>` or inline script inside a component.
   Timings and shared motions only in `modules/Core/Resources/assets/motion.js`.

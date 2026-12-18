@@ -370,7 +370,8 @@ it('lets 全体 users switch the money to their own; 個人のみ users always s
         ->assertSet('filters.scope', 'overall');
     // the cards follow the page filter
     $personal = [...$period, 'scope' => 'personal'];
-    Livewire::test(StaffSalesCard::class, ['pageFilters' => $personal])->assertSee(['担当した売上', 'この期間の売上はありません'])->assertDontSee('担当者別売上');
+    Livewire::test(StaffSalesCard::class, ['pageFilters' => $personal])->assertSee(['担当した売上', 'この期間の売上はありません'])->assertDontSee('担当者別売上')
+        ->assertDontSee(['選択期間に売上日がある売上がないため', '売上を入力する']);   // a short message only (user 2026-12-18)
     Livewire::test(RevenueCard::class, ['pageFilters' => $personal])->assertSee(['売上予想', '¥0'])->assertDontSee('¥200,000');
     Livewire::test(RevenueCard::class, ['pageFilters' => [...$period, 'scope' => 'overall']])->assertSee(['売上目標', '¥200,000']);
 
@@ -508,7 +509,7 @@ it('lists the apps the user opened last, each with its last record, when no ク�
 
     Livewire::test(QuickActionsCard::class)
         ->assertSee(['#'.$sale->id, SaleResource::getUrl('view', ['record' => $sale])])
-        ->assertDontSee('対応が必要な作業はありません。');
+        ->assertDontSee('対応が必要な作業はありません');
 
     // someone else's use is not shown
     expect(QuickActionsCard::recentRecords($this->other))->toBe([]);
@@ -516,7 +517,9 @@ it('lists the apps the user opened last, each with its last record, when no ク�
 
 it('calls the card 最近表示した項目 while it lists recently viewed apps, クイックアクション when something waits', function () {
     $this->actingAs($this->admin);
-    Livewire::test(QuickActionsCard::class)->assertSee(['クイックアクション', '対応が必要な作業はありません。'])->assertDontSee('最近表示した項目');
+    Livewire::test(QuickActionsCard::class)->assertSee(['クイックアクション', '対応が必要な作業はありません'])
+        ->assertDontSee(['承認待ちや期限の近い作業', 'アクティビティを見る'])   // a short message only (user 2026-12-18)
+        ->assertDontSee('最近表示した項目');
 
     app(AppUsageLog::class)->touch($this->admin, 'sales-entry', Sale::query()->firstOrFail());
     Livewire::test(QuickActionsCard::class)->assertSee('最近表示した項目')->assertDontSee('クイックアクション');
