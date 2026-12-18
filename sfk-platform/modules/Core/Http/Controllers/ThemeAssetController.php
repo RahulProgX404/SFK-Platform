@@ -32,7 +32,7 @@ final class ThemeAssetController
         return self::asset(FilamentStylesheet::bundle()['css'], 'text/css');
     }
 
-    /** The states of every screen (StateAssets): states.js / states.css. */
+    /** The states and the motion of every screen (StateAssets): states.js / states.css, motion.js / motion.css. */
     public function states(string $file): Response
     {
         return self::asset((string) file_get_contents(StateAssets::path($file)), str_ends_with($file, '.css') ? 'text/css' : 'application/javascript');

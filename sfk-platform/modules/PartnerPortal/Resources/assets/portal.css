@@ -421,12 +421,11 @@ a.pp-alert:hover { text-decoration: none; filter: brightness(.98); }
 /* the turn is worked out on each button, where its --pp-i is set (a custom property is resolved where it is declared) */
 .pp-home-tile { --pp-turn: calc(var(--pp-i, 0) * 1.5s); }
 
-/* the buttons: a press that is felt */
+/* the buttons: a press that is felt (Core motion.js) */
 .pp-home-tile { position: relative; }
 /* larger pictures: they carry the meaning */
 .pp-home-tile-icon { width: 68px; height: 68px; border-radius: 16px; }
 .pp-home-tile-icon svg { width: 44px; height: 44px; }
-.pp-home-tile:active { transform: scale(.985); }
 .pp-home-tile-go { animation: pp-go var(--pp-round) ease-in-out var(--pp-turn) infinite; }
 .pp-home-tile svg [class^="pp-ti-"] { transform-box: fill-box; }
 

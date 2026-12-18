@@ -28,7 +28,6 @@
                 class="sfk-views-list"
                 x-data
                 x-sortable
-                data-sortable-animation-duration="150"
                 x-on:end.stop="$wire.reorderViews($event.target.sortable.toArray())"
             >
                 @foreach ($this->storedViews() as $view)

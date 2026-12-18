@@ -25,6 +25,7 @@ use Modules\Core\Domain\Apps\AppAbility;
 use Modules\Core\Domain\Apps\AppStatus;
 use Modules\Core\Domain\Apps\PermissionSubject;
 use Modules\Core\Filament\Support\ThemeAssets;
+use Modules\Core\Http\StateAssets;
 use Modules\Core\Models\BusinessApp;
 use Modules\Core\Models\Space;
 use Modules\MasterData\Models\Partner;
@@ -247,7 +248,10 @@ it('keeps 売上分析 and 日報分析 live: a change of what they show moves i
     }
     expect(SalesAnalysis::liveTables())->toContain('sales', 'sales_forecasts', 'users', 'partners', DataPulse::REFERENCE)
         ->and(DailyReportAnalysis::liveTables())->toContain('daily_reports', 'users', DataPulse::REFERENCE)
-        ->and(ThemeAssets::bundle()['js'])->toContain('sfkLiveData', 'data-sfk-live');
+        ->and(ThemeAssets::bundle()['js'])->toContain('sfkLiveData', 'data-sfk-live')
+        // figures drawn again roll to their new value, digit by digit 100 ms apart (user 2026-12-18), on live pages only
+        ->and((string) file_get_contents(StateAssets::path('motion.js')))->toContain('roll: { stagger: 100,', "querySelector('[data-sfk-live]')", 'prefers-reduced-motion')
+        ->and((string) file_get_contents(StateAssets::path('motion.css')))->toContain('.sfk-roll-col', 'tabular-nums');
 
     $before = $pulse();
     expect(array_keys($before))->toContain('sales', 'daily_reports', DataPulse::REFERENCE);

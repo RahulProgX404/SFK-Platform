@@ -10,7 +10,9 @@ use Illuminate\Support\Facades\Route;
 /**
  * The states of every screen (user 2026-12-16): Core Resources/assets/states.js and states.css — error box, offline,
  * slow network, skeletons, busy buttons, session warning and drafts, validation focus, empty states — one component for
- * the dashboards (BasePanelProvider), the login pages (core::components.layouts.account) and the 取引先ポータル.
+ * the dashboards (BasePanelProvider), the login pages (core::components.layouts.account) and the 取引先ポータル. With them the
+ * motion of every screen (motion.js / motion.css, user 2026-12-18: button press, rolling numbers, drag to reorder, the
+ * drawn ✓ of a success — every timing in motion.js).
  * Served at /core/states.{js,css}?v=<content hash> (kept a year); the page tells the script its settings in
  * <meta name="sfk-states">: the signed-in person's draft key (a keyed hash, never the id or a name), the session
  * lifetime and the URLs it calls. No database: the signed-in user is already known.
@@ -42,7 +44,9 @@ final class StateAssets
     {
         return '<meta name="sfk-states" content="'.e((string) json_encode(self::settings(), JSON_UNESCAPED_SLASHES)).'">'
             .'<link rel="stylesheet" href="'.e(self::url('states.css')).'">'
-            .'<script src="'.e(self::url('states.js')).'"></script>';
+            .'<link rel="stylesheet" href="'.e(self::url('motion.css')).'">'
+            .'<script src="'.e(self::url('states.js')).'"></script>'
+            .'<script src="'.e(self::url('motion.js')).'"></script>';
     }
 
     /** @return array{user: string|null, lifetime: int|null, keepAlive: string, accessRequest: string|null, home: string, serviceWorker: string} */

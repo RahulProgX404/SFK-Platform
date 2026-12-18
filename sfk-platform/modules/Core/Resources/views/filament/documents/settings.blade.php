@@ -53,7 +53,6 @@
             class="sfk-views-list"
             x-data
             x-sortable
-            data-sortable-animation-duration="150"
             x-on:end.stop="$wire.reorderOutputs($event.target.sortable.toArray())"
         >
             @foreach ($this->documentOutputs() as $output)

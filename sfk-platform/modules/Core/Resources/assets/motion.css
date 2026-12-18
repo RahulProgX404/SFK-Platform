@@ -1,0 +1,37 @@
+/*
+ * Motion of every screen (Core motion.js, user 2026-12-18): the parts that need a style. Every timing and size comes
+ * from motion.js (MOTION → --sfk-motion-*); nothing changes layout, colours or text.
+ */
+
+/* 3. rolling number: fixed-width digits, each changed one a column whose strip of digits moves */
+.sfk-roll-host { white-space: pre; }
+.sfk-roll { display: inline-block; white-space: pre; font-variant-numeric: tabular-nums; }
+.sfk-roll-col { position: relative; display: inline-block; clip-path: inset(0); }
+.sfk-roll-col > .sfk-roll-ghost { visibility: hidden; }
+.sfk-roll-strip { position: absolute; inset: 0 0 auto; display: flex; flex-direction: column; will-change: transform; }
+.sfk-roll-strip > span { display: block; height: 1lh; text-align: center; }
+.sfk-roll-sr {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+
+/* 4. drag to reorder: the copy under the pointer lifts (SortableJS moves it with transform, so it scales with `scale`) */
+.sortable-fallback {
+    scale: var(--sfk-motion-lift, 1.05);
+    box-shadow: var(--sfk-motion-lift-shadow);
+    opacity: 1 !important;
+    cursor: grabbing;
+    animation: sfk-motion-lift var(--sfk-motion-lift-duration, 150ms) ease-out;
+}
+
+@keyframes sfk-motion-lift {
+    from { scale: 1; }
+}
+
+@keyframes sfk-motion-fade {
+    from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sortable-fallback { scale: 1; animation: sfk-motion-fade var(--sfk-motion-fade, 150ms) ease-out; }
+}

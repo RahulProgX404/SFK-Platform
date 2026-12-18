@@ -51,6 +51,16 @@ else's dashboard. Sales whose 請求書 is issued get `invoice_id` by a query-bu
 the 請求書 (invoices is watched), so 売上概要 follows. Not followed: a record's title changed by someone else in
 最近表示した項目 / アクティビティ (until the next change of those tables).
 
+**Rolling numbers** (user 2026-12-18: 「Roll, don't jump : Digits roll . 100ms apart」,
+Core `Resources/assets/motion.js`, values in its `MOTION`): when a live page's component is drawn again and a figure has
+another value, its digits roll from the old value to the new one instead of jumping — each changed digit turns through
+the digits between (up when the value grows, down when it shrinks), the changed digits one after the other 100 ms apart,
+left to right (600 ms each); unchanged digits, ¥ , . % and units stay still. Only in components with a live-data marker,
+only for texts that are a figure as a whole (`¥1,234`, `12.5%`, `3件`, `12<small>件</small>` — never dates, times,
+inputs or charts); `data-sfk-no-roll` opts one out. Changes the user starts (period, 全体 / 個人) keep the data as bars until the
+answer (docs/ux-states.md), so they do not roll. With reduced motion the new value fades in instead; nothing moves in a hidden tab. An update during a roll starts the next one from the digits on screen. The text gets back its
+plain form when the roll ends, so Livewire's next comparison is unchanged; screen readers read the new value once.
+
 **Laravel Reverb stays as an option** (code and dependency kept): set `BROADCAST_CONNECTION=reverb` with the `REVERB_*`
 settings and the same pages are also pushed to, while polling drops to a safety net. Turn it on only where a Reverb
 server exists at no cost (local: `docker compose --profile realtime up -d`; Render: start.sh runs it in the container)

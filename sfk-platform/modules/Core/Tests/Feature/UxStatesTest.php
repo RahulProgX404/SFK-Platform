@@ -218,6 +218,35 @@ it('puts the shared state handling on the login page and every panel page', func
     $this->get(StateAssets::url('states.css'))->assertOk();
 });
 
+it('gives every screen the same motion, with every timing in one file (user 2026-12-18)', function () {
+    // the login pages, the 取引先ポータル and every panel load it with the states
+    foreach (['/login', '/partner/login'] as $url) {
+        $this->get($url)->assertOk()->assertSee('core/motion.js', false)->assertSee('core/motion.css', false);
+    }
+    $this->actingAs(User::factory()->superAdmin()->create())->get('/erp')->assertOk()->assertSee('core/motion.js', false);
+    $this->get(StateAssets::url('motion.js'))->assertOk()->assertHeader('Cache-Control');
+    $this->get(StateAssets::url('motion.css'))->assertOk();
+
+    $motion = (string) file_get_contents(StateAssets::path('motion.js'));
+    expect($motion)
+        // 1. press: 95 %, back with a spring
+        ->toContain('press: { scale: 0.95,')
+        // 3. roll: 100 ms between digits
+        ->toContain('roll: { stagger: 100,')
+        // 4. reorder: lift 105 %, the gap opens in 200 ms, every x-sortable list
+        ->toContain('lift: 1.05,', 'gap: 200,', 'Sortable.create = function', 'forceFallback: true')
+        // 6. success: circle 300 ms, then tick 170 ms
+        ->toContain('success: { circle: 300, tick: 170,', 'fi-status-success:not(.fi-inline)')
+        // reduced motion: a quick fade
+        ->toContain("matchMedia('(prefers-reduced-motion: reduce)')", 'fade: 150,');
+
+    // no press or reorder timing of its own anywhere else
+    $own = collect(glob(base_path('modules/*/Resources/{assets/*.css,views/*.blade.php,views/*/*.blade.php,views/*/*/*.blade.php}'), GLOB_BRACE) ?: [])
+        ->filter(fn (string $file): bool => (bool) preg_match('/:active\s*\{[^}]*transform\s*:\s*scale|data-sortable-animation-duration/', (string) file_get_contents($file)))
+        ->map(fn (string $file): string => str_replace(base_path().'/', '', $file))->values()->all();
+    expect($own)->toBe([]);
+});
+
 // ---- 9. form validation ------------------------------------------------------------------------------------------
 
 it('says how to fix a field, never just that it is invalid', function (array $rules, array $data, string $expected) {

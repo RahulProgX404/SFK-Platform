@@ -139,7 +139,7 @@
                     @if ($apps->isEmpty())
                         <x-core::empty-state class="sfk-apps-none" title="利用できるアプリはありません" why="このダッシュボード（またはスペース）で使えるアプリの権限が、あなたにはまだ設定されていません。" action="権限を依頼する" js="window.sfkStates?.askAccess()" />
                     @else
-                        <ul class="sfk-apps-grid" x-sortable data-sortable-animation-duration="150"
+                        <ul class="sfk-apps-grid" x-sortable
                             x-on:end.stop="$wire.saveMyAppOrder($event.target.sortable.toArray())">
                             @foreach ($apps as $app)
                                 @php($url = $appUrls[$app->id] ?? null)

@@ -370,7 +370,6 @@ body:has(.sfk-messenger) .fi-layout-sidebar-toggle-btn-ctn { display: none !impo
     background: var(--sfk-primary) !important; color: #ffffff !important; transition: transform .1s, background .1s;
 }
 .sfk-m-send:not(:disabled):hover { background: var(--sfk-primary-dark) !important; }
-.sfk-m-send:not(:disabled):active { transform: scale(.94); }
 .sfk-m-send.is-mic { background: var(--sfk-primary-soft) !important; color: var(--sfk-primary) !important; }
 .sfk-m-suggest {
     position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 10; width: min(320px, 100%); max-height: 280px; overflow-y: auto; padding: var(--sfk-space-1);

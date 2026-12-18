@@ -20,9 +20,9 @@ Route::withoutMiddleware('web')->group(function (): void {
     Route::get('core/theme.css', [ThemeAssetController::class, 'css'])->name('core.theme.css');
     Route::get('core/theme.js', [ThemeAssetController::class, 'js'])->name('core.theme.js');
     Route::get('core/filament.css', [ThemeAssetController::class, 'filament'])->name('core.filament.css');
-    // the states of every screen (StateAssets): error box, offline, slow network, skeletons, session, drafts
+    // the states of every screen (StateAssets): error box, offline, slow network, skeletons, session, drafts — and its motion
     Route::get('core/{file}', [ThemeAssetController::class, 'states'])
-        ->where('file', 'states\.(js|css)')
+        ->where('file', '(states|motion)\.(js|css)')
         ->name('core.states.asset');
     // the account pages' stylesheet and script (AccountAssets): login, portal, password change, アカウントの切り替え
     Route::get('core/account.{type}', [ThemeAssetController::class, 'account'])

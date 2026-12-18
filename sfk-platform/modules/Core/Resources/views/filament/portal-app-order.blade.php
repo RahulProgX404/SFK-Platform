@@ -4,7 +4,6 @@
     class="sfk-app-order"
     x-data
     x-sortable
-    data-sortable-animation-duration="150"
     x-on:end.stop="$wire.saveAppOrder($event.target.sortable.toArray())"
 >
     @foreach ($apps as $app)
